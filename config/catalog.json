@@ -3170,7 +3170,7 @@
       "platform": "trendyol",
       "url": "https://www.trendyol.com/xiaomi/redmi-note-14-pro-12gb-512gb-gold-turkiye-garantili-p-1208111572",
       "color": "Altın",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "trendyol_762254854",
@@ -3674,6 +3674,22 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/samsung-galaxy-s25-ultra-12-512-gb-gumus-cep-telefonu-p-HBCV0000R8ZMS8",
       "color": "Gümüş",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1220541337",
+      "product_id": 40,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/samsung/galaxy-s24-fe-8-256-gb-grafit-p-1220541337",
+      "color": "Grafit",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_930528239",
+      "product_id": 51,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/xiaomi/redmi-note-13-pro-5g-8gb-ram-256-gb-akilli-cep-telefonu-turkiye-garantili-p-930528239",
+      "color": "Mor",
       "active": true
     }
   ]
