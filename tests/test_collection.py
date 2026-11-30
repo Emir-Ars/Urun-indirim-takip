@@ -1045,6 +1045,36 @@ def test_live_scraper_check_refuses_while_lock_is_held(tmp_path, monkeypatch, ca
     assert "Başlatılmadı" in error and "sürüyor" in error
 
 
+def test_live_listing_filter_and_offline_list(catalog_path, monkeypatch, capsys):
+    monkeypatch.setenv("CATALOG_PATH", str(catalog_path))
+
+    def forbidden(*args):
+        pytest.fail("Listeleme kilit veya scraper kullanmamalı")
+
+    monkeypatch.setattr(live_scraper_check, "scrape_lock", forbidden)
+    monkeypatch.setattr(live_scraper_check, "create_scraper", forbidden)
+    args = ["--list", "--listing-id", "trendyol_7"]
+    assert live_scraper_check.main(args + ["poco_"]) == 0
+    assert capsys.readouterr().out.split()[0] == "trendyol_7"
+    assert live_scraper_check.main(args + ["apple_"]) == 2
+    assert live_scraper_check.main(["--list", "--listing-id", "trendyol_8"]) == 2
+
+
+def test_live_check_records_factory_failure_for_only_selected_page(
+    catalog_path, monkeypatch, capsys
+):
+    monkeypatch.setenv("CATALOG_PATH", str(catalog_path))
+
+    def broken(*args):
+        raise FetchError("plugin", "adaptör yüklenemedi")
+
+    monkeypatch.setattr(live_scraper_check, "create_scraper", broken)
+    assert live_scraper_check.check("", "trendyol_7") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["checked_listings"] == 0
+    assert [e["listing_id"] for e in result["errors"]] == ["trendyol_7"]
+
+
 # --- Zamanlanmış turun log dosyası -----------------------------------------------
 
 

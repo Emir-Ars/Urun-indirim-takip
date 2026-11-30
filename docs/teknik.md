@@ -143,12 +143,49 @@ Kullanıcı proje kökünde `.venv\Scripts\python.exe tools\<araç>.py`
 
 | Araç | Sorumluluk |
 |---|---|
-| `live_scraper_check.py` | Katalog/ön ek ile teklifler. Ortak kilit meşgulse 3. |
+| `live_scraper_check.py` | Ürün ön eki ve `--listing-id` kesişimindeki etkin sayfaları kontrol eder. `--list` kimlik, ürün numarası ve adresi ağsız listeler. Eşleşme yoksa 2, canlı kontrolde kilit meşgulse 3. Sayfa ve adaptör hataları sonuç JSON'unda `errors` alanına yazılır. |
+| `ops_health.py` | API okuma rolüyle zamanlanmış turları, katalog kapsamını, son keşfi ve yerel görev loglarını Markdown ve JSON olarak özetler. |
+| `ml_model_card.py`, `ml_shadow_health.py` | Dondurulmuş R2 modelinin kartı ve birikimli gölge raporlarının tarih sıralı karşılaştırması. Her araç Markdown ve SVG üretir. |
 | `live_discovery_check.py` | Kataloğa yazmadan `data/discovery_report.json` üretir. `--trace` kararları, `--save-responses KLASOR` tek hedefin ham kanıtını yazar. |
 | `ui_preview.py`, `api_ui_check.py` | Ağsız ekran ve bağımsız SQL–API denetimi |
 | `ml_data_check.py`, `ml_label_check.py` | Sıkı sayım (`--snapshot` ağsız tekrar) ve etiket doğrulama |
 | `docker_check.py`, `docker_entrypoint.py`, `docker_lock.py` | Yapay kabul, imaj girişi ve wheel kilidi (`input`, `lock`) |
 | `doc_check.py` | Belge boyut bütçesi, aktif yerel Markdown bağlantıları ve `.ps1` UTF-8 BOM denetimi |
+
+### Haftalık sağlık raporlarını okuma
+
+Proje kökünden her çalışma için yeni bir çıktı klasörü seçin.
+
+```powershell
+.venv\Scripts\python.exe -m tools.ops_health --runs 3 --output-dir artifacts\haftalik_01
+.venv\Scripts\python.exe -m tools.ml_model_card --output-dir artifacts\model_karti_01
+.venv\Scripts\python.exe -m tools.ml_shadow_health --output-dir artifacts\golge_egilimi_01
+.venv\Scripts\python.exe -m tools.live_scraper_check --list
+```
+
+İşletim raporunda 0 temiz sonuç, 2 inceleme uyarısı, 1 okuma/yazma hatasıdır.
+Son N tamamlanmış çevrimiçi zamanlanmış turun her birinde HTTP 404, kimlik,
+ayrıştırma, geçersiz alan adı veya engelleme hatası alan etkin sayfalar listelenir.
+Çevrimiçi sayılmak için turda en az bir teklif, stoksuz sonuç veya
+HTTP/kimlik/ayrıştırma/engelleme hatası bulunmalıdır. Son keşifte görülmeme
+bilgisi ek bağlamdır. Yeterli sayıda çevrimiçi tur yoksa rapor inceleme ister.
+Alarmdaki kimliği önce `--list --listing-id KİMLİK` ile doğrulayın. Canlı
+kontrol için görev saatleri dışında aynı komutu `--list` seçeneğini kaldırarak
+çalıştırın ve sonuçtaki `errors` ile `production_result` alanlarına bakın.
+
+Tur sayımı İstanbul'da bugün hariç son 7 ve 14 günü, 10:00 ve 22:00
+dilimleri üzerinden inceler. Aynı dilimde iki tamamlanmış tur eksik dilimi
+kapatmaz. Gecikme, ilgili dilimin başlangıcından itibaren geçen tam dakikadır.
+Telafi olasılığı için zamanlayıcı loguyla karşılaştırılır. Log kapanışları
+son 14 kapanmış günde, yarım keşif dosyaları ve disk kullanımı dizinin tamamında incelenir.
+
+ML araçları varsayılan olarak `config/shadow.json` okur. Model kartı, ön
+kayıtlı manifest ve `model.json` parmak izlerini doğrular. Gölge raporu
+her değerlendirme klasörünün mevcut bütünlük denetimini kullanır. Eksik veya
+uyuşmayan kanıt çıkış 1 verir. Başarıda çıkış 0'dır. `report.md` içindeki
+eksik değerler çizgiyle gösterilir. AP ve Brier her değerlendirme tarihine
+kadar birikmiş asıl gruba aittir. Kesin değerlendirme ve gösterim kararı
+[ML teknik rehberindeki kurallara](ml_teknik.md) bağlıdır.
 
 ## Komutlar
 
