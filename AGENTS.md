@@ -130,7 +130,7 @@ Belge kuralları (20 Ekim kullanıcı kararı):
   `fiyat_takip` veritabanına yazma yasağı sürer. Docker CI denemeleri de yalnız
   yapay veri ve `_test` veritabanı kullanır. Onaylı kapsam
   [planın 9.2 bölümünde](proje_plani.md#docker-ve-teslim-hedefi-92), ayrıntılı
-  teslim sözleşmesi [teknik rehberdedir](docs/teknik.md#docker-imaj-ve-compose-temeli).
+  teslim sözleşmesi [Docker teknik rehberindedir](docs/docker_teknik.md#docker-imaj-ve-compose-temeli).
 - Uygulanmış bir migration dosyası (ör. `001_initial.sql`) tek bir bayt bile
   değiştirilmez; şema değişikliği yeni numaralı dosyayla yapılır.
 

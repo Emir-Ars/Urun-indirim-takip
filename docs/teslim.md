@@ -45,7 +45,7 @@ Proje sürümü ile paket eşleşmelidir. Uyumsuzlukta manifest veya model
 dosyalarını değiştirmeyin; pakete uygun kodu ya da yeni kodla hazırlanmış
 paketi kullanın. Desteklenen ortam ve teslim kapsamı
 [proje planında](../proje_plani.md#docker-ve-teslim-hedefi-92), paket bütünlüğü
-ve uyumunun ayrıntıları [teknik rehberdedir](teknik.md#dışa-aktarma-ve-paket-sözleşmesi).
+ve uyumunun ayrıntıları [Docker teknik rehberindedir](docker_teknik.md#dışa-aktarma-ve-paket-sözleşmesi).
 
 ## Sonraki açılışlar ve kapatma
 
@@ -107,7 +107,7 @@ korumak, eski sürüme dönebilmeyi sağlar.
 Gerçek olasılık gösterimi varsayılan olarak kapalıdır. 5 Ocak 2027 kesin
 değerlendirmesinin koşulları sağlanırsa kullanıcı ayrıca gösterim bakımını
 çalıştırır. Yeni teslim paketi kendi onayını gerektirir. Bakımın değişmeyen
-kuralları [teknik rehberdedir](teknik.md#docker-servis-bağlantısı-ve-gösterim-bakımı).
+kuralları [Docker teknik rehberindedir](docker_teknik.md#docker-servis-bağlantısı-ve-gösterim-bakımı).
 
 | Mesaj / durum | Yapılacak iş |
 |---|---|

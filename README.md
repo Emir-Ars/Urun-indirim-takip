@@ -27,7 +27,7 @@ bağlıdır.
 - **Gölge tahmin.** Dondurulan R2 + Platt modeli, her uygun başlangıç
   için sonraki 7 günde en az %5 fiyat düşüşü olasılığını bir kez kaydeder.
   Sonraki görüntüyle gerçekleşen fiyatlar ve gösterim koşulları ölçülür.
-  [Güvenilirlik grafiği](docs/teknik.md#güvenilirlik-grafiği-python--m-appml-reliability-chart)
+  [Güvenilirlik grafiği](docs/ml_teknik.md#güvenilirlik-grafiği-python--m-appml-reliability-chart)
   rapor kovalarını SVG'ye çevirir (`python -m app.ml reliability-chart`).
 - **Docker teslimi.** Ayrı PostgreSQL, FastAPI ve Streamlit kopyası
   hazırlanmış paketle açılır. Yeni paket yüklenebilir ve önceki
@@ -112,7 +112,7 @@ aynı `_test` veritabanını kullanır. Ayar eksikse ilgili yerel testler
 atlanır. [Test ortamı](docs/teknik.md#test-ortamı-ve-sınırı)
 
 Model ve kanıt dosyaları Git dışındadır. Gerekli yollar
-[gölge tahmin rehberindedir](docs/teknik.md#gölge-mod-tahmin-kaydı-python--m-appml-shadow-predict).
+[gölge tahmin rehberindedir](docs/ml_teknik.md#gölge-mod-tahmin-kaydı-python--m-appml-shadow-predict).
 
 ## 📊 Güncel kapsam
 
@@ -128,7 +128,7 @@ Katalog 29 Kasım 2026'da doğrulandı. Ölçüm tarihleri ilgili satırlardadı
 | Kendi toplama geçmişi | 29 Kasım 11:00 görüntüsü, 28 Eylül 15:39–29 Kasım 10:36. 123 turun 122'si tamamlandı (120 zamanlanmış, 2 elle), biri yarıda kaldı. 44.151 planlı sayfa kontrolünde 44.024 sonuç var. Geçmişte kaldırılan bağlantı dahil 397 sayfa; 11:00 görüntüsündeki 391 etkin sayfa o anki katalogla eşleşti. 29 Kasım 22:00 turu (Tur 124) 392/392 sayfa ve çıkış 0 ile yeni iki Trendyol sayfasını ve pasifleştirmeyi doğruladı. |
 | Fiyat boşlukları | 4 Kasım denetiminde, 3 Kasım'a kadar kapanmış 2.199 ürün-günün 1.796'sında fiyat, 310'unda yalnız stoksuz sonuç, 16'sında fiyat yerine hata, 77'sinde kontrol yok. ML için 22:00 başlangıç fiyatı 776, günlük minimum 463 ürün-günde bulunamadı. Son iki sayı farklı ölçümlerdir. |
 | Haftalık işletim ve yedek | 23–29 Kasım'da 14 turun tamamı bitti; 12'si zamanında başladı, 25 Kasım akşam ve 28 Kasım sabah turları kapalı bilgisayardan açılışta telafi edildi. 25 Kasım sabah turunda ağ erişimi olmadığı için 391 sayfa `network` hatası aldı; ağlı 12 turda ve canlı kontrolde HTTP 404 döndüren `trendyol_1208111572` 29 Kasım'da pasife alındı, akşam turu (Tur 124) 392/392 hatasız bitti. Yedi gölge görevi çıkış 0 verdi. 29 Kasım keşfi 48 hedef-kaynak çiftinin 13'ünü tam taradı ve fiyatı akşam turunda doğrulanan iki Trendyol sayfası ekledi. 29 Kasım yedeğinin E: ve OneDrive kopyaları doğrulandı. |
-| Otomatik testler | 29 Kasım'da iki test rolüyle 2.677 test geçti, 0 test atlandı, 56 uyarı bildirildi. Black ve Flake8 geçti. |
+| Otomatik testler | 30 Kasım'da iki test rolüyle 2.682 test geçti, 0 test atlandı, 56 uyarı bildirildi. Black, Flake8 ve belge denetimi geçti. |
 | Docker gerçek paket kabulü | 10 Kasım 11:14 paketi. 57 dosya, 60 ürün, 85 tur, 29.447 sayfa sonucu, 22.595 Cimri satırı. Veri, şema ve dosya parmak izleri eşleşti. Salt okunur API rolü, grafikler, aktarım bildirimi ve kapalı tahmin doğrulandı. |
 
 Hepsiburada araması kısmi kalabilir. Katalog takip için doğrulanmış
@@ -139,10 +139,10 @@ sayfaları içerir. Otomatik testler, test verisi ve kontrollü yanıtlarla
 
 | Ölçüm | Sonuç |
 |---|---|
-| Cimri doğrulaması | 3 Kasım deneyinde 5.267 satır, 524 olumlu. AP farkı güven aralığının alt sınırı pozitif çıkmayınca LightGBM seçim koşulu karşılanmadı. [Dondurma ön kaydı](docs/teknik.md#4-kasım-2026-dondurma-ön-kaydı) |
-| Cimri saklı testi | 4 Kasım'da R2 + Platt ile tek açılış. 3 Eylül–25 Ekim başlangıçlarından 2.632 satır (56 ürün, 349 olumlu). R0 AP 0,1326 ve Brier 0,1160. R2 + Platt AP 0,3931, Brier 0,1046, log loss 0,3560 ve Brier skill 0,0977. AP farkı +0,2605 ve %95 aralık +0,2377…+0,3093. Okuma koşulu `met`. Ürün bazında destek yetersizdi. [Saklı testin kapsamı ve sınırları](docs/teknik.md#4-kasım-2026-saklı-test-sonucu) |
+| Cimri doğrulaması | 3 Kasım deneyinde 5.267 satır, 524 olumlu. AP farkı güven aralığının alt sınırı pozitif çıkmayınca LightGBM seçim koşulu karşılanmadı. [Dondurma ön kaydı](docs/ml_teknik.md#4-kasım-2026-dondurma-ön-kaydı) |
+| Cimri saklı testi | 4 Kasım'da R2 + Platt ile tek açılış. 3 Eylül–25 Ekim başlangıçlarından 2.632 satır (56 ürün, 349 olumlu). R0 AP 0,1326 ve Brier 0,1160. R2 + Platt AP 0,3931, Brier 0,1046, log loss 0,3560 ve Brier skill 0,0977. AP farkı +0,2605 ve %95 aralık +0,2377…+0,3093. Okuma koşulu `met`. Ürün bazında destek yetersizdi. [Saklı testin kapsamı ve sınırları](docs/ml_teknik.md#4-kasım-2026-saklı-test-sonucu) |
 | Gölge kayıtları | 29 Kasım'da 23 klasörde 1.536 tekil kayıt ve 1.502 olasılık. Beklenen kayıtlar tam, yarım klasör yok. 23 Kasım'daki 1.240 kayıt korundu. Asıl sonuca 1.103 kayıt girdi, 162'si olumlu. 407 `y_sabit` etiketi belirsiz. Son 14 gündeki fiyat boşlukları nedeniyle 26 etiketli kayıt asıl sonucun dışında kaldı. |
-| Gölge ara raporu | 29 Kasım asıl sonucu. R0 AP 0,1469 ve Brier 0,1273. R2 + Platt AP 0,3018, Brier 0,1182, log loss 0,3918 ve Brier skill 0,0714. Üç performans koşulu ve 34 olumlu pencere kümesiyle olay koşulu sağlandı. Veri desteği 26 takvim günü ve Kasım dışında 5 etiketli günle yetersiz kaldı. Kapı **Değerlendirilemedi**. [Gölge değerlendirme kuralları](docs/teknik.md#gölge-değerlendirmesi-python--m-appml-shadow-evaluate) |
+| Gölge ara raporu | 29 Kasım asıl sonucu. R0 AP 0,1469 ve Brier 0,1273. R2 + Platt AP 0,3018, Brier 0,1182, log loss 0,3918 ve Brier skill 0,0714. Üç performans koşulu ve 34 olumlu pencere kümesiyle olay koşulu sağlandı. Veri desteği 26 takvim günü ve Kasım dışında 5 etiketli günle yetersiz kaldı. Kapı **Değerlendirilemedi**. [Gölge değerlendirme kuralları](docs/ml_teknik.md#gölge-değerlendirmesi-python--m-appml-shadow-evaluate) |
 
 AP, modelin olumlu örnekleri sıralamasını ölçer. Cimri saklı testi ve
 kendi verimizdeki gölge değerlendirme farklı dönem ve kaynaklara aittir.
@@ -170,6 +170,8 @@ için kapsam kararı [plandadır](proje_plani.md#ml-ikincil-hedeflerinin-kapsam�
 | [Proje planı](proje_plani.md) | Kararlar, ilerleme ve sıradaki iş |
 | [Teslim rehberi](docs/teslim.md) | İlk hazırlık, açılış, veri yenileme ve geri dönüş |
 | [Teknik rehber](docs/teknik.md) | Kurulum, komutlar, kurallar ve sınırlar |
+| [ML teknik rehberi](docs/ml_teknik.md) | ML hazırlığı, dondurma, gölge tahmin ve gösterim onayı |
+| [Docker teknik rehberi](docs/docker_teknik.md) | Docker imaj, paket aktarımı, kabul ve gösterim bakımı |
 | [Geliştirme geçmişi](docs/gecmis.md) | Adımlar, commit ve CI sonuçları |
 | [Çalışma kuralları](AGENTS.md) | Projede uygulanan ortak kurallar |
 | [Arşiv](docs/arsiv/) | Önceki belge sürümleri ve tarihli incelemeler |

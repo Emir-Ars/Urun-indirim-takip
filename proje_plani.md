@@ -1,13 +1,13 @@
 # Akıllı Telefon İndirim Takip ve Tahmin Sistemi — Proje Planı
 
-Son güncelleme: 29 Kasım 2026.
+Son güncelleme: 30 Kasım 2026.
 
 Bu belge **kararların, aşama durumunun ve sıradaki işin** tek kaynağıdır ve
 kısa tutulur. Diğer bilgiler şuralardadır:
 
 | Ne arıyorsanız | Nerede |
 |---|---|
-| Sistemin nasıl çalıştığı, komutlar, kurallar, hata kodları | [docs/teknik.md](docs/teknik.md) |
+| Sistemin nasıl çalıştığı, komutlar, kurallar, hata kodları | [docs/teknik.md](docs/teknik.md) ([ML](docs/ml_teknik.md) · [Docker](docs/docker_teknik.md)) |
 | Hangi adımın ne zaman yapıldığı (tarih, commit, CI) | [docs/gecmis.md](docs/gecmis.md) |
 | 20 Ekim 2026'ya kadarki ayrıntılı oturum kayıtları ve kanıt açıklamaları | [docs/arsiv/proje_plani_2026-10-20.md](docs/arsiv/proje_plani_2026-10-20.md) |
 | Yarım kalan iş ve anlık durum | Yerel `DEVAM.md` (Git dışında) |
@@ -85,7 +85,7 @@ Belge sadeleştirme (denetim R3) 23 Kasım'da tamamlandı.
 | Tür | İş / durum | Sonraki adım | Tamamlanma koşulu | Kanıt / ayrıntı |
 |---|---|---|---|---|
 | Düzenli takip | **6.5 / 9.1 — Haftalık sistem ve model kontrolü.** İzleme sürüyor. 23–29 Kasım haftasının işletim kontrolü, `trendyol_1208111572` pasifleştirmesinin Tur 124 canlı kabulü, 29 Kasım gölge ara raporu ve yedeği doğrulandı | Her Pazar 14:00 keşfi gerçekten bittikten sonra görev/logları, veri/kayıt bütünlüğünü ve model ara raporunu inceleme; ardından [haftalık yedek](docs/teknik.md#haftalık-yedek) | Her kontrolde sonuç ve sorunlar doğrulanır; bu satır tekrarlanan işletim rutinidir | [Kontrol takvimi](#65-kontrol-planı); tarihli sonuçlar [README'de](README.md#-güncel-kapsam) |
-| Kesin değerlendirme | **6.5 — Modelin kendi verimizde kabulü.** Bekliyor; gerçek olasılık gösterimi kapalı | 21 Aralık haftası bilgi amaçlı ara rapor; 5 Ocak 2027'de o gün alınmış tek kesin görüntüyle değerlendirme | Ön kayıtlı üç durumlu sonuç belgelenir; gösterim yalnız koşullar karşılanırsa mevcut doğrulama komutuyla açılabilir | [6.5 kapanış koşulu](#65-kontrol-planı), [gösterim onayı](docs/teknik.md#tahmin-gösterim-onayı-python--m-appml-shadow-display) |
+| Kesin değerlendirme | **6.5 — Modelin kendi verimizde kabulü.** Bekliyor; gerçek olasılık gösterimi kapalı | 21 Aralık haftası bilgi amaçlı ara rapor; 5 Ocak 2027'de o gün alınmış tek kesin görüntüyle değerlendirme | Ön kayıtlı üç durumlu sonuç belgelenir; gösterim yalnız koşullar karşılanırsa mevcut doğrulama komutuyla açılabilir | [6.5 kapanış koşulu](#65-kontrol-planı), [gösterim onayı](docs/ml_teknik.md#tahmin-gösterim-onayı-python--m-appml-shadow-display) |
 | Sunum ve teslim | **İş 8 — Sunum ve final teslim.** Biçim ve kitle belli (20 Kasım): slayt + Docker kopyasından canlı demo, teknik ekip; tarih bilinmiyor | Sunum tarihini ve kesin staj bitişini 4 Aralık'a kadar staj sorumlusundan öğrenme; 21–31 Aralık hazırlık. Tarih 5 Ocak'tan sonraysa kesin değerlendirme sonucu eklenir; önceyse tahmin kartı kapalı gösterilir ve ara rapor anlatılır | Sunum, son veri paketi ve rehberle teslim tamamlanır | Kararlar [Bölüm 5'te](#5-kararlar); kullanım [teslim rehberinde](docs/teslim.md) |
 
 5 Ocak raporunun koşulları sağlanırsa mevcut doğrulama komutuyla gösterim
@@ -279,9 +279,9 @@ açık işler [güncel takip tablosundadır](#güncel-takip-tablosu).
 | 2 Kasım | Staj sonunda sunum yapılacak; içeriği ve biçimi sonra konuşulur. Hazırlığı takvimin son haftasındadır. | Kullanıcının staj gereksinimi. |
 | 2 Kasım | 4.4 planı onaylandı: dört tam doğrulama ayı, her katta ayrı 30 gün kalibrasyon, olumlu pencere kümeleri ve %95 tarih bloklu güven aralığı; saklı testin puanlaması kapalı kalır. | Kullanıcı seçimleri: ölçülen ay kalibrasyonda görülmesin, tekrar eden olumlu satırlar olay diye sayılmasın; kesin kurallar teknik rehberde. |
 | 2 Kasım | Sabah turunun katkısı ölçüldü; 10:00 ve 22:00 turları korunur (19 Ekim kararı sürer). | 2 Kasım görüntüsü, kendi serimiz (28 Eylül–25 Ekim başlangıçları, 4.2 kuralı, 30 gün şartı aranmadan): yalnız akşam turuyla kullanılabilir pencere 903'ten 508'e düşer (akşam turunun kullanılamadığı 7 gün); iki yolla da etiketlenen 508 pencerenin 8'inde (4 ürün) ≥%5 düşüşü yalnız sabah turu gördü. Veri ~5 hafta; ardışık pencereler bağımsız değil. |
-| 3 Kasım | 4.5 seçim sonucunda dört kat hazır değilse “değerlendirilemedi”; dört kat hazırken hesaplanan bir koşul sağlanmıyorsa, başka koşul hesaplanamasa bile “karşılanmadı”; sağlanmayan koşul yokken eksik hesap varsa “değerlendirilemedi”; hepsi sağlanırsa “karşılandı”. | Kullanıcı sonuç görülmeden bu ayrımı onayladı: bilgi eksikliği ile sağlanmayan seçim koşulu ayrılır; NULL başarısız ölçüm sayılmaz. Kesin seçim yapılmaz; bugünkü davranış [teknik rehberde](docs/teknik.md#modeller-ve-deney-python--m-appml-experiment). |
+| 3 Kasım | 4.5 seçim sonucunda dört kat hazır değilse “değerlendirilemedi”; dört kat hazırken hesaplanan bir koşul sağlanmıyorsa, başka koşul hesaplanamasa bile “karşılanmadı”; sağlanmayan koşul yokken eksik hesap varsa “değerlendirilemedi”; hepsi sağlanırsa “karşılandı”. | Kullanıcı sonuç görülmeden bu ayrımı onayladı: bilgi eksikliği ile sağlanmayan seçim koşulu ayrılır; NULL başarısız ölçüm sayılmaz. Kesin seçim yapılmaz; bugünkü davranış [teknik rehberde](docs/ml_teknik.md#modeller-ve-deney-python--m-appml-experiment). |
 | 3 Kasım | 4.6 uygulama planı onaylandı: mevcut 2 Kasım kanıtlarıyla sabit ayarlı ilk Cimri deneyi kullanıcı terminalinde çalıştırılır; süre/çıkış kodu kaydedilir, çıktılar yeniden eğitim olmadan doğrulanıp yorumlanır. | Başarı koşulları sonuçtan önce sabit kalır; saklı test, kendi kaynak değerlendirmesi ve kesin model seçimi sonraki ayrı adımlardadır. |
-| 3 Kasım | Adım 5 uygulama planı onaylandı. Dondurulan model deney seçiminden kurala göre türetilir (`met` → LightGBM + Platt, `not_met` → R2 + Platt; bugünkü sonuç `not_met` olduğundan R2 + Platt). Saklı testte yalnız dondurulan model ve R0 puanlanır. Model pickle ile saklanır ve yalnız ön kayıtlı manifest SHA-256'sı, dosya parmak izleri ve birebir kütüphane sürümleri denetlendikten sonra açılır; yüklenen model kayıtlı kalibrasyon tahminlerini üretmelidir. Dondurma kaydı test açılmadan Git'e işlenir. Test sonucu zayıf olsa da model değişmez, gölge moda geçilir. Saklı test bir kez açılır ve seçim veya ayar için bir daha kullanılmaz. | Kullanıcı seçimleri. Kural sonuçtan önce sabittir; sonuç görüldükten sonra model değiştirmek testi bilgi vermez hâle getirir ve Cimri'de dokunulmamış başka test kalmadı. "Tek açılış" kodla zorlanmaz, ön kayıt ve bu kuralla sağlanır. Ayrıntılı davranış [teknik rehberde](docs/teknik.md#model-dondurma-ve-saklı-test-python--m-appml-freeze-final-test). |
+| 3 Kasım | Adım 5 uygulama planı onaylandı. Dondurulan model deney seçiminden kurala göre türetilir (`met` → LightGBM + Platt, `not_met` → R2 + Platt; bugünkü sonuç `not_met` olduğundan R2 + Platt). Saklı testte yalnız dondurulan model ve R0 puanlanır. Model pickle ile saklanır ve yalnız ön kayıtlı manifest SHA-256'sı, dosya parmak izleri ve birebir kütüphane sürümleri denetlendikten sonra açılır; yüklenen model kayıtlı kalibrasyon tahminlerini üretmelidir. Dondurma kaydı test açılmadan Git'e işlenir. Test sonucu zayıf olsa da model değişmez, gölge moda geçilir. Saklı test bir kez açılır ve seçim veya ayar için bir daha kullanılmaz. | Kullanıcı seçimleri. Kural sonuçtan önce sabittir; sonuç görüldükten sonra model değiştirmek testi bilgi vermez hâle getirir ve Cimri'de dokunulmamış başka test kalmadı. "Tek açılış" kodla zorlanmaz, ön kayıt ve bu kuralla sağlanır. Ayrıntılı davranış [teknik rehberde](docs/ml_teknik.md#model-dondurma-ve-saklı-test-python--m-appml-freeze-final-test). |
 | 4 Kasım | Gölge mod planı onaylandı (Bölüm 9, 6.0–6.5). Dondurulan R2 + Platt hiç değişmeden ve yeniden kalibrasyon olmadan kullanılır. Tahminler `data/ml/golge/` altında (Git dışı) değişmeyen, manifestli dosyalara yazılır; veritabanı tablosu ve migration yoktur. Günlük tahmin her gün 11:00'de, bilgisayar kapalıysa açılınca çalışır ve dünün 22:00 fiyatı için üretilir; kaçan gün sonraki çalışmada geç işaretiyle doldurulur. | Kullanıcı seçimleri. Ölçülen model, saklı testte sınanan modelin kendisi olur. Kullanıcı bilgisayarı geceleri çoğu zaman kapatıyor, gece görevi uygun değil; mevcut kod bir günü ancak ertesi takvim günü kapanmış sayar ve bu kural değişmez. Yeniden kalibrasyon sayım günlerini düşürürdü, 60 gün zaten sınırda. |
 | 4 Kasım | Gölge mod değerlendirme kuralları sonuç görülmeden sabitlendi (28 Ekim kapısının koşulları sayıya çevrildi): satır = kendi verimiz, başlangıç 27 Ekim ve sonrası, geçmiş ≥ 30 gün, `y_sabit` etiketi 0/1; asıl sonuç yalnız "gösterilebilir" satırlarla (son 14 günde eksik gün ≤ %30, ailesi eğitimde görülmüş), tümü ikincil rapor; etiketli başlangıçların aralığı ≥ 60 takvim günü, Kasım'ın tamamını ve Kasım dışında en az 14 günü kapsar; ≥ 30 olumlu pencere kümesi; Brier skill > 0 (R0 = dondurulan modeldeki Cimri eğitim oranı); ortalama tahmin ile gerçekleşen oran farkı ≤ 0,05 ve en az 20 kayıtlı her güvenilirlik kovasında ≤ 0,15; sonuç üç durumlu (karşılandı / karşılanmadı / değerlendirilemedi). Kesin değerlendirme 5 Ocak 2027 görüntüsüyle bir kez yapılır; ara raporlar yalnız bilgi verir, kuralı, modeli veya tarihi değiştirmez. AP ve AP farkı aralığı yalnız bilgidir. | Kapı koşulları sonuç görülmeden sayıya bağlanmalı; sonradan eşik seçmek ölçümü anlamsız kılar. Eşikler proje tercihidir (28 Ekim kapısı gibi) ve plan onayıyla sabitlendi. 27 Ekim–28 Aralık 63 gündür ve Kasım kampanyalarını içerir. |
 | 4 Kasım | Gölge mod 6.4 raporuna yalnız bilgi amaçlı kırılım eklenir: `missing_ratio_30d` dilimleri (≤ 0,10 ve üstü) ve 22 Kasım öncesi/sonrası. Ön kayıtlı kapı kuralları, model ve 5 Ocak 2027 tarihi değişmez. | 6.1 ölçümü: kendi satırlarında `missing_ratio_30d` eğitimden yaklaşık 5 sapma uzakta (ortalama 0,24 / 0,005) ve kaynağı 8 kusurlu gün; kapı kötü çıkarsa nedeni ayrılabilmeli. Kırılım karar değil açıklama aracıdır, sonuca bakıp kural değiştirilmez. |
@@ -297,12 +297,13 @@ açık işler [güncel takip tablosundadır](#güncel-takip-tablosu).
 | 17 Kasım | Tamamlanan yazılımı, kullanılan teknolojileri, mühendislik gerekçelerini ve takipteki işleri açıklayan görsel kişisel öğrenme sunumu hazırlanır; İş 8 final sunumundan ayrıdır. | Kullanıcı projeyi ve yazılım mühendisliğini öğrenmek istiyor; final teslimin kapsamı, eski öğrenme programının ilerlemesi ve mevcut model kararları değişmez. |
 | 19 Kasım | Katalogdaki mevcut etkin sayfalara HTTP 301 ile yönlenen iki eski Trendyol kaydının pasife alınması onaylandı; kayıtlar ve geçmiş ürün bağları korunur. | Kullanıcının hedefli kaynak kaydı yönlendirmeyi doğruladı; hedefler zaten izleniyor. Kimlik kuralını değiştirmeden tekrarlayan eski adres okumaları durdurulur. |
 | 20 Kasım | Haftalık yedek: her Pazar haftalık kontrolden sonra ve 5 Ocak 2027 kesin değerlendirmesinden sonra mevcut Export paketi, loglar ve keşif raporlarıyla birlikte E: sürücüsüne ve OneDrive'a kopyalanır; iki kopya `verify` ile doğrulanır. Yeni kod veya görev yoktur; komutlar [teknik rehberdedir](docs/teknik.md#haftalık-yedek). Docker parola dosyaları ve `artifacts/` yedeğe girmez. | Canlı DB, gölge kayıtları ve dondurulan model kanıtları yalnız C: diskindeydi; son paket 10 Kasım tarihliydi ve kaçan gözlem geri toplanamaz. E: ayrı fiziksel disk, OneDrive bilgisayar dışı kopyadır; kullanıcı seçimi. |
-| 20 Kasım | Tatil işletimi: 24 Aralık–4 Ocak arasında bilgisayar evde, prizde ve oturumu açık kalır (kapak kapatılabilir); her sabah salt okunur [tur kontrolü](docs/teknik.md#tatil-dönemi-tur-kontrolü) yapılır, plan 20 Aralık Pazar kontrolünde teyit edilir. Görev, güç ve Windows Update ayarı değişmez; bilgisayarı uykudan uyandırma eklenmez (16 Kasım kararı sürer). | 5 Ocak kapısının 60 gün koşulu, 27 Ekim'den sayıldığı için 25–28 Aralık arasında en az bir etiketli başlangıç ister: o akşamın 22:00 turu ve sonraki 7 günün en az 6'sında gözlem. 27 Ekim–19 Kasım'da 24 akşamın 23'ünde tur yapıldı; kullanıcı ek teknik önlem seçmedi, Windows Update kaynaklı aksama riski günlük kontrolle izlenir. |
+| 20 Kasım | Tatil işletimi: 24 Aralık–4 Ocak arasında bilgisayar evde, prizde ve oturumu açık kalır (kapak kapatılabilir); her sabah salt okunur [tur kontrolü](docs/ml_teknik.md#tatil-dönemi-tur-kontrolü) yapılır, plan 20 Aralık Pazar kontrolünde teyit edilir. Görev, güç ve Windows Update ayarı değişmez; bilgisayarı uykudan uyandırma eklenmez (16 Kasım kararı sürer). | 5 Ocak kapısının 60 gün koşulu, 27 Ekim'den sayıldığı için 25–28 Aralık arasında en az bir etiketli başlangıç ister: o akşamın 22:00 turu ve sonraki 7 günün en az 6'sında gözlem. 27 Ekim–19 Kasım'da 24 akşamın 23'ünde tur yapıldı; kullanıcı ek teknik önlem seçmedi, Windows Update kaynaklı aksama riski günlük kontrolle izlenir. |
 | 20 Kasım | İş 8 sunumu: slayt + Docker kopyasından canlı demo; kitle teknik ekip (mimari, veri bütünlüğü, test/CI ve ML değerlendirme yöntemi öne çıkar). Tarih belli değil; kullanıcı tarihi ve kesin staj bitişini 4 Aralık'a kadar staj sorumlusundan öğrenir. Tarih 5 Ocak'tan sonraysa kesin değerlendirme sonucu sunuma eklenir; önceyse tahmin kartı kapalı gösterilir ve ara rapor anlatılır. Hazırlık 21–31 Aralık. | Kullanıcı seçimi. Sunum tarihi, kesin model sonucunun sunuma girip girmeyeceğini belirler; 4 Aralık, 21 Aralık hazırlığından önce iki hafta pay bırakır. |
 | 20 Kasım | 9.7 ikinci fiziksel bilgisayar kabulü yapılmayacak; teslim sınırı olarak kapatıldı. Kanıt, bu bilgisayardaki temiz klasör/yalıtılmış ağ denemesi ve CI yapay Docker kabulüdür; ikinci bilgisayarda ilk kurulum ve internet kapalı kullanım doğrulanmamış sayılır, “tamamlandı” denmez. | 10 Kasım'dan beri ikinci bilgisayar erişimi yok; süresiz açık iş takvimi belirsizleştiriyordu. Kullanıcı kararı. |
 | 20 Kasım | Proje denetiminin küçük bulguları: Galaxy S25 512 GB (`samsung_galaxy_s25_512gb`) katalogda pasife alınır, kaydı ve geçmişi korunur; teslim rehberine kısa klasör yolu notu eklenir; bağımlılık sürümleri ve uzun fonksiyonlar final teslime kadar değiştirilmez ([bilerek değiştirilmeyen davranışlar](#bilerek-değiştirilmeyen-davranışlar)). | 16 Ekim'den beri ürünün hiç sayfası yok; ekran bir aylık turu “fiyat doğrulanamadı” diye gösteriyordu. Keşif pasif ürüne sayfa eklemez, raporda çakışma olarak gösterir; ML etkilenmez. Teslimde proje yolu yaklaşık 110 karakteri aşarsa Prepare PowerShell 5.1 yol sınırına takılıyor. Kullanıcı seçimi. |
 | 21 Kasım | Belge sadeleştirme (denetim R3): kapsam `docs/teknik.md` ve README. Mevcut hâller önce `docs/arsiv/` altına birebir kopyalanır; tarihli kabul/kanıt anlatıları rehberden çıkar (özetleri `docs/gecmis.md`'de); kural, komut, çıkış kodu ve bugünkü davranış kalır; dondurma ön kaydı, saklı test sonucu ve gölge değerlendirme kuralları aynı başlıkla kısa korunur. Hedef teknik ≤ 200 KB, README ≤ 15 KB, kırık bağlantı 0. 22 Kasım haftalık kontrolünden sonra başlar; bölüm grupları (ML; Docker ve bilinen sınırlar; veritabanı, Cimri, keşif ve dosya tablosu; README) ayrı alt adım ve ayrı onaylı commit olur. Kod ve plandaki kararlar tablosu değişmez. | `docs/teknik.md` 22 Ekim'de 158 KB'a inmişti, 20 Kasım'da 324 KB'tı (ML bölümü 91 KB). Tarihli anlatılar “oturum günlüğü yazılmaz” kuralıyla çelişiyor ve teslimi/sunumu okuyacak teknik ekip için okunurluğu düşürüyor. Kullanıcı seçimi. |
 | 29 Kasım | Sürekli HTTP 404 döndüren Xiaomi Redmi Note 14 Pro 512 GB sayfası (`trendyol_1208111572`) kullanıcı onayıyla katalogda pasife alındı; kaydı ve geçmişi korunur. | 23–29 Kasım arası ağ erişimi olan 12 turun tamamında ve 29 Kasım canlı kontrolünde HTTP 404 döndürdü, 29 Kasım keşfinde görülmedi; ürün diğer 7 etkin sayfasıyla izleniyor. Sayfanın 404 vermesi ürünün akşam başlangıcı ve gölge tahmini üretmesini engelliyordu. |
+| 30 Kasım | Belge bütçesini korumak için `docs/teknik.md` içindeki ML ve Docker teknik bölümleri `docs/ml_teknik.md` ve `docs/docker_teknik.md` alt rehberlerine ayrılır; belge boyutu, aktif yerel Markdown bağlantıları ve `.ps1` UTF-8 BOM denetimi `tools/doc_check.py` ile otomatikleştirilir. | `docs/teknik.md` 199.886 bayt ile 200 KB sınırına dayanmıştı; yeni geliştirmelerin belgelenmesi ve kırık bağlantı/BOM koruması için alt rehber ve otomatik denetim gerekiyordu. Kullanıcı onaylı profesyonelleştirme planı (Faz 0, Adım 0.1). |
 
 **ML kararlarının güncelliği:** 28 Ekim ve 2 Kasım satırlarındaki yeniden
 kalibrasyon seçeneği, mevcut dondurulan model için 4 Kasım kararıyla
@@ -387,7 +388,7 @@ Ayrıntı ve kanıtları: [teknik rehber, Bilinen sınırlar](docs/teknik.md#bil
 
 28 Ekim kararlarında anılan üç ikincil hedefin kapsamı 16 Kasım'da kullanıcı
 kararıyla belirlendi. Mevcut sürümün çıktıları
-[teknik rehberde](docs/teknik.md#modeller-ve-deney-python--m-appml-experiment)
+[teknik rehberde](docs/ml_teknik.md#modeller-ve-deney-python--m-appml-experiment)
 açıklanır:
 
 - **Ay ve ürün kimliği karşılaştırması (ablasyon): kapsam dışı.** Uygulanmadı;
@@ -396,7 +397,7 @@ açıklanır:
 - **Güvenilirlik diyagramı: eklendi.** Güvenilirlik kovaları raporlarda tablo
   olarak kalır; `python -m app.ml reliability-chart` saklı test ve gölge
   değerlendirme raporlarındaki aynı kovalardan ayrı bir SVG grafik üretir
-  ([komut ve korumalar](docs/teknik.md#güvenilirlik-grafiği-python--m-appml-reliability-chart),
+  ([komut ve korumalar](docs/ml_teknik.md#güvenilirlik-grafiği-python--m-appml-reliability-chart),
   durum [takip tablosunda](#güncel-takip-tablosu)).
 - **“Yanlış bekle” TL kaybı raporu: kapsam dışı.** Tanımlı bir satın alma
   kuralı ve maliyet tanımı olmadığı için parasal fayda/kayıp iddiası kurulmaz;
@@ -492,15 +493,15 @@ Docker**. ML içindeki iş 6 gölge mod, **6.0–6.5** onun alt adımlarıdır;
 
 4.1–4.4, son Cimri alımını içeren 2 Kasım görüntüsüyle yeniden doğrulandı.
 İlk deney kesin model seçimi değildi; seçim ve saklı test sonraki aşamada
-yapıldı. [Veri ve deney sözleşmesi](docs/teknik.md#ml-hazırlığı).
+yapıldı. [Veri ve deney sözleşmesi](docs/ml_teknik.md#ml-hazırlığı).
 
 ### Dondurma ve saklı test (5.1–5.3)
 
 | Adım | İş | Durum |
 |---|---|---|
 | 5.1 | `freeze` ve `final-test` komutları, saklı test için ayrı puanlama girişleri, güvenli model yükleme, testler ve belgeler | ✅ Tamamlandı (3 Kasım); kod, testler, belgeler, gönderim ve CI doğrulandı |
-| 5.2 | Dondurma (ön kayıt): kullanıcı `freeze` komutunu çalıştırır, model SHA-256'sı ve özeti belgeye işlenir, commit/push, CI | ✅ Tamamlandı (4 Kasım); R2 + Platt donduruldu ve doğrulandı, [ön kayıt](docs/teknik.md#4-kasım-2026-dondurma-ön-kaydı) gönderildi ve CI doğrulandı; bu adımda saklı test açılmadı |
-| 5.3 | Saklı testin tek kez açılması: kullanıcı `final-test` komutunu ön kayıtlı SHA ile çalıştırır; sonuç doğrulanır, belgelenir, commit/push, CI | ✅ Tamamlandı (4 Kasım); bir kez açıldı, kayıtlı tahminlerden puanlar ve güven aralığı doğrulandı, [sonuç](docs/teknik.md#4-kasım-2026-saklı-test-sonucu) belgelendi ve gönderildi, CI doğrulandı; model değişmedi |
+| 5.2 | Dondurma (ön kayıt): kullanıcı `freeze` komutunu çalıştırır, model SHA-256'sı ve özeti belgeye işlenir, commit/push, CI | ✅ Tamamlandı (4 Kasım); R2 + Platt donduruldu ve doğrulandı, [ön kayıt](docs/ml_teknik.md#4-kasım-2026-dondurma-ön-kaydı) gönderildi ve CI doğrulandı; bu adımda saklı test açılmadı |
+| 5.3 | Saklı testin tek kez açılması: kullanıcı `final-test` komutunu ön kayıtlı SHA ile çalıştırır; sonuç doğrulanır, belgelenir, commit/push, CI | ✅ Tamamlandı (4 Kasım); bir kez açıldı, kayıtlı tahminlerden puanlar ve güven aralığı doğrulandı, [sonuç](docs/ml_teknik.md#4-kasım-2026-saklı-test-sonucu) belgelendi ve gönderildi, CI doğrulandı; model değişmedi |
 
 ### Gölge kayıt ve değerlendirme yazılımı (6.0–6.4)
 
@@ -512,7 +513,7 @@ yapıldı. [Veri ve deney sözleşmesi](docs/teknik.md#ml-hazırlığı).
 | 6.3 | Günlük görüntü/tahmin akışı ve 11:00 Windows görevi | ✅ 5 Kasım; ilk resmi kayıt, yinelenmeme ve görev kurulumu; ilk otomatik çalışma 6 Kasım'da doğrulandı |
 | 6.4 | Kayıtlı tahminleri sonraki gerçek etiketlerle değerlendirme (`shadow-evaluate`) | ✅ 5 Kasım; ilk gerçek raporun girdi/etiket/puan/kapı denetimi; kesin karar verilmedi |
 
-Komut, dosya, kilit ve çıkış kuralları [gölge mod rehberindedir](docs/teknik.md#gölge-mod-tahmin-kaydı-python--m-appml-shadow-predict).
+Komut, dosya, kilit ve çıkış kuralları [gölge mod rehberindedir](docs/ml_teknik.md#gölge-mod-tahmin-kaydı-python--m-appml-shadow-predict).
 6.5'in düzenli takibi ve kesin değerlendirmesi bu yazılım tablosuyla kapanmaz.
 
 ### Gösterim yazılımı (7.1–7.4)
@@ -539,7 +540,7 @@ Gerçek olasılık gösterimi kapalıdır; yazılımın bitmesi gösterim onayı
 | 9.7 | Bütün akış aracı, ayrı yapay Docker CI işi ve teslim rehberi | ✅ 10 Kasım; kod, yerel temiz klasör ve aynı SHA'nın CI test/biçim/Docker kabulü tamamlandı. İkinci fiziksel PC kabulü yapılmadı; 20 Kasım kararıyla [teslim sınırı](#6-bilinen-sınırlar-özet) |
 
 Yerel kontrol, gerçek kopya ve yapay testin kanıt sınırları
-[teknik rehberde](docs/teknik.md#docker-kabul-senaryoları), alıcının kullanımı
+[teknik rehberde](docs/docker_teknik.md#docker-kabul-senaryoları), alıcının kullanımı
 [teslim rehberindedir](docs/teslim.md). Mevcut model, Windows görevleri ve
 native kaynak korunmuştur; Windows dosya erişimi nedeniyle tekrarlanan
 yerel denemeler README'nin test notlarında açıklanır.
@@ -601,8 +602,8 @@ yerel araçlarını kullanır. Docker'a özel parola istisnasının tek kaynağ�
 
 9.2–9.7 yazılımı, yerel kabul ve CI tamamlandı. Servis/ağ, sabit sürümler,
 kalıcılık, paket bütünlüğü, parolalar ve geri dönüşün bugünkü sözleşmesi
-[teknik rehberdedir](docs/teknik.md#docker-imaj-ve-compose-temeli);
-[zorunlu kabul senaryoları](docs/teknik.md#docker-kabul-senaryoları) orada tutulur.
+[teknik rehberdedir](docs/docker_teknik.md#docker-imaj-ve-compose-temeli);
+[zorunlu kabul senaryoları](docs/docker_teknik.md#docker-kabul-senaryoları) orada tutulur.
 Alıcının kurulum/kullanımı ve yeni bilgisayardaki ilk kurulum kontrolleri
 [teslim rehberindedir](docs/teslim.md#kabulün-kapsamı). İkinci fiziksel
 Windows bilgisayarında kabul yapılmadı; 20 Kasım kararıyla
@@ -620,10 +621,10 @@ kendi verimiz dondurulan R2 + Platt'ın gölge değerlendirmesinde kullanılır.
 Hedef, başlangıçta izlenen sayfalarda sonraki 7 günde en az %5 düşüştür
 (`y_sabit`, en az 6/7 gelecek gün gözlenmeli); `y_izlenen` ikincil rapordur.
 Girdi, zaman bölmesi, ölçüt ve model seçiminin kesin kuralları
-[teknik rehberde](docs/teknik.md#ml-hazırlığı), kalıcı kararları Bölüm 5'tedir.
+[teknik rehberde](docs/ml_teknik.md#ml-hazırlığı), kalıcı kararları Bölüm 5'tedir.
 
 4 Kasım'da model donduruldu ve saklı test bir kez açıldı;
-[ön kayıt ve sonuç](docs/teknik.md#4-kasım-2026-dondurma-ön-kaydı) korunur.
+[ön kayıt ve sonuç](docs/ml_teknik.md#4-kasım-2026-dondurma-ön-kaydı) korunur.
 Mevcut model yeniden eğitilmez veya kalibre edilmez; yeni model ayrı plan
 ve kullanıcı kararı gerektirir. Eski kararlardaki ek hedeflerin
 [16 Kasım kapsam kararı](#ml-ikincil-hedeflerinin-kapsamı) ayrı bölümdedir.
@@ -637,7 +638,7 @@ etiketle karşılaştırılır. 6.0–6.4 yazılımı tamamlandı; 6.5 izleme ve
 değerlendirme olarak sürer. Olasılık gösterimi kapalıdır.
 
 Günlük akışın 11:00 zamanı, bekleme/telafi, geçmişle sınırlı girdiler,
-tekillik ve değişmez manifest kuralları [gölge mod rehberindedir](docs/teknik.md#gölge-mod-tahmin-kaydı-python--m-appml-shadow-predict).
+tekillik ve değişmez manifest kuralları [gölge mod rehberindedir](docs/ml_teknik.md#gölge-mod-tahmin-kaydı-python--m-appml-shadow-predict).
 4 Kasım ön ölçümünün veri desteği, eksik gün, stok ve kaynak/girdi kayması
 riskleri [tarihli sınır kaydıdır](docs/teknik.md#gölge-mod-ön-ölçümünün-riskleri-4-kasım-2026).
 Gösterim kapısı için süre/olay desteği ve ön kayıtlı performans koşulları
@@ -656,16 +657,16 @@ takvimi sürer; ilk haftalık kontrol 9 Kasım'da tamamlandı.
 değişmemişti. Erken performans koşulları sağlansa da veri desteği yetersizdi;
 gösterim kapalı kaldı. Sonuç sayıları README'dedir. Görev/log/manifest
 doğrulamasının yöntemi, haftalık kontrol listesi ve sorunlarda izlenecek
-sıra [teknik rehberdedir](docs/teknik.md#gölge-işletiminde-kontrol-komutları).
+sıra [teknik rehberdedir](docs/ml_teknik.md#gölge-işletiminde-kontrol-komutları).
 Aşağıdaki tarihler İstanbul saatidir; canlı komutları kullanıcı çalıştırır.
 
 | Ne zaman | Kontrol ve kanıt | Beklenen sonuç / doğrulama |
 |---|---|---|
-| 6 Kasım Cuma, 11:00 görevi tamamlandıktan sonra | Görevin son çalışma zamanı/durumu/sonucu, o çalışmanın `golge_*.log` dosyası, görüntü ve yeni tahmin manifesti | ✅ Doğrulandı: o günkü tetikleme, `Ready`, görev sonucu ve log çıkışı 0; görüntü/kayıt/model parmak izleri, tekillik, ertesi gün kayıt ve eski dosyaların değişmediği doğrulandı ([kanıtlar](docs/teknik.md#günlük-gölge-çalışması-python--m-appml-shadow-daily)) |
+| 6 Kasım Cuma, 11:00 görevi tamamlandıktan sonra | Görevin son çalışma zamanı/durumu/sonucu, o çalışmanın `golge_*.log` dosyası, görüntü ve yeni tahmin manifesti | ✅ Doğrulandı: o günkü tetikleme, `Ready`, görev sonucu ve log çıkışı 0; görüntü/kayıt/model parmak izleri, tekillik, ertesi gün kayıt ve eski dosyaların değişmediği doğrulandı ([kanıtlar](docs/ml_teknik.md#günlük-gölge-çalışması-python--m-appml-shadow-daily)) |
 | Her gün otomatik 11:00 | Mevcut görev görüntü ve tahmin üretir; ilk doğrulamadan sonra ayrıca her gün elle değerlendirme zorunluluğu yoktur | Bilgisayar kapalıysa uygun oturumda telafi; zamanında/geç kayıt bilgisi korunur |
 | 8 Kasım Pazar'dan itibaren her Pazar, 14:00 keşfi gerçekten bittikten sonra | Keşif logu/raporu, haftanın gölge logları ve yeni salt okunur görüntüyle `shadow-evaluate` raporu | Kaynak sorunları ve gölge kayıt sağlığı ayrı incelenir. Hepsiburada arama düzeltmesi 8 Kasım keşfinde doğrulandı; kısmi kapsam sınırı izlenir |
 | 21 Aralık haftası | Aynı komutlarla yeni ara rapor; sunum için veri yeterliliği, ölçümler ve sınırlar | Bilgi amaçlı sonuç; erken kapı kararı veya model ayarı yapılmaz |
-| 24 Aralık–4 Ocak, her sabah 11:00 gölge görevinden sonra (plan 20 Aralık Pazar kontrolünde teyit edilir) | Bilgisayar evde, prizde ve oturumu açık; [tatil dönemi tur kontrolü](docs/teknik.md#tatil-dönemi-tur-kontrolü) komutuyla son iki tur ve gölge kaydı | 25–28 Aralık akşam turlarından en az biri ve sonraki günlerin turları oluşur; aksama ertesi sabah görülür. Kaçan tur geri getirilemez |
+| 24 Aralık–4 Ocak, her sabah 11:00 gölge görevinden sonra (plan 20 Aralık Pazar kontrolünde teyit edilir) | Bilgisayar evde, prizde ve oturumu açık; [tatil dönemi tur kontrolü](docs/ml_teknik.md#tatil-dönemi-tur-kontrolü) komutuyla son iki tur ve gölge kaydı | 25–28 Aralık akşam turlarından en az biri ve sonraki günlerin turları oluşur; aksama ertesi sabah görülür. Kaçan tur geri getirilemez |
 | 5 Ocak 2027 Salı, çalışan işler tamamlandıktan sonra | **O gün alınmış tek kesin görüntüyle** kesin değerlendirme ve kanıt dosyalarının korunması; ardından [haftalık yedek](docs/teknik.md#haftalık-yedek) komutuyla son yedek | Ön kayıtlı üç durumlu kapı sonucu belgelenir; komut ekranı kendiliğinden açmaz |
 
 **İlerleme ve kapanış:** ilk otomatik çalışma ile ilk haftalık kontrolün
@@ -695,8 +696,8 @@ mevcut `shadow-display` komutuyla, 5 Ocak veya sonrasında yapılabilir.
 Değerlendirme komutu ekranı kendiliğinden açmaz. Yeni Docker kopyası kendi
 onayıyla kapalı başlar; Windows onayı taşınmaz. Model, girdiler ve eşikler
 korunur; koşullar karşılanmazsa olasılık kapalı kalır.
-[Açma/kapatma sözleşmesi](docs/teknik.md#tahmin-gösterim-onayı-python--m-appml-shadow-display),
-[Docker kopyasında bakım](docs/teknik.md#docker-servis-bağlantısı-ve-gösterim-bakımı).
+[Açma/kapatma sözleşmesi](docs/ml_teknik.md#tahmin-gösterim-onayı-python--m-appml-shadow-display),
+[Docker kopyasında bakım](docs/docker_teknik.md#docker-servis-bağlantısı-ve-gösterim-bakımı).
 
 ## 10. Çalışma ve Git disiplini
 
