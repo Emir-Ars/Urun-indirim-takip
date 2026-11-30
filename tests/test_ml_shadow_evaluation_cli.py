@@ -10,24 +10,16 @@ import pytest
 
 from app.ml import __main__ as cli
 from app.ml import shadow, shadow_evaluation as evaluation
-from app.ml.metrics import METRIC_RULES
-from tests.support.ml import write_evaluation_evidence, write_shadow_config
+from tests.support.ml import write_shadow_config
 
 ROOT = Path(__file__).resolve().parents[1]
 
-
-@pytest.fixture(scope="module", autouse=True)
-def fast_bootstrap():
-    patch = pytest.MonkeyPatch()
-    patch.setitem(METRIC_RULES, "bootstrap_repeats", 100)
-    patch.setitem(METRIC_RULES, "bootstrap_minimum_valid", 90)
-    yield
-    patch.undo()
+pytestmark = pytest.mark.usefixtures("fast_bootstrap")
 
 
 @pytest.fixture(scope="module")
-def evidence(tmp_path_factory):
-    return write_evaluation_evidence(tmp_path_factory.mktemp("evaluation_cli"))
+def evidence(evaluation_evidence):
+    return evaluation_evidence
 
 
 @pytest.fixture

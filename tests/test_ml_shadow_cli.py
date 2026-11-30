@@ -8,26 +8,17 @@ from pathlib import Path
 import pytest
 
 from app.ml.__main__ import main
-from app.ml.metrics import METRIC_RULES
 from app.ml.shadow import read_shadow_outputs
-from tests.support.ml import write_model_evidence, write_shadow_config
+from tests.support.ml import write_shadow_config
 
 ROOT = Path(__file__).resolve().parents[1]
 
-
-@pytest.fixture(scope="module", autouse=True)
-def fast_bootstrap():
-    # Yalnız tekrar sayısı düşer; gerçek sayı ve yöntem tests/test_ml_metrics.py'de.
-    patch = pytest.MonkeyPatch()
-    patch.setitem(METRIC_RULES, "bootstrap_repeats", 100)
-    patch.setitem(METRIC_RULES, "bootstrap_minimum_valid", 90)
-    yield
-    patch.undo()
+pytestmark = pytest.mark.usefixtures("fast_bootstrap")
 
 
 @pytest.fixture(scope="module")
-def evidence(tmp_path_factory):
-    return write_model_evidence(tmp_path_factory.mktemp("evidence"))
+def evidence(model_evidence):
+    return model_evidence
 
 
 def predict(evidence, config, target, *extra):
@@ -167,7 +158,7 @@ socket.create_connection = blocked
 socket.socket.connect = blocked
 socket.socket.connect_ex = blocked
 from app.ml.metrics import METRIC_RULES
-# Bölme ve deney klasörleri bu tekrar sayısıyla üretildi (modül başındaki hızlandırma).
+# Alt süreç de kanıtı üretirken kullanılan tekrar sayısıyla doğrular.
 METRIC_RULES['bootstrap_repeats'] = 100
 METRIC_RULES['bootstrap_minimum_valid'] = 90
 from app.ml.__main__ import main

@@ -12,26 +12,20 @@ from app.ml import final, models, shadow_evaluation as evaluation
 from app.ml import shadow_display as display, shadow_records as records
 from app.ml.__main__ import main
 from app.ml.dataset import write_snapshot
-from app.ml.metrics import METRIC_RULES
 from app.ml.reporting import json_bytes
 from tests.support.ml import (
     feature_values,
     label_snapshot,
-    write_model_evidence,
     write_shadow_config,
 )
 from tests.support.shadow_display import NOW, seal_files, write_json
 
+pytestmark = pytest.mark.usefixtures("fast_bootstrap")
+
 
 @pytest.fixture(scope="module")
-def evidence(tmp_path_factory):
-    patch = pytest.MonkeyPatch()
-    patch.setitem(METRIC_RULES, "bootstrap_repeats", 100)
-    patch.setitem(METRIC_RULES, "bootstrap_minimum_valid", 90)
-    root = tmp_path_factory.mktemp("display_model")
-    result = write_model_evidence(root)
-    yield result
-    patch.undo()
+def evidence(model_evidence):
+    return model_evidence
 
 
 @pytest.fixture

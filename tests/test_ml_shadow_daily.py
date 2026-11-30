@@ -13,24 +13,15 @@ from filelock import FileLock
 from app.ml import __main__ as cli
 from app.ml import daily, shadow
 from app.ml.dataset import read_snapshot
-from app.ml.metrics import METRIC_RULES
 from app.scrape_lock import ScrapeBusy, scrape_lock
-from tests.support.ml import write_model_evidence, write_shadow_config
+from tests.support.ml import write_shadow_config
 
-
-@pytest.fixture(scope="module", autouse=True)
-def fast_bootstrap():
-    # Tam tekrar sayısı ölçüt testlerinde denetlenir; burada akış sınanır.
-    patch = pytest.MonkeyPatch()
-    patch.setitem(METRIC_RULES, "bootstrap_repeats", 100)
-    patch.setitem(METRIC_RULES, "bootstrap_minimum_valid", 90)
-    yield
-    patch.undo()
+pytestmark = pytest.mark.usefixtures("fast_bootstrap")
 
 
 @pytest.fixture(scope="module")
-def evidence(tmp_path_factory):
-    return write_model_evidence(tmp_path_factory.mktemp("daily_evidence"))
+def evidence(model_evidence):
+    return model_evidence
 
 
 @pytest.fixture

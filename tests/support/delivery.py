@@ -8,7 +8,14 @@ from app.delivery import bundle
 from app.delivery.export import copy_assets
 from app.ml import shadow_records
 from app.ml.reporting import json_bytes
-from tests.support.ml import feature_values, label_snapshot, write_evaluation_evidence
+from tests.support.ml import (
+    feature_values,
+    label_snapshot,
+    write_evaluation_evidence,
+    write_experiment_evidence,
+    write_ml_evidence,
+    write_model_evidence,
+)
 
 
 def add_final_evaluation(source):
@@ -99,7 +106,11 @@ def add_final_evaluation(source):
 def write_source(root):
     from app.ml.__main__ import main
 
-    evidence = write_evaluation_evidence(root / "training")
+    training = root / "training"
+    split = write_ml_evidence(training)
+    experiment = write_experiment_evidence(training, split)
+    model = write_model_evidence(training, experiment)
+    evidence = write_evaluation_evidence(training, model)
     evaluation = evidence["records"] / "degerlendirme_01"
     assert (
         main(

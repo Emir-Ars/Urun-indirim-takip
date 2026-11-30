@@ -13,7 +13,7 @@ from app.delivery import bundle, display, prepare
 from app.delivery.__main__ import main
 from app.delivery.state import DeliveryState, load_state
 from app.ml import shadow_display, shadow_records
-from tests.support.delivery import add_final_evaluation, write_bundle, write_source
+from tests.support.delivery import add_final_evaluation, write_bundle
 from tests.support.shadow_display import NOW
 
 
@@ -59,8 +59,9 @@ def test_invalid_state_is_not_a_trusted_banner(field, value):
 
 
 @pytest.fixture(scope="module")
-def final_source(tmp_path_factory):
-    source = write_source(tmp_path_factory.mktemp("delivery_display"))
+def final_source(tmp_path_factory, delivery_source):
+    target = tmp_path_factory.mktemp("delivery_display") / "source"
+    source = shutil.copytree(delivery_source, target)
     add_final_evaluation(source)
     return source
 

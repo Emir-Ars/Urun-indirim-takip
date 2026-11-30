@@ -18,13 +18,15 @@ from app.delivery import bundle, database, export, prepare
 from app.delivery.__main__ import main
 from app.ml.reporting import json_bytes
 from app.scrape_lock import ScrapeBusy
-from tests.support.delivery import write_bundle, write_source
+from tests.support.delivery import write_bundle
 from tests.support.read_world import START, add_run
 
 
 @pytest.fixture(scope="module")
-def source(tmp_path_factory):
-    return write_source(tmp_path_factory.mktemp("delivery_source"))
+def source(tmp_path_factory, delivery_source):
+    # Kilit ve dışa aktarma testleri bu kopyaya yazabilir.
+    target = tmp_path_factory.mktemp("delivery_source") / "source"
+    return shutil.copytree(delivery_source, target)
 
 
 @pytest.fixture

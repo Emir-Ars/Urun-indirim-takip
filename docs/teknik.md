@@ -1154,8 +1154,15 @@ isteği de otomatik testte engellenir. Bu, uygulamanın dış adrese gitmeme
 kuralıyla aynı kontrol değildir; istemcinin sabit hedef sınırı
 ayrıca sınanır.
 
-Starlette 1.6.0 TestClient, mevcut HTTPX uyumu ve AnyIO takma adı için iki
-kullanım sonlandırma uyarısı veriyor; testler başarılı, uyarılar gizlenmedi.
+Starlette test istemcisinin HTTPX kullanımı ve AnyIO `BlockingPortal` takma
+adı için verdiği iki uyarı, pytest ayarlarında tam ileti, uyarı sınıfı ve
+çağıran modülle eşleştirilir. Diğer uyarılar test çıktısında görünür.
+
+ML testlerinde yıllık yapay fiyat serisi her kalibrasyon diliminde beşli
+bölmeye yetecek kadar olumlu ve olumsuz örnek içerir. Bölme, deney, model
+ve gölge kaydı oturumda ilk ihtiyaçta bir kez hazırlanır. Dosya bozulmasını
+sınayan testler geçici kopyalara yazar. Teslim testleri kendi ortak örneğini
+Docker kabulünde kullanılan varsayılan tekrar sayısıyla üretir.
 
 ## Salt okunur veritabanı okumaları
 

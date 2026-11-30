@@ -11,7 +11,6 @@ import pytest
 from app.ml import final, shadow
 from app.ml.dataset import read_snapshot
 from app.ml.features import analyze_features
-from app.ml.metrics import METRIC_RULES
 from app.ml.models import design_matrix, predict_frozen
 from app.ml.reporting import json_bytes
 from app.ml.shadow import (
@@ -30,27 +29,18 @@ from tests.support.ml import (
     label_tables,
     remove_label_run,
     walk_prices,
-    write_model_evidence,
 )
 
 FIRST_DAY = date(2026, 1, 1)
 START_DAY = date(2026, 1, 20)
 NO_DIGEST = "0" * 64
 
-
-@pytest.fixture(scope="module", autouse=True)
-def fast_bootstrap():
-    # Yalnız tekrar sayısı düşer; gerçek sayı ve yöntem tests/test_ml_metrics.py'de.
-    patch = pytest.MonkeyPatch()
-    patch.setitem(METRIC_RULES, "bootstrap_repeats", 100)
-    patch.setitem(METRIC_RULES, "bootstrap_minimum_valid", 90)
-    yield
-    patch.undo()
+pytestmark = pytest.mark.usefixtures("fast_bootstrap")
 
 
 @pytest.fixture(scope="module")
-def evidence(tmp_path_factory):
-    return write_model_evidence(tmp_path_factory.mktemp("evidence"))
+def evidence(model_evidence):
+    return model_evidence
 
 
 def make_config(evidence, records, sha=None):

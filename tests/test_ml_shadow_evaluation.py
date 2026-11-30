@@ -12,30 +12,22 @@ from filelock import Timeout
 
 from app.ml import final, shadow, shadow_evaluation as evaluation
 from app.ml.dataset import read_snapshot
-from app.ml.metrics import METRIC_RULES, Probability, Target, score_predictions
+from app.ml.metrics import Probability, Target, score_predictions
 from app.ml.reporting import json_bytes
 from tests.support.ml import (
     label_snapshot,
     label_tables,
     remove_label_run,
     walk_prices,
-    write_evaluation_evidence,
     write_shadow_config,
 )
 
-
-@pytest.fixture(scope="module", autouse=True)
-def fast_bootstrap():
-    patch = pytest.MonkeyPatch()
-    patch.setitem(METRIC_RULES, "bootstrap_repeats", 100)
-    patch.setitem(METRIC_RULES, "bootstrap_minimum_valid", 90)
-    yield
-    patch.undo()
+pytestmark = pytest.mark.usefixtures("fast_bootstrap")
 
 
 @pytest.fixture(scope="module")
-def evidence(tmp_path_factory):
-    return write_evaluation_evidence(tmp_path_factory.mktemp("evaluation"))
+def evidence(evaluation_evidence):
+    return evaluation_evidence
 
 
 @pytest.fixture(scope="module")

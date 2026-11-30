@@ -13,28 +13,19 @@ from app.ml.experiment import (
     load_experiment_inputs,
     run_experiment,
 )
-from app.ml.metrics import METRIC_RULES
 from app.ml.reporting import json_bytes
 from tests.support.ml import write_ml_evidence
 
 KEY_FIELDS = ("product_id", "source", "anchor_day")
 
-
-@pytest.fixture(scope="module", autouse=True)
-def fast_bootstrap():
-    # Yalnız tekrar sayısı düşer; hesap ve kurallar aynıdır. Gerçek sayı ve
-    # yöntem tests/test_ml_metrics.py'de sınanır.
-    patch = pytest.MonkeyPatch()
-    patch.setitem(METRIC_RULES, "bootstrap_repeats", 100)
-    patch.setitem(METRIC_RULES, "bootstrap_minimum_valid", 90)
-    yield
-    patch.undo()
+pytestmark = pytest.mark.usefixtures("fast_bootstrap")
 
 
 @pytest.fixture(scope="module")
-def inputs(tmp_path_factory):
-    paths = write_ml_evidence(tmp_path_factory.mktemp("evidence"))
-    return load_experiment_inputs(paths["labels"], paths["features"], paths["split"])
+def inputs(split_evidence):
+    return load_experiment_inputs(
+        split_evidence["labels"], split_evidence["features"], split_evidence["split"]
+    )
 
 
 @pytest.fixture(scope="module")
@@ -85,6 +76,9 @@ def test_only_ready_folds_are_fitted_on_exactly_their_validation_rows(inputs):
     ready = [fold for fold in inputs.plan.folds if fold["status"] == "ready"]
     assert len(results) == len(ready) == 4
     for result, fold in zip(results, ready):
+        # Yapay seri beşli kalibrasyonu her iki sınıfta da desteklemeli.
+        calibration = fold["statistics"]["calibration"]
+        assert min(calibration["positive"], calibration["negative"]) >= 5
         expected = [
             tuple(member[name] for name in KEY_FIELDS)
             for member in fold["members"]["validation"]

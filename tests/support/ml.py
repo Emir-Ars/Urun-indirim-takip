@@ -202,8 +202,9 @@ def feature_values(**overrides):
     return FeatureValues(**{**FEATURE_DEFAULTS, **overrides})
 
 
-def walk_prices(count, seed=7):
-    """Tohumlu, günlük %3 oynaklıkta yapay fiyat yürüyüşü (kuruş)."""
+def walk_prices(count, seed=9):
+    """Günlük %3 oynaklıkta yapay fiyatlar (kuruş)."""
+    # Yıllık serideki her kalibrasyon dilimi, her iki sınıftan en az beş örnek içerir.
     rng = random.Random(seed)
     price, prices = 10000, []
     for _ in range(count):
@@ -246,12 +247,11 @@ def write_ml_evidence(root, count=365):
     return paths
 
 
-def write_experiment_evidence(root, count=365):
+def write_experiment_evidence(root, split_evidence):
     """`write_ml_evidence` kanıtlarına deney klasörünü ekler; yolları döndürür."""
     from app.ml.__main__ import main
 
-    paths = write_ml_evidence(root, count)
-    paths["experiment"] = root / "experiment"
+    paths = dict(split_evidence, experiment=root / "experiment")
     code = main(
         [
             "experiment",
@@ -289,7 +289,7 @@ def write_shadow_config(path, evidence, records, sha=None, **extra):
     return path
 
 
-def write_model_evidence(root, count=365):
+def write_model_evidence(root, experiment_evidence):
     """`write_experiment_evidence` kanıtlarına dondurulmuş model klasörünü ekler.
 
     `model_sha256`, model manifestinin parmak izidir (gerçek akıştaki ön kayıt).
@@ -298,8 +298,7 @@ def write_model_evidence(root, count=365):
 
     from app.ml.__main__ import main
 
-    paths = write_experiment_evidence(root, count)
-    paths["model"] = root / "model"
+    paths = dict(experiment_evidence, model=root / "model")
     code = main(
         [
             "freeze",
@@ -322,12 +321,11 @@ def write_model_evidence(root, count=365):
     return paths
 
 
-def write_evaluation_evidence(root):
-    """Yalnız yapay veriden dondurulmuş model ve ilk resmi kayıt üretir."""
+def write_evaluation_evidence(root, model_evidence):
+    """Yapay modelden ilk resmi kaydı kendi geçici dizinine yazar."""
     from app.ml.__main__ import main
 
-    evidence = write_model_evidence(root)
-    evidence["records"] = root / "records"
+    evidence = dict(model_evidence, records=root / "records")
     evidence["record"] = evidence["records"] / "tahmin_01"
     evidence["config"] = write_shadow_config(
         root / "shadow.json", evidence, evidence["records"]

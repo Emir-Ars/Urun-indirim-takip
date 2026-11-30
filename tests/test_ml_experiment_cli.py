@@ -11,7 +11,6 @@ import pytest
 
 from app.ml.__main__ import main
 from app.ml.experiment import load_experiment_inputs
-from app.ml.metrics import METRIC_RULES
 from app.ml.reporting import (
     EXPERIMENT_OUTPUT_FILES,
     json_bytes,
@@ -22,20 +21,12 @@ from tests.support.ml import write_ml_evidence
 ROOT = Path(__file__).resolve().parents[1]
 KEY_FIELDS = ("product_id", "source", "anchor_day")
 
-
-@pytest.fixture(scope="module", autouse=True)
-def fast_bootstrap():
-    # Yalnız tekrar sayısı düşer; gerçek sayı ve yöntem tests/test_ml_metrics.py'de.
-    patch = pytest.MonkeyPatch()
-    patch.setitem(METRIC_RULES, "bootstrap_repeats", 100)
-    patch.setitem(METRIC_RULES, "bootstrap_minimum_valid", 90)
-    yield
-    patch.undo()
+pytestmark = pytest.mark.usefixtures("fast_bootstrap")
 
 
 @pytest.fixture(scope="module")
-def evidence(tmp_path_factory):
-    return write_ml_evidence(tmp_path_factory.mktemp("evidence"))
+def evidence(split_evidence):
+    return split_evidence
 
 
 @pytest.fixture(scope="module")
@@ -248,7 +239,7 @@ socket.create_connection = blocked
 socket.socket.connect = blocked
 socket.socket.connect_ex = blocked
 from app.ml.metrics import METRIC_RULES
-# Bölme klasörü bu tekrar sayısıyla üretildi (modül başındaki hızlandırma).
+# Alt süreç de kanıtı üretirken kullanılan tekrar sayısıyla doğrular.
 METRIC_RULES['bootstrap_repeats'] = 100
 METRIC_RULES['bootstrap_minimum_valid'] = 90
 from app.ml.__main__ import main
