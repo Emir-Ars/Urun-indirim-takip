@@ -1,0 +1,18 @@
+# Metin dosyalarında platformlar arası tutarlı satır sonu düzeni.
+* text=auto
+
+*.py text eol=lf
+*.sql text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+*.lock text eol=lf
+Dockerfile text eol=lf
+.flake8 text eol=lf
+.gitignore text eol=lf
+.dockerignore text eol=lf
+
+# Windows PowerShell 5.1 betikleri UTF-8 BOM + CRLF ile saklanır.
+*.ps1 text eol=crlf

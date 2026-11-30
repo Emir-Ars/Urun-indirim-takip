@@ -1,7 +1,8 @@
-"""Belge bütçesi, aktif yerel bağlantılar ve .ps1 BOM denetimi testleri."""
+"""Belge bütçesi, aktif yerel bağlantılar, .ps1 BOM ve CI güvenliği testleri."""
 
 import json
 from pathlib import Path
+import re
 
 from tools import doc_check
 
@@ -91,3 +92,26 @@ def test_cli_json_output_and_exit_codes(tmp_path, capsys):
     _write_utf8(tmp_path / "README.md", "# Ana\n\n[Kırık](yok.md)\n")
     assert doc_check.main(["--root", str(tmp_path)]) == 1
     assert "broken_link" in capsys.readouterr().out
+
+
+def test_ci_workflows_pin_actions_and_restrict_permissions():
+    workflows = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+    assert len(workflows) >= 2
+    uses_re = re.compile(r"^\s*-?\s*uses:\s*([^\s#]+)")
+    sha_re = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}$")
+    for wf in workflows:
+        text = wf.read_text(encoding="utf-8")
+        assert "permissions:\n  contents: read" in text, wf.name
+        uses = [
+            match.group(1)
+            for line in text.splitlines()
+            if (match := uses_re.match(line))
+        ]
+        assert uses, wf.name
+        for ref in uses:
+            assert sha_re.match(ref), f"{wf.name}: sabitlenmemiş action: {ref}"
+
+    ci_text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "python tools/doc_check.py" in ci_text
+    assert "concurrency:" in ci_text
+    assert "artifacts/docker-ci/failure.log" in ci_text

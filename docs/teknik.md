@@ -129,9 +129,12 @@ SELECT rolünü hazırlar. `teslim.ps1` [Docker paket ve servis girişidir](dock
 fixture ve örnekler `tests/support/` ve `tests/fixtures/` altındadır.
 Testler birbirini içe aktarmaz. [Test DB kuralları](#test-ortamı-ve-sınırı)
 
-`ci.yml` PostgreSQL 17 `C.UTF-8` testleri ve yapay Docker kabulünü
-yürütür. Tur dışı elle `bulut-deneme.yml` girişi
-`tools/live_scraper_check.py samsung_galaxy_a55_128gb` kullanır.
+`ci.yml` PostgreSQL 17.11 `C.UTF-8` testleri, `doc_check.py` belge/BOM
+denetimi, bilgi amaçlı `pip-audit`/`ruff`/`mypy` statik taraması ve yapay
+Docker kabulünü (`report.json` + hata anında maskeli `failure.log`) yürütür.
+Tur dışı elle `bulut-deneme.yml` girişi `tools/live_scraper_check.py
+samsung_galaxy_a55_128gb` kullanır. Yerel commit öncesi denetimler için
+isteğe bağlı `.pre-commit-config.yaml` bulunur.
 
 ### Canlı kontrol ve denetim araçları: `tools/`
 
