@@ -910,3 +910,55 @@ def test_test_files_do_not_import_each_other(tmp_path):
     root = APP.parent
     paths = sorted([*(root / "tests").rglob("*.py"), *(root / "tools").glob("*.py")])
     assert list(imported_test_modules(paths)) == []
+
+
+def test_page_client_tracks_retry_count_only_on_retried_attempts():
+    class Flaky(Session):
+        def __init__(self):
+            self.calls = 0
+
+        def request(self, *args, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                raise RequestException("geçici ağ hatası")
+            if kwargs.get("content_callback"):
+                kwargs["content_callback"](b"ok")
+
+            class Ok:
+                status_code = 200
+                headers = {}
+                content = b"ok"
+
+            return Ok()
+
+    pages = PageClient(
+        ["www.trendyol.com"],
+        Runtime(request_interval_seconds=0, request_attempts=2),
+        client=Flaky(),
+    )
+    assert pages.get(TRENDYOL) == "ok"
+    assert pages.retry_count == 1
+    # 418 (blocked) tekrar denenmez, retry_count artmaz.
+    blocked_pages = PageClient(
+        ["www.trendyol.com"],
+        Runtime(request_interval_seconds=0, request_attempts=2),
+        client=Session(),
+    )
+    with pytest.raises(FetchError) as exc:
+        blocked_pages.get(TRENDYOL)
+    assert exc.value.code == "blocked"
+    assert blocked_pages.retry_count == 0
+
+
+def test_runtime_interval_upper_bound_and_empty_env_paths(monkeypatch):
+    from pydantic import ValidationError
+    from app.settings import Settings
+
+    with pytest.raises(ValidationError):
+        Runtime(request_interval_seconds=61)
+    assert Runtime(request_interval_seconds=60).request_interval_seconds == 60
+    monkeypatch.setenv("CATALOG_PATH", "   ")
+    monkeypatch.setenv("LOG_DIR", "")
+    settings = Settings()
+    assert settings.catalog_path == Path("config/catalog.json")
+    assert settings.log_dir == Path("data/logs")

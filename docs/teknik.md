@@ -890,10 +890,13 @@ telafi edilir. Kesinti, `IgnoreNew` veya kod 3 telafi edilmez.
 `IgnoreNew` ayrı log/DB/çıkış bırakmaz. Kapanamayan `running` turu
 sonraki tur kapatır. Ağ/uyku kesintilerinde ikinci okuma geçerlidir.
 
-`data/logs/tur_<yerel tarih-saat>.log` başlangıç, ilerleme, hata,
-özet ve çıkışı saklar. 1/3 de loglanır. Log açılamazsa tur başlamaz,
-`pythonw` altında yalnız `0x1` görünür. Windows `0x0/0x1/0x2/0x3`
-CLI ile aynıdır. `0x41301` çalışıyor demektir.
+`data/logs/tur_<yerel tarih-saat-mikrosaniye>.log` başlangıç, ilerleme,
+hata, HTTP tekrar deneme sayısı (varsa), bitiş/süre özeti ve çıkışı saklar;
+her zamanlanmış çalışma bitiminde `data/logs/runs.jsonl` dosyasına tek satırlık
+JSON özet eklenir. Ortak kilit alındığında yan `data/scrape.lock.owner.json`
+dosyası PID/komut/başlangıç yazar (`exit 3` teşhisi için). 1/3 de loglanır.
+Log açılamazsa tur başlamaz, `pythonw` altında yalnız `0x1` görünür. Windows
+`0x0/0x1/0x2/0x3` CLI ile aynıdır. `0x41301` çalışıyor demektir.
 
 Modern Standby bu bilgisayarda ekran kapanınca uyutabilir. AC'de
 kapak eylemi “hiçbir şey yapma”, `STANDBYIDLE`, `VIDEOIDLE`,
@@ -939,7 +942,10 @@ iş açma. `data/logs/kesif_<yerel tarih-saat>.log` ve
 `data/discovery/kesif_<yerel tarih-saat>.json` aynı damgayı taşır.
 Rapor klasörü taramadan önce hazırlanır. Yazılamazsa 1, kilit meşgulse
 3. Log açılamazsa yalnız görev sonucu `0x1` görünür. Kesinti sonrası
-hazırlık kaydını sonraki başlangıç uzlaştırır. İlerleme satırı yoktur.
+hazırlık kaydını sonraki başlangıç uzlaştırır. Her hedef/platform için
+`stderr`'e `[keşif i/N]` başlangıç ve bitiş ilerleme satırları yazılır.
+Tarama sırasında katalog veya ayar değişirse (`ReportMismatch`), ham
+rapor `unapplied_<rapor>.json` adıyla kurtarılır.
 
 `Get-ScheduledTaskInfo -TaskPath '\FiyatTakip\' -TaskName 'HaftalikKesif'`
 sonucu `0x0` tam, `0x2` kısmi, `0x3` kilit, `0x1` hatadır.
@@ -1787,9 +1793,13 @@ Temel tablolar tek REPEATABLE READ READ ONLY işleminde okunur. Üretim okuma,
 cevap dönüştürme ve istatistik işlevleri beklenen sonuç için kullanılmaz.
 Sağlık, global tur ve etkin ürün listesi; her ürünün 30/366 gün cevabındaki
 kimlik, completed tur, bütün sonuçlar/teklifler/kapsam, önceki başarı,
-karşılaştırılabilirlik, iki geçmiş ve istatistikler karşılaştırılır. Fiyatlar
-birebir; yalnız değişkenlik değeri rel_tol=1e-9/abs_tol=1e-12 toleransıyla.
-Fiyat yaşı cevabın generated_at zamanından hesaplanır.
+karşılaştırılabilirlik, iki geçmiş, istatistikler ve `/prediction` ucu
+karşılaştırılır. Fiyatlar birebir; yalnız değişkenlik değeri
+rel_tol=1e-9/abs_tol=1e-12 toleransıyla. Fiyat yaşı cevabın generated_at
+zamanından hesaplanır. Veritabanı bağlantısı açılışta
+`default_transaction_read_only=on` ile kurulur; ML snapshot okuması
+(`app/database/ml_data.py`) API'nin 5 sn sınırından bağımsız 60 sn
+`statement_timeout` kullanır.
 
 Sekiz tablo/görünümün tüm kayıtları önce/sonra parmak iziyle karşılaştırılır.
 Değişimde sonuç kararsızdır. Çıkış 0 doğrulandı, 1 uyuşmazlık/durduran hata,

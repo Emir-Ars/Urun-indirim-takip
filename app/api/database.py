@@ -19,7 +19,7 @@ READ_OBJECTS = (
     "market_history",
 )
 
-_ROLE_CHECK_QUERY = """
+ROLE_CHECK_QUERY = """
 WITH reader AS (
     SELECT oid, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole,
            rolinherit, rolreplication, rolbypassrls
@@ -68,7 +68,7 @@ SELECT
 FROM reader r
 """
 
-_OBJECTS_CHECK_QUERY = """
+OBJECTS_CHECK_QUERY = """
 SELECT rel,
        to_regclass('public.' || rel) IS NOT NULL AS exists_ok,
        CASE
@@ -124,7 +124,7 @@ def validate_readiness(conn: psycopg.Connection) -> None:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         conn.execute("SET LOCAL statement_timeout = '5s'")
         _validate_role(conn)
-        rows = conn.execute(_OBJECTS_CHECK_QUERY, (list(READ_OBJECTS),)).fetchall()
+        rows = conn.execute(OBJECTS_CHECK_QUERY, (list(READ_OBJECTS),)).fetchall()
         if len(rows) != len(READ_OBJECTS) or any(
             not exists_ok for _, exists_ok, _ in rows
         ):
@@ -144,7 +144,7 @@ def validate_readiness(conn: psycopg.Connection) -> None:
 
 
 def _validate_role(conn: psycopg.Connection) -> None:
-    row = conn.execute(_ROLE_CHECK_QUERY).fetchone()
+    row = conn.execute(ROLE_CHECK_QUERY).fetchone()
     if row is None:
         raise UnavailableError(
             "read_access_denied", "API okuma hesabının izinleri uygun değil."

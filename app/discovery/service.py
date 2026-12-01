@@ -6,8 +6,11 @@ import hashlib
 import json
 import os
 import re
+import sys
 import tempfile
+import time
 from collections import Counter
+from contextlib import suppress
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -705,11 +708,18 @@ def run(*, dry_run=False, target_key=None, adapters=None, report_path=None):
     ]
     if target_key and not targets:
         raise ValueError(f"Keşif hedefi bulunamadı: {target_key}")
+    active_platforms = [platform for platform in catalog.platforms if platform.active]
+    total_steps = len(targets) * len(active_platforms)
+    step = 0
     results = []
     for target in targets:
-        for platform in catalog.platforms:
-            if not platform.active:
-                continue
+        for platform in active_platforms:
+            step += 1
+            print(
+                f"[keşif {step}/{total_steps}] {target.key} · {platform.key} başladı",
+                file=sys.stderr,
+            )
+            step_started = time.monotonic()
             implementation = (
                 adapters[platform.key]
                 if adapters is not None
@@ -717,9 +727,17 @@ def run(*, dry_run=False, target_key=None, adapters=None, report_path=None):
             )
             discovery = implementation(target, config, runtime)
             try:
-                results.append(discovery.discover())
+                result = discovery.discover()
+                results.append(result)
             finally:
                 discovery.close()
+            elapsed = time.monotonic() - step_started
+            print(
+                f"[keşif {step}/{total_steps}] {target.key} · {platform.key} "
+                f"tamamlandı ({len(result.candidates)} aday, "
+                f"{len(result.issues)} uyarı, {elapsed:.1f} sn)",
+                file=sys.stderr,
+            )
     try:
         return _conclude(
             catalog,
@@ -797,9 +815,15 @@ def _conclude(
         _digest(catalog_path.read_bytes()) != catalog_sha
         or _digest(config_path.read_bytes()) != config_sha
     ):
+        salvage_path = report_path.with_name(f"unapplied_{report_path.name}")
+        salvaged = False
+        with suppress(OSError):
+            _atomic_report(salvage_path, report)
+            salvaged = True
+        note = f" (ham rapor kurtarıldı: {salvage_path})" if salvaged else ""
         raise ReportMismatch(
             "Katalog veya keşif ayarları tarama sırasında değişmiş; "
-            "yeni önizleme gerekli"
+            f"yeni önizleme gerekli{note}"
         )
     application = DiscoveryApplication(
         state="preview" if dry_run else "prepared",

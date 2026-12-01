@@ -1142,3 +1142,45 @@ def test_manual_run_writes_no_log(cli_env, tmp_path, monkeypatch):
     monkeypatch.setattr(service, "create_scraper", FakeScrapers(BEHAVIOURS))
     assert main(["--prefix", "poco_"]) == 0
     assert not (tmp_path / "logs").exists()
+
+
+def test_scrape_lock_writes_and_cleans_owner_metadata(tmp_path):
+    from app.scrape_lock import ScrapeBusy
+
+    lock_path = tmp_path / "scrape.lock"
+    owner_path = tmp_path / "scrape.lock.owner.json"
+    with scrape_lock(lock_path):
+        assert owner_path.exists()
+        owner = json.loads(owner_path.read_text(encoding="utf-8"))
+        assert owner["pid"] == os.getpid()
+        assert "started_at" in owner
+        with pytest.raises(ScrapeBusy, match=f"PID={os.getpid()}"):
+            with scrape_lock(lock_path):
+                pass
+    assert not owner_path.exists()
+
+
+def test_collection_counts_http_retries(migrated, tmp_path):
+    catalog_path = write_catalog(tmp_path / "catalog.json")
+
+    class RetryScraper:
+        def __init__(self):
+            self.pages = types.SimpleNamespace(retry_count=2)
+
+        def fetch(self, item):
+            return FakeScrapers({"trendyol_7": OFFER})(
+                item.platform, [], Runtime()
+            ).fetch(item)
+
+        def close(self):
+            pass
+
+    report = collect(
+        migrated,
+        catalog_path,
+        Runtime(),
+        prefix="poco_",
+        create=lambda *_: RetryScraper(),
+        out=lambda _: None,
+    )
+    assert report.http_retries == 2

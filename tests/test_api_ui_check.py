@@ -40,6 +40,7 @@ def test_reference_compares_complete_api_against_base_tables(
     assert report["expected_products"] == 2
     assert report["before"] == report["after"]
     assert all(row["matched"] for row in report["products"])
+    assert all(row["prediction_state"] == "closed" for row in report["products"])
     assert report["products"][0]["cimri_missing"] == 1
 
 

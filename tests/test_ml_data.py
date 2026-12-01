@@ -169,3 +169,15 @@ def test_cli_without_api_database_url_fails(tmp_path, capsys):
     assert main(["snapshot", "--output-dir", str(target)]) == 1
     assert "API_DATABASE_URL tanımlı değil" in capsys.readouterr().err
     assert not target.exists()
+
+
+def test_ml_read_transaction_uses_60s_timeout(api_db):
+    from app.database.ml_data import _ml_read_transaction
+
+    with _ml_read_transaction(api_db):
+        timeout = api_db.execute("SHOW statement_timeout").fetchone()[0]
+        isolation = api_db.execute("SHOW transaction_isolation").fetchone()[0]
+        read_only = api_db.execute("SHOW transaction_read_only").fetchone()[0]
+    assert timeout == "1min"
+    assert isolation == "repeatable read"
+    assert read_only == "on"

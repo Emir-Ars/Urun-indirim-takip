@@ -34,5 +34,9 @@ def connect(url: str) -> psycopg.Connection:
         autocommit=True,
         application_name="fiyat_takip",
         connect_timeout=10,
+        keepalives=1,
+        keepalives_idle=60,
+        keepalives_interval=10,
+        keepalives_count=5,
         options="-c TimeZone=UTC -c lock_timeout=30s",
     )

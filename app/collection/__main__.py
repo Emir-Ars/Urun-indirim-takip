@@ -100,6 +100,8 @@ def run(args, settings: Settings) -> int:
             f"{code} {count}" for code, count in report.summary.error_codes.items()
         )
         print(f"Hata kodları: {codes}")
+    if report.http_retries:
+        print(f"HTTP tekrar deneme: {report.http_retries}")
     return 2 if report.errors else 0
 
 

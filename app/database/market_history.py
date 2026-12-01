@@ -1,5 +1,6 @@
 """Doğrulanmış Cimri geçmişini ürün başına atomik ve tekrarlanabilir aktarır."""
 
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import timedelta
 from zoneinfo import ZoneInfo
@@ -250,4 +251,5 @@ def import_history(
         return _process(conn, batch, False, out)
     finally:
         if not conn.closed:
-            unlock_runs(conn)
+            with suppress(psycopg.Error):
+                unlock_runs(conn)

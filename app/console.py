@@ -6,7 +6,9 @@ zamanlanmış keşif) çıktısını bir log dosyasına da yazar; ekran akışla
 """
 
 import contextlib
+import json
 import sys
+import time
 import traceback
 from datetime import datetime
 from pathlib import Path
@@ -22,7 +24,7 @@ def utf8_output() -> None:
 
 def open_log(log_dir: Path, prefix: str):
     log_dir.mkdir(parents=True, exist_ok=True)
-    path = log_dir / f"{prefix}_{datetime.now():%Y-%m-%d_%H-%M-%S}.log"
+    path = log_dir / f"{prefix}_{datetime.now():%Y-%m-%d_%H-%M-%S_%f}.log"
     # Satır satır yazılır: iş ortasında bilgisayar kapanırsa o ana kadarki
     # satırlar dosyada kalır.
     return path.open("a", encoding="utf-8", buffering=1)
@@ -58,6 +60,31 @@ def tee_output(log):
         sys.stdout, sys.stderr = saved
 
 
+def _append_run_summary(
+    log_dir: Path,
+    *,
+    prefix: str,
+    title: str,
+    log_path: Path,
+    started_at: datetime,
+    finished_at: datetime,
+    duration_seconds: float,
+    exit_code: int,
+) -> None:
+    entry = {
+        "prefix": prefix,
+        "title": title,
+        "log_file": log_path.name,
+        "started_at": started_at.isoformat(timespec="seconds"),
+        "finished_at": finished_at.isoformat(timespec="seconds"),
+        "duration_seconds": duration_seconds,
+        "exit_code": exit_code,
+    }
+    with contextlib.suppress(OSError):
+        with (log_dir / "runs.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
 def run_logged(log_dir: Path, prefix: str, title: str, work) -> int:
     """Zamanlanmış komutu log dosyasıyla çalıştırır ve çıkış kodunu döndürür.
 
@@ -69,13 +96,32 @@ def run_logged(log_dir: Path, prefix: str, title: str, work) -> int:
     except OSError as exc:
         print(f"Log dosyası açılamadı: {exc}", file=sys.stderr)
         return 1
+    log_path = Path(log.name)
+    started_at = datetime.now().astimezone()
+    monotonic_start = time.monotonic()
     with log, tee_output(log):
-        print(f"{title} · {datetime.now():%Y-%m-%d %H:%M:%S} (yerel saat)")
+        print(f"{title} · {started_at:%Y-%m-%d %H:%M:%S} (yerel saat)")
         try:
-            code = work(Path(log.name))
+            code = work(log_path)
         except Exception:
             # Program hatası: ayrıntısı ekransız çalışmada da kaybolmasın.
             traceback.print_exc()
             code = 1
+        finished_at = datetime.now().astimezone()
+        duration_seconds = round(max(0.0, time.monotonic() - monotonic_start), 2)
+        print(
+            f"Bitiş: {finished_at:%Y-%m-%d %H:%M:%S} (yerel saat) · "
+            f"Süre: {duration_seconds:.2f} sn"
+        )
         print(f"Çıkış kodu: {code}")
-        return code
+    _append_run_summary(
+        log_dir,
+        prefix=prefix,
+        title=title,
+        log_path=log_path,
+        started_at=started_at,
+        finished_at=finished_at,
+        duration_seconds=duration_seconds,
+        exit_code=code,
+    )
+    return code

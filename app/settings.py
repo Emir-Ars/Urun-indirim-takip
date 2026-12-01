@@ -17,25 +17,29 @@ class Runtime(Contract):
     """Scraper ve keşfin HTTP davranışı (config/runtime.json)."""
 
     request_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
-    request_interval_seconds: float = Field(default=3.0, ge=0)
+    request_interval_seconds: float = Field(default=3.0, ge=0, le=60)
     # İlk istek dahil toplam deneme; yalnız ağ hatası ve 5xx tekrar denenir,
     # aradaki bekleme 1 sn, sonra 2 sn (app/scraper/http.py).
     request_attempts: int = Field(default=2, ge=1, le=3)
 
 
+def _env_path(name: str, default: str) -> Path:
+    raw = os.getenv(name)
+    value = raw.strip() if raw is not None else ""
+    return Path(value or default)
+
+
 class Settings:
     def __init__(self):
-        self.catalog_path = Path(os.getenv("CATALOG_PATH", "config/catalog.json"))
-        self.discovery_path = Path(os.getenv("DISCOVERY_PATH", "config/discovery.json"))
-        self.runtime_path = Path(os.getenv("RUNTIME_PATH", "config/runtime.json"))
+        self.catalog_path = _env_path("CATALOG_PATH", "config/catalog.json")
+        self.discovery_path = _env_path("DISCOVERY_PATH", "config/discovery.json")
+        self.runtime_path = _env_path("RUNTIME_PATH", "config/runtime.json")
         # Siteye giden bütün girişlerin paylaştığı kilit (app/scrape_lock.py).
-        self.lock_path = Path(os.getenv("SCRAPE_LOCK_PATH", "data/scrape.lock"))
+        self.lock_path = _env_path("SCRAPE_LOCK_PATH", "data/scrape.lock")
         # Zamanlanmış turların log dosyaları (python -m app.collection --scheduled).
-        self.log_dir = Path(os.getenv("LOG_DIR", "data/logs"))
+        self.log_dir = _env_path("LOG_DIR", "data/logs")
         # Zamanlanmış keşfin tarihli raporları (python -m app.discovery --scheduled).
-        self.discovery_report_dir = Path(
-            os.getenv("DISCOVERY_REPORT_DIR", "data/discovery")
-        )
+        self.discovery_report_dir = _env_path("DISCOVERY_REPORT_DIR", "data/discovery")
 
     # utf-8-sig: elle düzenlenen dosyada Windows düzenleyicilerinin koyduğu BOM da
     # okunur; BOM'suz dosyada sonuç aynıdır.

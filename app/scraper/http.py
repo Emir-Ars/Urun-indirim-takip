@@ -110,6 +110,7 @@ class PageClient:
         )
         self.request_budget = request_budget
         self.request_count = 0
+        self.retry_count = 0
 
     def _allowed(self, url: str) -> None:
         try:
@@ -205,6 +206,7 @@ class PageClient:
             except RequestException as exc:
                 if attempt + 1 == self.runtime.request_attempts:
                     raise FetchError("network", str(exc)) from exc
+                self.retry_count += 1
                 # Üstel bekleme: 1 sn, sonra 2 sn. request_attempts en çok 3
                 # olduğundan (app/settings.py) daha uzun bekleme oluşmaz.
                 time.sleep(2**attempt)

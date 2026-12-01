@@ -50,6 +50,7 @@ class RunReport:
     planned: int
     summary: runs.RunSummary
     closed_stale: list[int]
+    http_retries: int = 0
 
     @property
     def errors(self) -> int:
@@ -115,7 +116,12 @@ def error_result(code: str, message: str) -> runs.CheckResult:
 
 
 def check_listing(
-    listing: ProductListing, platform: Platform, runtime: Runtime, create: Callable
+    listing: ProductListing,
+    platform: Platform,
+    runtime: Runtime,
+    create: Callable,
+    *,
+    retry_counter: list[int] | None = None,
 ) -> runs.CheckResult:
     """Tek sayfayı okur; ne olursa olsun bir sonuç döndürür (Ctrl+C hariç)."""
     scraper = None
@@ -140,6 +146,11 @@ def check_listing(
         return error_result("unexpected", f"{type(exc).__name__}: {exc}")
     finally:
         if scraper is not None:
+            if retry_counter is not None:
+                pages = getattr(scraper, "pages", None)
+                retries = getattr(pages, "retry_count", 0)
+                if isinstance(retries, int):
+                    retry_counter[0] += retries
             try:
                 scraper.close()
             except Exception:  # Kapatma hatası sayfanın sonucunu kaybettirmesin.
@@ -202,12 +213,17 @@ def _collect(conn, catalog_path, runtime, trigger, prefix, create, out) -> RunRe
         listings=[(item.listing_id, item.product_id) for item in planned],
         note=f"--prefix {prefix}" if prefix else None,
     )
+    retry_counter = [0]
     try:
         out(f"Tur {run_id} başladı: {len(planned)} sayfa (katalog {digest[:12]}…)")
         network_failed = []
         for index, listing in enumerate(planned, 1):
             result = check_listing(
-                listing, platforms[listing.platform], runtime, create
+                listing,
+                platforms[listing.platform],
+                runtime,
+                create,
+                retry_counter=retry_counter,
             )
             result = record(conn, run_id, listing.listing_id, result)
             out(f"[{index}/{len(planned)}] {listing.listing_id}  {describe(result)}")
@@ -215,7 +231,14 @@ def _collect(conn, catalog_path, runtime, trigger, prefix, create, out) -> RunRe
                 network_failed.append(listing)
         retry_note = (
             retry_network_errors(
-                conn, run_id, network_failed, platforms, runtime, create, out
+                conn,
+                run_id,
+                network_failed,
+                platforms,
+                runtime,
+                create,
+                out,
+                retry_counter=retry_counter,
             )
             if network_failed
             else None
@@ -230,7 +253,13 @@ def _collect(conn, catalog_path, runtime, trigger, prefix, create, out) -> RunRe
                 conn, run_id, "interrupted", note=f"Durduruldu: {type(exc).__name__}"
             )
         raise
-    return RunReport(run_id, len(planned), runs.run_summary(conn, run_id), closed_stale)
+    return RunReport(
+        run_id,
+        len(planned),
+        runs.run_summary(conn, run_id),
+        closed_stale,
+        http_retries=retry_counter[0],
+    )
 
 
 def retry_network_errors(
@@ -241,6 +270,8 @@ def retry_network_errors(
     runtime: Runtime,
     create: Callable,
     out: Callable[[str], None],
+    *,
+    retry_counter: list[int] | None = None,
 ) -> str:
     """Tur sonunda yalnız `network` hatası alan sayfaları bir kez yeniden okur.
 
@@ -257,7 +288,13 @@ def retry_network_errors(
     out(f"Tur sonu: network hatası alan {len(failed)} sayfa yeniden okunuyor")
     fixed = still_failing = consecutive = 0
     for index, listing in enumerate(failed, 1):
-        result = check_listing(listing, platforms[listing.platform], runtime, create)
+        result = check_listing(
+            listing,
+            platforms[listing.platform],
+            runtime,
+            create,
+            retry_counter=retry_counter,
+        )
         label = f"[tekrar {index}/{len(failed)}] {listing.listing_id}"
         if result.outcome == "error" and result.error_code == "network":
             still_failing += 1

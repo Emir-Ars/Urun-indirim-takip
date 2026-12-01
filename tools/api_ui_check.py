@@ -20,6 +20,7 @@ from psycopg.rows import dict_row
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from app.api.database import OBJECTS_CHECK_QUERY, ROLE_CHECK_QUERY  # noqa: E402
 from app.ui.api_client import ApiClient, ApiClientError  # noqa: E402
 
 RELATIONS = {
@@ -87,13 +88,10 @@ def fingerprint(rows):
 
 
 def validate_reader(conn):
-    row = conn.execute("""
-        SELECT current_database(), current_user, session_user, rolcanlogin,
-               rolsuper, rolcreatedb, rolcreaterole, rolinherit, rolreplication,
-               rolbypassrls, current_setting('default_transaction_read_only')
-        FROM pg_roles WHERE rolname = current_user
-    """).fetchone()
-    database, user, session, *flags, read_only = row
+    row = conn.execute(ROLE_CHECK_QUERY).fetchone()
+    if row is None:
+        raise CheckError("Okuma hesabı veya veritabanı uygun değil.")
+    database, user, session, read_only, *flags, privileged = row
     expected = (
         "fiyat_takip_api"
         if database == "fiyat_takip"
@@ -107,37 +105,13 @@ def validate_reader(conn):
         or read_only != "on"
     ):
         raise CheckError("Okuma hesabı veya veritabanı uygun değil.")
-    privileged = conn.execute("""
-        WITH reader AS (SELECT oid FROM pg_roles WHERE rolname = current_user)
-        SELECT EXISTS (SELECT 1 FROM pg_auth_members
-                       WHERE member = (SELECT oid FROM reader))
-            OR EXISTS (SELECT 1 FROM pg_database
-                       WHERE datdba = (SELECT oid FROM reader))
-            OR EXISTS (SELECT 1 FROM pg_namespace
-                       WHERE nspowner = (SELECT oid FROM reader))
-            OR EXISTS (SELECT 1 FROM pg_class
-                       WHERE relowner = (SELECT oid FROM reader))
-            OR has_database_privilege(current_user, current_database(), 'CREATE')
-            OR has_schema_privilege(current_user, 'public', 'CREATE')
-            OR EXISTS (
-                SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-                WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f')
-                  AND (has_table_privilege(current_user,c.oid,
-                       'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
-                       OR has_any_column_privilege(current_user,c.oid,
-                           'INSERT,UPDATE,REFERENCES'))
-            )
-    """).fetchone()[0]
     if privileged:
         raise CheckError("Okuma hesabının fazladan yetkisi var.")
-    for relation in RELATIONS:
-        name = f"public.{relation}"
-        if conn.execute("SELECT to_regclass(%s)", (name,)).fetchone()[0] is None:
-            raise CheckError("Gerekli veritabanı nesnesi bulunmuyor.")
-        if not conn.execute(
-            "SELECT has_table_privilege(current_user,%s,'SELECT')", (name,)
-        ).fetchone()[0]:
-            raise CheckError("Okuma hesabının SELECT izni eksik.")
+    rows = conn.execute(OBJECTS_CHECK_QUERY, (list(RELATIONS),)).fetchall()
+    if len(rows) != len(RELATIONS) or any(not exists_ok for _, exists_ok, _ in rows):
+        raise CheckError("Gerekli veritabanı nesnesi bulunmuyor.")
+    if any(not select_ok for _, _, select_ok in rows):
+        raise CheckError("Okuma hesabının SELECT izni eksik.")
     return {"database": database, "user": user, "read_only": True}
 
 
@@ -470,6 +444,7 @@ def check_api(conn, client, report):
     report["endpoint_differences"] = mismatches
     for product in products:
         reply = client.get_product(product["product_key"])
+        prediction = client.get_prediction(product["product_key"])
         expected = reference_product(before, product, reply.generated_at)
         errors = differences(json_value(expected), json_value(reply.model_dump()))
         report["products"].append(
@@ -483,6 +458,8 @@ def check_api(conn, client, report):
                 history_points=len(reply.history),
                 cimri_points=len(reply.cimri_history),
                 cimri_missing=sum(r.price_kurus is None for r in reply.cimri_history),
+                prediction_state=prediction.state,
+                prediction_reasons=list(prediction.reasons),
             )
         )
     _, after = read_dataset(conn)
@@ -559,7 +536,12 @@ def main(argv=None):
     )
     try:
         url = configured_url()
-        with psycopg.connect(url, autocommit=True, connect_timeout=3) as conn:
+        with psycopg.connect(
+            url,
+            autocommit=True,
+            connect_timeout=3,
+            options="-c default_transaction_read_only=on -c TimeZone=UTC",
+        ) as conn:
             with ApiClient() as client:
                 code = check_api(conn, client, report)
     except KeyboardInterrupt:

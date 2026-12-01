@@ -560,8 +560,53 @@ def test_open_log_uses_prefix_and_utf8(tmp_path):
     with open_log(tmp_path / "logs", "kesif") as log:
         log.write("Tükendi · çıkış\n")
     [path] = (tmp_path / "logs").glob("*.log")
-    assert re.fullmatch(r"kesif_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.log", path.name)
+    assert re.fullmatch(
+        r"kesif_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_\d{6}\.log", path.name
+    )
     assert path.read_text(encoding="utf-8") == "Tükendi · çıkış\n"
+
+
+def test_scheduled_discovery_writes_duration_progress_and_jsonl(scan_env, tmp_path):
+    assert discovery_main(["--scheduled", "--dry-run"]) == 2
+    log, _ = scheduled_files(tmp_path)
+    text = log.read_text(encoding="utf-8")
+    assert "[keşif 1/" in text and "tamamlandı (" in text
+    assert "Bitiş: " in text and "Süre: " in text
+    jsonl = tmp_path / "data" / "logs" / "runs.jsonl"
+    assert jsonl.exists()
+    entries = [json.loads(line) for line in jsonl.read_text("utf-8").splitlines()]
+    assert len(entries) == 1
+    assert entries[0]["prefix"] == "kesif"
+    assert entries[0]["log_file"] == log.name
+    assert entries[0]["exit_code"] == 2
+    assert entries[0]["duration_seconds"] >= 0
+
+
+def test_report_mismatch_salvages_unapplied_report(run_env, tmp_path, monkeypatch):
+    from app.discovery.service import DiscoveryWriteError, run as discovery_run
+
+    adapters = clean_adapters()
+
+    class MutatingAdapter(adapters["trendyol"]):
+        def discover(self):
+            res = super().discover()
+            # Tarama sırasında katalog değişmiş gibi davran.
+            run_env.write_text(
+                run_env.read_text(encoding="utf-8") + "\n", encoding="utf-8"
+            )
+            return res
+
+    report_path = tmp_path / "out" / "kesif_test.json"
+    with pytest.raises(DiscoveryWriteError, match="unapplied_kesif_test.json"):
+        discovery_run(
+            dry_run=True,
+            adapters={**adapters, "trendyol": MutatingAdapter},
+            report_path=report_path,
+        )
+    salvaged = report_path.with_name("unapplied_kesif_test.json")
+    assert salvaged.exists()
+    saved = DiscoveryReport.model_validate_json(salvaged.read_text(encoding="utf-8"))
+    assert saved.dry_run is True and len(saved.results) > 0
 
 
 def test_scheduled_discovery_writes_log_and_dated_report(scan_env, tmp_path):
