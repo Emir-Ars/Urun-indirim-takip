@@ -162,6 +162,8 @@ def test_openapi_describes_routes_models_and_parameter_bounds(stub):
     _, client = stub
     spec = client.get("/openapi.json").json()
     assert set(spec["paths"]) == set(PATHS[:3]) | {
+        "/api/v1/products/summary",
+        "/api/v1/runs",
         "/api/v1/products/{product_key}",
         "/api/v1/products/{product_key}/prediction",
     }
@@ -171,6 +173,13 @@ def test_openapi_describes_routes_models_and_parameter_bounds(stub):
     assert parameters["cimri_days"]["default"] == 366
     assert parameters["history_days"]["minimum"] == 1
     assert parameters["history_days"]["maximum"] == 366
+    runs_params = {
+        entry["name"]: entry["schema"]
+        for entry in spec["paths"]["/api/v1/runs"]["get"]["parameters"]
+    }
+    assert runs_params["limit"]["default"] == 20
+    assert runs_params["limit"]["minimum"] == 1
+    assert runs_params["limit"]["maximum"] == 100
     properties = spec["components"]["schemas"]["ProductResponse"]["properties"]
     assert "all_history" not in properties
     assert properties["currency"]["const"] == "TRY"
@@ -179,6 +188,11 @@ def test_openapi_describes_routes_models_and_parameter_bounds(stub):
         not in spec["components"]["schemas"]["ListingResponse"]["properties"]
     )
     assert "note" not in spec["components"]["schemas"]["RunResponse"]["properties"]
+    assert "note" not in spec["components"]["schemas"]["RunSummaryItem"]["properties"]
+    assert (
+        "error_message"
+        not in spec["components"]["schemas"]["RunSummaryItem"]["properties"]
+    )
 
 
 def test_api_lists_only_active_products_and_reads_passive_keys(client, world):
@@ -591,3 +605,68 @@ def test_real_query_timeout_returns_503_and_reuses_clean_connection(
     with pool.connection() as conn:
         assert conn.info.backend_pid == before_pid
         assert conn.info.transaction_status == TransactionStatus.IDLE
+
+
+def test_products_summary_returns_comparable_deltas_and_30d_low(client, world):
+    add_run(
+        world, START, {"a": ("offer", 20000), "b": ("offer", 22000), "c": "sold_out"}
+    )
+    add_run(
+        world,
+        START + timedelta(hours=12),
+        {"a": ("offer", 18000), "b": ("offer", 21000), "c": "sold_out"},
+    )
+    add_run(
+        world,
+        START + timedelta(hours=24),
+        {"d": "sold_out"},
+    )
+    response = client.get("/api/v1/products/summary")
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    body = response.json()
+    assert body["currency"] == "TRY"
+    by_key = {item["product"]["product_key"]: item for item in body["items"]}
+    assert set(by_key) == {KEY, "samsung_s24_256gb"}
+    first = by_key[KEY]
+    assert first["state"] == "offer"
+    assert first["best_price"] == 18000
+    assert first["previous_best_price"] == 20000
+    assert first["comparable_with_previous"] is True
+    assert first["price_change_kurus"] == -2000
+    assert first["price_change_pct"] == -10.0
+    assert first["low_30d_price"] == 18000
+    assert first["platform"] == "trendyol"
+    second = by_key["samsung_s24_256gb"]
+    assert second["state"] == "sold_out"
+    assert second["best_price"] is None
+    assert second["price_change_kurus"] is None
+
+
+def test_recent_runs_aggregates_outcomes_and_hides_internal_notes(client, world):
+    first = add_run(
+        world, START, {"a": ("offer", 20000), "b": "sold_out", "c": "error"}
+    )
+    world.execute(
+        "UPDATE collection_runs SET note='private SELECT' WHERE run_id=%s", (first,)
+    )
+    second = add_run(
+        world, START + timedelta(hours=12), {"a": ("offer", 19000), "b": "planned"}
+    )
+    response = client.get("/api/v1/runs", params={"limit": 5})
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    assert "private" not in response.text
+    runs_list = response.json()["runs"]
+    assert [r["run_id"] for r in runs_list] == [second, first]
+    assert runs_list[1]["offer_count"] == 1
+    assert runs_list[1]["sold_out_count"] == 1
+    assert runs_list[1]["error_count"] == 1
+    assert runs_list[1]["error_codes"] == [{"code": "network", "count": 1}]
+    assert runs_list[0]["unchecked_count"] == 1
+    assert_error(
+        client.get("/api/v1/runs", params={"limit": 0}), 422, "invalid_request"
+    )
+    assert_error(
+        client.get("/api/v1/runs", params={"limit": 101}), 422, "invalid_request"
+    )

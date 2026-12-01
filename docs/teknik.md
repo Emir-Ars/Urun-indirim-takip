@@ -1388,6 +1388,8 @@ toplama/keşif başlatmaz; tarama/tur kilidi almaz.
 | `/health` | Hazırsa `{"ready": true}`; DB/yetki/şema hazır değilse 503 |
 | `/api/v1/status` | `running` ve son global `completed`; olmayan alan `null` |
 | `/api/v1/products` | Kimlik sırasıyla etkin ürün dizisi |
+| `/api/v1/products/summary` | Tüm etkin ürünlerin tek sorguda güncel fiyat, karşılaştırılabilir fark, 30g tam kapsamlı dip ve durum özeti |
+| `/api/v1/runs` | Son `limit` (1–100, varsayılan 20) turun sayfa sonuç özetleri ve hata kodu dağılımı (`note` ve `error_message` hariç) |
 | `/api/v1/products/{product_key}` | Ürün cevabı; pasif ürün doğrudan okunabilir, bilinmeyen ürün 404 |
 | `/api/v1/products/{product_key}/prediction` | Ayrı kayıtlı tahmin cevabı; bilinmeyen ürün 404, doğrulanamayan dosya 503 |
 
@@ -1583,9 +1585,12 @@ da bağlantı hatası gibi gizlenmez.
 
 ## Streamlit ekranı
 
-`app/ui/main.py` aynı bilgisayardaki API'nin doğrulanmış sonuçlarını gösterir.
-`presentation.py` yalnız biçimlendirme ve grafik verisini hazırlar;
-veritabanına veya pazaryerine erişmez. API ve ekran ortak cevap sözleşmesini kullanır.
+`app/ui/main.py` aynı bilgisayardaki API'nin doğrulanmış sonuçlarını 4 görünümlü
+yatay navigasyonla sunar (**Telefon Detayı**, **Genel Bakış & Fırsatlar**,
+**Karşılaştırma**, **Sistem Durumu**); yalnız aktif görünümün API çağrıları
+yapılır. `presentation.py` yalnız biçimlendirme, tablo, CSV ve grafik verisini
+hazırlar; veritabanına veya pazaryerine erişmez. API ve ekran ortak cevap
+sözleşmesini kullanır.
 
 ### Ekran ve veri anlamı
 

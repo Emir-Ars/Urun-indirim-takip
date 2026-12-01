@@ -674,3 +674,72 @@ def test_existing_catalog_keys_can_use_client_validation():
                 client.get_product(product["product_key"])
             assert_error(error, "product_not_found", 404)
     assert len(recorder.calls) == len(catalog["products"])
+
+
+def test_products_summary_and_runs_client_validation():
+    summary_payload = {
+        "items": [
+            {
+                "product": copy.deepcopy(PRODUCT),
+                "state": "offer",
+                "run_id": 2,
+                "best_price": 2930001,
+                "previous_best_price": 3000001,
+                "price_change_kurus": -70000,
+                "price_change_pct": -2.33,
+                "comparable_with_previous": True,
+                "platform": "trendyol",
+                "platform_name": "Trendyol",
+                "seller_name": "Ornek",
+                "stock_status": "Stokta Var",
+                "checked_at": AT,
+                "planned_pages": 2,
+                "answered_pages": 2,
+                "error_pages": 0,
+                "partial": False,
+                "is_stale": False,
+                "low_30d_price": 2900000,
+                "offer_url": None,
+                "url": "https://www.trendyol.com/apple/phone-p-1",
+            }
+        ],
+        "generated_at": AT,
+        "currency": "TRY",
+    }
+    runs_payload = {
+        "runs": [
+            {
+                "run_id": 9,
+                "trigger": "scheduled",
+                "status": "completed",
+                "started_at": AT,
+                "finished_at": AT,
+                "duration_seconds": 120.0,
+                "planned_count": 2,
+                "offer_count": 1,
+                "sold_out_count": 1,
+                "error_count": 0,
+                "unchecked_count": 0,
+                "error_codes": [],
+            }
+        ],
+        "generated_at": AT,
+    }
+    recorder = Recorder(reply(summary_payload), reply(runs_payload))
+    with ApiClient(transport=recorder) as client:
+        summary = client.get_products_summary()
+        runs_resp = client.list_runs(limit=10)
+        assert summary.items[0].price_change_kurus == -70000
+        assert runs_resp.runs[0].run_id == 9
+        for bad_limit in (0, 101, -1, True, "10"):
+            with pytest.raises(ApiClientError) as error:
+                client.list_runs(limit=bad_limit)
+            assert_error(error, "invalid_request")
+    for bad_url in (
+        "http://127.0.0.1:8000/api/v1/products/summary?history_days=7",
+        "http://127.0.0.1:8000/api/v1/runs?limit=101",
+        "http://127.0.0.1:8000/api/v1/runs?extra=1",
+    ):
+        with pytest.raises(ApiClientError) as error:
+            _validate_target(httpx.Request("GET", bad_url))
+        assert_error(error, "invalid_target")

@@ -44,7 +44,9 @@ from tests.support.ui_samples import (
     sample_market,
     sample_offer,
     sample_product,
+    sample_products_summary,
     sample_prediction,
+    sample_runs,
     sample_status,
 )
 
@@ -59,6 +61,8 @@ def screen(monkeypatch):
         products=PRODUCTS,
         snapshot=sample_product(),
         status=sample_status(),
+        summary=sample_products_summary(),
+        runs=sample_runs(),
         prediction=sample_prediction(),
         predictions={},
         failures={},
@@ -80,9 +84,21 @@ def screen(monkeypatch):
             if method in state.failures:
                 raise state.failures[method]
 
+        def get_health(self):
+            self.call("health")
+            return SimpleNamespace(ready=True)
+
         def list_products(self):
             self.call("products")
             return state.products
+
+        def get_products_summary(self):
+            self.call("summary")
+            return state.summary
+
+        def list_runs(self, limit=20):
+            self.call("runs", limit)
+            return state.runs
 
         def get_status(self):
             self.call("status")
@@ -935,3 +951,44 @@ def test_streamlit_theme_included_in_docker_context():
     assert "COPY --chown=10001:10001 .streamlit/ .streamlit/" in (
         ROOT / "Dockerfile"
     ).read_text(encoding="utf-8")
+
+
+def test_overview_view_shows_kpis_drops_lows_filters_and_opens_detail(screen):
+    app, state = screen
+    app.run()
+    app.radio(key="_view").set_value("🏠 Genel Bakış & Fırsatlar").run()
+    assert not app.exception and not app.error
+    text = messages(app)
+    assert "En ucuz teklif platform dağılımı" in text
+    assert "Gösterilen: 4 / 4 etkin telefon" in text
+    assert any(m.label == "Etkin telefon" and m.value == "4" for m in app.metric)
+    # En çok düşenler içinden Apple iPhone 15 128 GB detayına tek tıkla geçiş:
+    app.button(key=f"drop_{PRODUCTS[0].product_key}").click().run()
+    assert not app.exception
+    assert app.session_state["_view"] == "📱 Telefon Detayı"
+    assert app.session_state["selected_product"] == PRODUCTS[0].product_key
+
+
+def test_comparison_view_renders_table_and_normalized_chart(screen):
+    app, state = screen
+    app.run()
+    app.radio(key="_view").set_value("⚖️ Karşılaştırma").run()
+    assert not app.exception and not app.error
+    assert len(app.dataframe) == 1
+    assert len(chart_specs(app)) == 1
+    app.radio(key="_compare_mode").set_value("Normalize (Baz = 100)").run()
+    assert not app.exception and len(chart_specs(app)) == 1
+    assert "Endeks" in json.dumps(chart_specs(app)[0])
+
+
+def test_system_view_displays_health_runs_and_delivery_metadata(delivery_notice):
+    app, _, _, _ = delivery_notice
+    app.run()
+    app.radio(key="_view").set_value("🛠️ Sistem Durumu").run()
+    assert not app.exception and not app.error
+    assert any(m.label == "Yerel API" and m.value == "Sağlıklı" for m in app.metric)
+    assert len(chart_specs(app)) == 1
+    assert len(app.dataframe) == 1
+    text = messages(app)
+    assert "Docker teslim paketi bilgileri" in text
+    assert "Marka dağılımı" in text

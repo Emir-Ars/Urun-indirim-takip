@@ -117,6 +117,56 @@ class ProductSnapshot:
         return "unverified"
 
 
+@dataclass(frozen=True)
+class ProductSummaryRow:
+    product: Product
+    run_id: int | None
+    best_price: int | None
+    previous_best_price: int | None
+    comparable_with_previous: bool
+    platform: str | None
+    platform_name: str | None
+    seller_name: str | None
+    stock_status: str | None
+    checked_at: datetime | None
+    planned_pages: int
+    answered_pages: int
+    sold_out_pages: int
+    error_pages: int
+    low_30d_price: int | None
+    offer_url: str | None
+    url: str | None
+
+    @property
+    def partial(self) -> bool:
+        return self.answered_pages < self.planned_pages
+
+    @property
+    def state(self) -> Literal["offer", "sold_out", "unverified", "no_history"]:
+        if self.run_id is None:
+            return "no_history"
+        if self.best_price is not None:
+            return "offer"
+        if self.sold_out_pages == self.planned_pages and self.planned_pages > 0:
+            return "sold_out"
+        return "unverified"
+
+
+@dataclass(frozen=True)
+class RunSummaryRow:
+    run_id: int
+    trigger: str
+    status: str
+    started_at: datetime
+    finished_at: datetime | None
+    planned_count: int
+    offer_count: int
+    sold_out_count: int
+    error_count: int
+    unchecked_count: int
+    error_codes: tuple[tuple[str, int], ...]
+
+
 _PRODUCT_QUERY = (
     "SELECT product_id, product_key, brand, model, storage_gb, active FROM products"
 )
@@ -162,6 +212,71 @@ FROM market_history m CROSS JOIN latest
 WHERE m.product_id = %s AND m.source = 'cimri'
   AND m.day BETWEEN latest.day - (%s::integer - 1) AND latest.day
 ORDER BY m.day
+"""
+_SUMMARY_QUERY = """
+WITH latest AS (
+    SELECT DISTINCT ON (product_id)
+           product_id, run_id, run_started_at, planned_pages, answered_pages,
+           sold_out_pages, error_pages, best_price, best_listing_id,
+           previous_best_price, comparable_with_previous
+    FROM product_run_prices
+    ORDER BY product_id, run_id DESC
+),
+lows AS (
+    SELECT v.product_id, min(v.best_price) AS low_30d_price
+    FROM product_run_prices v
+    JOIN latest l ON l.product_id = v.product_id
+    WHERE v.answered_pages = v.planned_pages
+      AND v.best_price IS NOT NULL
+      AND v.run_started_at >= l.run_started_at - interval '30 days'
+    GROUP BY v.product_id
+)
+SELECT p.product_id, p.product_key, p.brand, p.model, p.storage_gb, p.active,
+       l.run_id, l.best_price, l.previous_best_price,
+       coalesce(l.comparable_with_previous, false) AS comparable_with_previous,
+       li.platform, pl.name AS platform_name,
+       b.seller_name, b.stock_status, b.checked_at,
+       coalesce(l.planned_pages, 0) AS planned_pages,
+       coalesce(l.answered_pages, 0) AS answered_pages,
+       coalesce(l.sold_out_pages, 0) AS sold_out_pages,
+       coalesce(l.error_pages, 0) AS error_pages,
+       lows.low_30d_price,
+       b.offer_url, li.url
+FROM products p
+LEFT JOIN latest l ON l.product_id = p.product_id
+LEFT JOIN listing_checks b
+       ON b.run_id = l.run_id
+      AND b.product_id = l.product_id
+      AND b.listing_id = l.best_listing_id
+LEFT JOIN listings li ON li.listing_id = l.best_listing_id
+LEFT JOIN platforms pl ON pl.key = li.platform
+LEFT JOIN lows ON lows.product_id = p.product_id
+WHERE p.active
+ORDER BY p.product_id
+"""
+_RECENT_RUNS_QUERY = """
+WITH recent AS (
+    SELECT run_id, "trigger", status, started_at, finished_at, planned_count
+    FROM collection_runs
+    ORDER BY run_id DESC
+    LIMIT %s
+)
+SELECT r.run_id, r."trigger", r.status, r.started_at, r.finished_at, r.planned_count,
+       count(c.listing_id) FILTER (WHERE c.outcome = 'offer') AS offer_count,
+       count(c.listing_id) FILTER (WHERE c.outcome = 'sold_out') AS sold_out_count,
+       count(c.listing_id) FILTER (WHERE c.outcome = 'error') AS error_count,
+       count(c.listing_id) FILTER (WHERE c.outcome IS NULL) AS unchecked_count
+FROM recent r
+LEFT JOIN listing_checks c ON c.run_id = r.run_id
+GROUP BY r.run_id, r."trigger", r.status, r.started_at, r.finished_at, r.planned_count
+ORDER BY r.run_id DESC
+"""
+_RUN_ERROR_CODES_QUERY = """
+SELECT run_id, error_code, count(*) AS cnt
+FROM listing_checks
+WHERE run_id = ANY(%s) AND outcome = 'error' AND error_code IS NOT NULL
+GROUP BY run_id, error_code
+ORDER BY run_id DESC, cnt DESC, error_code
 """
 
 
@@ -213,6 +328,77 @@ def read_run_status(conn: psycopg.Connection) -> RunStatus:
             rows = _rows(conn, _RUN_QUERY, (status,))
             results.append(RunInfo(**rows[0]) if rows else None)
         return RunStatus(*results)
+
+
+def read_products_summary(conn: psycopg.Connection) -> tuple[ProductSummaryRow, ...]:
+    with _read_transaction(conn):
+        rows = _rows(conn, _SUMMARY_QUERY)
+        result: list[ProductSummaryRow] = []
+        for row in rows:
+            product = Product(
+                product_id=row["product_id"],
+                product_key=row["product_key"],
+                brand=row["brand"],
+                model=row["model"],
+                storage_gb=row["storage_gb"],
+                active=row["active"],
+            )
+            result.append(
+                ProductSummaryRow(
+                    product=product,
+                    run_id=row["run_id"],
+                    best_price=row["best_price"],
+                    previous_best_price=row["previous_best_price"],
+                    comparable_with_previous=row["comparable_with_previous"],
+                    platform=row["platform"],
+                    platform_name=row["platform_name"],
+                    seller_name=row["seller_name"],
+                    stock_status=row["stock_status"],
+                    checked_at=row["checked_at"],
+                    planned_pages=row["planned_pages"],
+                    answered_pages=row["answered_pages"],
+                    sold_out_pages=row["sold_out_pages"],
+                    error_pages=row["error_pages"],
+                    low_30d_price=row["low_30d_price"],
+                    offer_url=row["offer_url"],
+                    url=row["url"],
+                )
+            )
+        return tuple(result)
+
+
+def read_recent_runs(
+    conn: psycopg.Connection, limit: int = 20
+) -> tuple[RunSummaryRow, ...]:
+    if type(limit) is not int or not 1 <= limit <= 100:
+        raise ValueError("limit, 1–100 arasında bir tam sayı olmalı")
+    with _read_transaction(conn):
+        rows = _rows(conn, _RECENT_RUNS_QUERY, (limit,))
+        if not rows:
+            return ()
+        run_ids = [row["run_id"] for row in rows]
+        code_rows = _rows(conn, _RUN_ERROR_CODES_QUERY, (run_ids,))
+        codes_by_run: dict[int, list[tuple[str, int]]] = {}
+        for item in code_rows:
+            codes_by_run.setdefault(item["run_id"], []).append(
+                (item["error_code"], item["cnt"])
+            )
+        return tuple(
+            RunSummaryRow(
+                run_id=row["run_id"],
+                trigger=row["trigger"],
+                status=row["status"],
+                started_at=row["started_at"],
+                finished_at=row["finished_at"],
+                planned_count=row["planned_count"],
+                offer_count=row["offer_count"],
+                sold_out_count=row["sold_out_count"],
+                error_count=row["error_count"],
+                unchecked_count=row["unchecked_count"],
+                error_codes=tuple(codes_by_run.get(row["run_id"], ())),
+            )
+            for row in rows
+        )
 
 
 def read_product(

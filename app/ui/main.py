@@ -1,5 +1,6 @@
-"""Yerel API'nin doğrulanmış verilerini gösteren Streamlit ekranı."""
+"""Yerel API'nin doğrulanmış verilerini gösteren 4 görünümlü Streamlit ekranı."""
 
+from collections import Counter
 from collections.abc import Callable
 import os
 
@@ -11,12 +12,16 @@ from app.api.schemas import (
     ProductResponse,
     StatusResponse,
 )
-from app.delivery.state import load_state
+from app.delivery.state import DeliveryState, load_state
 from app.ui.api_client import ApiClient, ApiClientError
 from app.ui.presentation import (
     PREDICTION_REASONS,
+    STATE_LABELS,
     check_table_rows,
     checks_csv,
+    comparison_chart,
+    comparison_csv,
+    comparison_table_rows,
     format_day,
     format_money,
     format_number,
@@ -29,27 +34,46 @@ from app.ui.presentation import (
     history_rows,
     market_csv,
     market_rows,
+    nearest_lows,
     platform_summaries,
     price_chart,
     range_position,
     reason_text,
+    runs_chart,
+    runs_table_rows,
+    summary_csv,
+    summary_table_rows,
+    top_drops,
 )
 
 DAYS = (7, 30, 90, 366)
+VIEW_DETAIL = "📱 Telefon Detayı"
+VIEW_OVERVIEW = "🏠 Genel Bakış & Fırsatlar"
+VIEW_COMPARE = "⚖️ Karşılaştırma"
+VIEW_SYSTEM = "🛠️ Sistem Durumu"
+VIEWS = (VIEW_DETAIL, VIEW_OVERVIEW, VIEW_COMPARE, VIEW_SYSTEM)
 
 
-def _delivery_notice() -> None:
+def _load_delivery_state() -> tuple[bool, DeliveryState | None]:
     path = os.getenv("DELIVERY_MANIFEST_PATH")
     if not path:
-        return
+        return False, None
     try:
-        state = load_state(path)
+        return True, load_state(path)
     except (OSError, ValueError):
+        return True, None
+
+
+def _delivery_notice() -> tuple[bool, DeliveryState | None]:
+    configured, state = _load_delivery_state()
+    if not configured:
+        return False, None
+    if state is None:
         st.warning(
             "Teslim kopyası · Veri aktarım tarihi doğrulanamıyor. "
             "Otomatik veri toplama yapılmaz."
         )
-        return
+        return True, None
     st.info(
         f"Teslim kopyası · Veri aktarımı: {format_time(state.captured_at)} "
         "· İstanbul · "
@@ -57,6 +81,13 @@ def _delivery_notice() -> None:
     )
     if state.database.endswith("_test"):
         st.warning("Test verisi — gerçek fiyatlar değildir.")
+    return True, state
+
+
+def _open_product_detail(product_key: str) -> None:
+    st.session_state["selected_product"] = product_key
+    st.session_state["_product"] = product_key
+    st.session_state["_view"] = VIEW_DETAIL
 
 
 def _stock_badge(stock: str | None) -> None:
@@ -452,77 +483,438 @@ def _histories(snapshot: ProductResponse, history_days: int, cimri_days: int) ->
     )
 
 
+def _detail_view(client_factory: Callable[[], ApiClient]) -> None:
+    controls_rendered = False
+    try:
+        with client_factory() as client:
+            products = client.list_products()
+            status = client.get_status()
+            if not products:
+                st.info("Etkin telefon bulunmuyor.")
+                _run_status(status)
+                st.button("Yenile", key="refresh")
+                return
+            names = {product.product_key: product.name for product in products}
+            previous = st.session_state.get("selected_product")
+            if st.session_state.get("_product") not in names:
+                st.session_state["_product"] = (
+                    previous if previous in names else products[0].product_key
+                )
+            if previous is not None and previous not in names:
+                st.info(
+                    "Seçilen telefon artık etkin listede değil; ilk telefon seçildi."
+                )
+            selector, refresh = st.columns([5, 1], vertical_alignment="bottom")
+            with selector:
+                selected = st.selectbox(
+                    "Telefon",
+                    tuple(names),
+                    format_func=names.__getitem__,
+                    key="_product",
+                )
+            with refresh:
+                st.button("Yenile", key="refresh", width="stretch", type="primary")
+            controls_rendered = True
+            st.session_state["selected_product"] = selected
+            history_days = int(
+                st.session_state.get(
+                    "_history_days", st.session_state.get("history_days", 30)
+                )
+            )
+            cimri_days = int(
+                st.session_state.get(
+                    "_cimri_days", st.session_state.get("cimri_days", 366)
+                )
+            )
+            st.session_state["history_days"] = history_days
+            st.session_state["cimri_days"] = cimri_days
+            snapshot = client.get_product(selected, history_days, cimri_days)
+            prediction, prediction_error = None, None
+            try:
+                prediction = client.get_prediction(selected)
+            except ApiClientError as error:
+                prediction_error = error
+        _run_status(status)
+        _current(snapshot)
+        _prediction(prediction, prediction_error)
+        _statistics(snapshot)
+        _histories(snapshot, history_days, cimri_days)
+        _checks(snapshot)
+        st.caption(f"API cevabı: {format_time(snapshot.generated_at)} · İstanbul")
+    except ApiClientError as error:
+        st.error(error.message)
+        st.caption("Yenilemede yeniden denenecek; önceki fiyatlar gösterilmiyor.")
+        if not controls_rendered:
+            st.button("Yenile", key="refresh")
+
+
+def _overview_view(client_factory: Callable[[], ApiClient]) -> None:
+    try:
+        with client_factory() as client:
+            summary = client.get_products_summary()
+            status = client.get_status()
+    except ApiClientError as error:
+        st.error(error.message)
+        st.caption("Yenilemede yeniden denenecek; önceki veriler gösterilmiyor.")
+        st.button("Yenile", key="refresh_overview")
+        return
+
+    items = summary.items
+    _run_status(status)
+    if not items:
+        st.info("Etkin telefon bulunmuyor.")
+        return
+
+    offers = [item for item in items if item.state == "offer"]
+    sold_out = sum(item.state == "sold_out" for item in items)
+    unverified = sum(item.state in ("unverified", "no_history") for item in items)
+    stale = sum(bool(item.is_stale) for item in items)
+    platform_counts = Counter(
+        item.platform_name for item in offers if item.platform_name
+    )
+    platform_text = (
+        " · ".join(f"{name}: {cnt}" for name, cnt in platform_counts.most_common())
+        or "—"
+    )
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Etkin telefon", len(items), border=True)
+    k2.metric("Güncel teklifli", len(offers), border=True)
+    k3.metric("Tükendi / Doğrulanamadı", f"{sold_out} / {unverified}", border=True)
+    k4.metric("Bayat (≥18 sa)", stale, border=True)
+    st.caption(f"En ucuz teklif platform dağılımı: {platform_text}")
+
+    drops_col, lows_col = st.columns(2, gap="large")
+    with drops_col:
+        st.subheader("📉 En çok düşenler")
+        drops = top_drops(items)
+        if not drops:
+            st.info("Önceki karşılaştırılabilir tura göre fiyatı düşen telefon yok.")
+        else:
+            for item in drops:
+                with st.container(border=True):
+                    info_col, btn_col = st.columns([4, 1], vertical_alignment="center")
+                    with info_col:
+                        st.markdown(
+                            f"**{item.product.name}**  \n"
+                            f"{format_money(item.best_price)} · "
+                            f"{format_money(item.price_change_kurus, signed=True)} "
+                            f"({format_percent(item.price_change_pct, signed=True)}) · "
+                            f"{item.platform_name or '—'}"
+                        )
+                    with btn_col:
+                        st.button(
+                            "Detay",
+                            key=f"drop_{item.product.product_key}",
+                            on_click=_open_product_detail,
+                            args=(item.product.product_key,),
+                            width="stretch",
+                        )
+
+    with lows_col:
+        st.subheader("🎯 30 günlük dibe en yakınlar")
+        lows = nearest_lows(items)
+        if not lows:
+            st.info("30 günlük tam kapsamlı dip verisi bulunan teklif yok.")
+        else:
+            for item, above_pct in lows:
+                with st.container(border=True):
+                    info_col, btn_col = st.columns([4, 1], vertical_alignment="center")
+                    with info_col:
+                        badge = (
+                            "30g dipte"
+                            if above_pct <= 0.05
+                            else f"Dipten {format_percent(above_pct, signed=True)}"
+                        )
+                        st.markdown(
+                            f"**{item.product.name}**  \n"
+                            f"{format_money(item.best_price)} · {badge} · "
+                            f"{item.platform_name or '—'}"
+                        )
+                    with btn_col:
+                        st.button(
+                            "Detay",
+                            key=f"low_{item.product.product_key}",
+                            on_click=_open_product_detail,
+                            args=(item.product.product_key,),
+                            width="stretch",
+                        )
+
+    st.subheader("📋 Katalog tarayıcı")
+    brands = sorted({item.product.brand for item in items})
+    storages = sorted({item.product.storage_gb for item in items})
+    f1, f2, f3, f4, f5 = st.columns([2, 2, 1.5, 1.5, 1.5])
+    query = f1.text_input("Model ara", key="_ov_query", placeholder="ör. iPhone 16")
+    chosen_brands = f2.multiselect("Marka", brands, key="_ov_brands")
+    chosen_storages = f3.multiselect("Depolama (GB)", storages, key="_ov_storages")
+    state_options = ("Tümü", "Teklif", "Tükendi", "Doğrulanamadı", "Tur yok", "Bayat")
+    chosen_state = f4.selectbox("Durum", state_options, key="_ov_state")
+    max_budget = f5.number_input(
+        "Üst bütçe (TL, 0=yok)", min_value=0, step=5000, value=0, key="_ov_budget"
+    )
+
+    filtered = []
+    q_norm = query.strip().casefold()
+    for item in items:
+        if q_norm and q_norm not in item.product.name.casefold():
+            continue
+        if chosen_brands and item.product.brand not in chosen_brands:
+            continue
+        if chosen_storages and item.product.storage_gb not in chosen_storages:
+            continue
+        if chosen_state == "Bayat":
+            if not item.is_stale:
+                continue
+        elif chosen_state != "Tümü":
+            if STATE_LABELS.get(item.state) != chosen_state:
+                continue
+        if max_budget > 0:
+            if item.best_price is None or item.best_price > max_budget * 100:
+                continue
+        filtered.append(item)
+
+    filtered_tuple = tuple(filtered)
+    st.caption(f"Gösterilen: {len(filtered_tuple)} / {len(items)} etkin telefon.")
+    if not filtered_tuple:
+        st.info("Seçilen filtrelere uyan telefon bulunmuyor.")
+    else:
+        rows = summary_table_rows(filtered_tuple)
+        selection = st.dataframe(
+            rows,
+            hide_index=True,
+            width="stretch",
+            on_select="rerun",
+            selection_mode="single-row",
+            key="overview_table",
+            column_order=(
+                "Telefon",
+                "Durum",
+                "Fiyat (TL)",
+                "Değişim (%)",
+                "30g dip (TL)",
+                "Dipten fark (%)",
+                "Platform",
+                "Satıcı",
+                "Stok",
+                "Kapsam",
+                "Son kontrol (İstanbul)",
+            ),
+            column_config={
+                "Fiyat (TL)": st.column_config.NumberColumn(
+                    "Fiyat (TL)", format="%.2f TL"
+                ),
+                "Değişim (%)": st.column_config.NumberColumn(
+                    "Değişim (%)", format="%.2f%%"
+                ),
+                "30g dip (TL)": st.column_config.NumberColumn(
+                    "30g dip (TL)", format="%.2f TL"
+                ),
+                "Dipten fark (%)": st.column_config.NumberColumn(
+                    "Dipten fark (%)", format="%.1f%%"
+                ),
+                "Son kontrol (İstanbul)": st.column_config.DatetimeColumn(
+                    "Son kontrol (İstanbul)", format="DD.MM.YYYY HH:mm"
+                ),
+            },
+        )
+        selected_rows = (
+            selection.selection.rows
+            if selection is not None and hasattr(selection, "selection")
+            else []
+        )
+        action_left, action_right = st.columns([2, 2])
+        with action_left:
+            if selected_rows:
+                chosen_row = rows[selected_rows[0]]
+                st.button(
+                    f"Seçili telefonu detayda aç: {chosen_row['Telefon']}",
+                    key="open_selected_overview",
+                    type="primary",
+                    on_click=_open_product_detail,
+                    args=(chosen_row["Anahtar"],),
+                )
+        with action_right:
+            st.download_button(
+                "Katalog özetini CSV indir",
+                data=summary_csv(filtered_tuple),
+                file_name="katalog_ozeti.csv",
+                mime="text/csv",
+                key="download_summary_csv",
+            )
+    st.caption(f"API cevabı: {format_time(summary.generated_at)} · İstanbul")
+
+
+def _comparison_view(client_factory: Callable[[], ApiClient]) -> None:
+    try:
+        with client_factory() as client:
+            products = client.list_products()
+            if not products:
+                st.info("Etkin telefon bulunmuyor.")
+                return
+            names = {product.product_key: product.name for product in products}
+            default_keys = [product.product_key for product in products[:2]]
+            c1, c2, c3 = st.columns([4, 1.2, 1.8], vertical_alignment="bottom")
+            with c1:
+                chosen = st.multiselect(
+                    "Karşılaştırılacak telefonlar (en çok 4)",
+                    options=list(names),
+                    default=default_keys,
+                    max_selections=4,
+                    format_func=names.__getitem__,
+                    key="_compare_products",
+                )
+            with c2:
+                compare_days = st.selectbox(
+                    "Grafik aralığı · gün", DAYS, index=1, key="_compare_days"
+                )
+            with c3:
+                mode = st.radio(
+                    "Ölçek",
+                    ("TL Fiyat", "Normalize (Baz = 100)"),
+                    horizontal=True,
+                    key="_compare_mode",
+                )
+            if not chosen:
+                st.info("Karşılaştırma için en az bir telefon seçin.")
+                return
+            snapshots = tuple(
+                client.get_product(key, int(compare_days), 366) for key in chosen
+            )
+    except ApiClientError as error:
+        st.error(error.message)
+        st.caption("Yenilemede yeniden denenecek; önceki veriler gösterilmiyor.")
+        st.button("Yenile", key="refresh_compare")
+        return
+
+    st.subheader("⚖️ Yan yana karşılaştırma")
+    st.dataframe(
+        comparison_table_rows(snapshots),
+        hide_index=True,
+        width="stretch",
+        column_config={
+            "En ucuz (TL)": st.column_config.NumberColumn(
+                "En ucuz (TL)", format="%.2f TL"
+            ),
+            "30g dip (TL)": st.column_config.NumberColumn(
+                "30g dip (TL)", format="%.2f TL"
+            ),
+            "Kapsam zirvesi (TL)": st.column_config.NumberColumn(
+                "Kapsam zirvesi (TL)", format="%.2f TL"
+            ),
+            "Değişkenlik": st.column_config.NumberColumn("Değişkenlik", format="%.2f"),
+        },
+    )
+    chart = comparison_chart(snapshots, normalized=(mode != "TL Fiyat"))
+    if chart is None:
+        st.info("Seçilen aralıkta karşılaştırılabilecek fiyat geçmişi bulunmuyor.")
+    else:
+        st.altair_chart(chart, width="stretch", key="comparison_history_chart")
+    st.download_button(
+        "Karşılaştırma özetini CSV indir",
+        data=comparison_csv(snapshots),
+        file_name="telefon_karsilastirma.csv",
+        mime="text/csv",
+        key="download_comparison_csv",
+    )
+
+
+def _system_view(
+    client_factory: Callable[[], ApiClient],
+    delivery_configured: bool,
+    delivery_state: DeliveryState | None,
+) -> None:
+    try:
+        with client_factory() as client:
+            health = client.get_health()
+            status = client.get_status()
+            runs_resp = client.list_runs(limit=20)
+            summary = client.get_products_summary()
+    except ApiClientError as error:
+        st.error(error.message)
+        st.caption("Yenilemede yeniden denenecek; önceki veriler gösterilmiyor.")
+        st.button("Yenile", key="refresh_system")
+        return
+
+    st.subheader("🛠️ Sistem ve işletim durumu")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Yerel API", "Sağlıklı" if health.ready else "Sorunlu", border=True)
+    completed_runs = sum(run.status == "completed" for run in runs_resp.runs)
+    c2.metric(
+        "Son turlar (tamamlanan)",
+        f"{completed_runs}/{len(runs_resp.runs)}",
+        border=True,
+    )
+    total_errors = sum(run.error_count for run in runs_resp.runs)
+    c3.metric("Son 20 tur toplam hata", total_errors, border=True)
+    c4.metric("Etkin telefon", len(summary.items), border=True)
+
+    _run_status(status)
+
+    if delivery_configured and delivery_state is not None:
+        display_text = "Açık" if delivery_state.display_enabled else "Kapalı"
+        with st.container(border=True):
+            st.markdown("**Docker teslim paketi bilgileri**")
+            st.markdown(
+                f"Veri aktarımı: **{format_time(delivery_state.captured_at)}** · "
+                f"Hazırlama: **{format_time(delivery_state.prepared_at)}** "
+                "(İstanbul)  \n"
+                f"Veritabanı: `{delivery_state.database}` · "
+                f"Kod commit: `{delivery_state.code_commit[:8]}` · "
+                f"Paket SHA-256: `{delivery_state.bundle_sha256[:12]}…` · "
+                f"Tahmin gösterimi: **{display_text}**"
+            )
+
+    st.subheader("📈 Son toplama turları")
+    chart = runs_chart(runs_resp.runs)
+    if chart is None:
+        st.info("Kayıtlı toplama turu bulunmuyor.")
+    else:
+        st.altair_chart(chart, width="stretch", key="runs_health_chart")
+        st.dataframe(
+            runs_table_rows(runs_resp.runs),
+            hide_index=True,
+            width="stretch",
+            column_config={
+                "Başlangıç (İstanbul)": st.column_config.DatetimeColumn(
+                    "Başlangıç (İstanbul)", format="DD.MM.YYYY HH:mm"
+                )
+            },
+        )
+
+    brand_counts = Counter(item.product.brand for item in summary.items)
+    if brand_counts:
+        st.caption(
+            "Marka dağılımı: "
+            + " · ".join(f"{brand}: {cnt}" for brand, cnt in brand_counts.most_common())
+        )
+    st.caption(f"API cevabı: {format_time(runs_resp.generated_at)} · İstanbul")
+
+
 def render_app(client_factory: Callable[[], ApiClient] = ApiClient) -> None:
     st.set_page_config(page_title="Telefon Fiyat Takibi", page_icon="📱", layout="wide")
     st.title("📱 Telefon Fiyat Takibi")
-    _delivery_notice()
+    delivery_configured, delivery_state = _delivery_notice()
     st.caption("Kayıtlı sonuçlar · Oturum açıkken 30 saniyede bir yenilenir")
 
     @st.fragment(run_every=30)
     def live_panel() -> None:
-        controls_rendered = False
-        try:
-            with client_factory() as client:
-                products = client.list_products()
-                status = client.get_status()
-                if not products:
-                    st.info("Etkin telefon bulunmuyor.")
-                    _run_status(status)
-                    st.button("Yenile", key="refresh")
-                    return
-                names = {product.product_key: product.name for product in products}
-                previous = st.session_state.get("selected_product")
-                if st.session_state.get("_product") not in names:
-                    st.session_state["_product"] = (
-                        previous if previous in names else products[0].product_key
-                    )
-                if previous is not None and previous not in names:
-                    st.info(
-                        "Seçilen telefon artık etkin listede değil; "
-                        "ilk telefon seçildi."
-                    )
-                selector, refresh = st.columns([5, 1], vertical_alignment="bottom")
-                with selector:
-                    selected = st.selectbox(
-                        "Telefon",
-                        tuple(names),
-                        format_func=names.__getitem__,
-                        key="_product",
-                    )
-                with refresh:
-                    st.button("Yenile", key="refresh", width="stretch", type="primary")
-                controls_rendered = True
-                st.session_state["selected_product"] = selected
-                history_days = int(
-                    st.session_state.get(
-                        "_history_days", st.session_state.get("history_days", 30)
-                    )
-                )
-                cimri_days = int(
-                    st.session_state.get(
-                        "_cimri_days", st.session_state.get("cimri_days", 366)
-                    )
-                )
-                st.session_state["history_days"] = history_days
-                st.session_state["cimri_days"] = cimri_days
-                snapshot = client.get_product(selected, history_days, cimri_days)
-                prediction, prediction_error = None, None
-                try:
-                    prediction = client.get_prediction(selected)
-                except ApiClientError as error:
-                    prediction_error = error
-            _run_status(status)
-            _current(snapshot)
-            _prediction(prediction, prediction_error)
-            _statistics(snapshot)
-            _histories(snapshot, history_days, cimri_days)
-            _checks(snapshot)
-            st.caption(f"API cevabı: {format_time(snapshot.generated_at)} · İstanbul")
-        except ApiClientError as error:
-            st.error(error.message)
-            st.caption("Yenilemede yeniden denenecek; önceki fiyatlar gösterilmiyor.")
-            if not controls_rendered:
-                st.button("Yenile", key="refresh")
+        if st.session_state.get("_view") not in VIEWS:
+            st.session_state["_view"] = VIEW_DETAIL
+        view = st.radio(
+            "Görünüm",
+            VIEWS,
+            horizontal=True,
+            label_visibility="collapsed",
+            key="_view",
+        )
+        if view == VIEW_DETAIL:
+            _detail_view(client_factory)
+        elif view == VIEW_OVERVIEW:
+            _overview_view(client_factory)
+        elif view == VIEW_COMPARE:
+            _comparison_view(client_factory)
+        else:
+            _system_view(client_factory, delivery_configured, delivery_state)
 
     live_panel()
 

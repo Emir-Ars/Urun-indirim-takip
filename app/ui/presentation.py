@@ -13,6 +13,9 @@ from app.api.schemas import (
     ListingResponse,
     MarketResponse,
     PredictionReason,
+    ProductResponse,
+    ProductSummaryItem,
+    RunSummaryItem,
 )
 from app.contracts import Reason
 
@@ -49,6 +52,21 @@ OUTCOME_LABELS: dict[str | None, str] = {
     "sold_out": "Tükendi",
     "error": "Okunamadı",
     None: "Kontrol edilmedi",
+}
+STATE_LABELS: dict[str, str] = {
+    "offer": "Teklif",
+    "sold_out": "Tükendi",
+    "unverified": "Doğrulanamadı",
+    "no_history": "Tur yok",
+}
+RUN_STATUS_LABELS: dict[str, str] = {
+    "completed": "Tamamlandı",
+    "running": "Çalışıyor",
+    "interrupted": "Yarıda kaldı",
+}
+TRIGGER_LABELS: dict[str, str] = {
+    "scheduled": "Zamanlanmış",
+    "manual": "Elle",
 }
 
 
@@ -521,3 +539,368 @@ def price_chart(
         )
         layers.append(ref_rule)
     return alt.layer(*layers).properties(height=320).interactive()
+
+
+def format_duration(seconds: float | None) -> str:
+    if seconds is None:
+        return "—"
+    total = int(round(seconds))
+    minutes, secs = divmod(total, 60)
+    hours, minutes = divmod(minutes, 60)
+    if hours:
+        return f"{hours} sa {minutes} dk"
+    if minutes:
+        return f"{minutes} dk {secs} sn"
+    return f"{secs} sn"
+
+
+def top_drops(
+    items: tuple[ProductSummaryItem, ...], limit: int = 5
+) -> tuple[ProductSummaryItem, ...]:
+    """Karşılaştırılabilir önceki tura göre fiyatı düşenleri % düşüşe göre sıralar."""
+    drops = [
+        item
+        for item in items
+        if item.state == "offer"
+        and item.comparable_with_previous
+        and item.price_change_kurus is not None
+        and item.price_change_kurus < 0
+        and item.price_change_pct is not None
+    ]
+    drops.sort(
+        key=lambda item: (
+            item.price_change_pct,
+            item.price_change_kurus,
+            item.product.product_key,
+        )
+    )
+    return tuple(drops[:limit])
+
+
+def nearest_lows(
+    items: tuple[ProductSummaryItem, ...], limit: int = 5
+) -> tuple[tuple[ProductSummaryItem, float], ...]:
+    """30 günlük tam kapsamlı dibe yüzdesel olarak en yakın teklifleri sıralar."""
+    candidates: list[tuple[ProductSummaryItem, float]] = []
+    for item in items:
+        if (
+            item.state == "offer"
+            and item.best_price is not None
+            and item.low_30d_price is not None
+            and item.low_30d_price > 0
+        ):
+            above_pct = (
+                (item.best_price - item.low_30d_price) / item.low_30d_price
+            ) * 100
+            candidates.append((item, above_pct))
+    candidates.sort(
+        key=lambda pair: (
+            pair[1],
+            pair[0].best_price or 0,
+            pair[0].product.product_key,
+        )
+    )
+    return tuple(candidates[:limit])
+
+
+def summary_table_rows(items: tuple[ProductSummaryItem, ...]) -> list[dict]:
+    rows: list[dict] = []
+    for item in items:
+        above_low = (
+            round(
+                ((item.best_price - item.low_30d_price) / item.low_30d_price) * 100, 1
+            )
+            if item.best_price is not None
+            and item.low_30d_price is not None
+            and item.low_30d_price > 0
+            else None
+        )
+        checked = (
+            item.checked_at.astimezone(ISTANBUL).replace(tzinfo=None)
+            if item.checked_at is not None
+            else None
+        )
+        rows.append(
+            {
+                "Anahtar": item.product.product_key,
+                "Telefon": item.product.name,
+                "Marka": item.product.brand,
+                "Depolama (GB)": item.product.storage_gb,
+                "Durum": STATE_LABELS.get(item.state, item.state),
+                "Fiyat (TL)": (
+                    item.best_price / 100 if item.best_price is not None else None
+                ),
+                "Değişim (%)": item.price_change_pct,
+                "30g dip (TL)": (
+                    item.low_30d_price / 100 if item.low_30d_price is not None else None
+                ),
+                "Dipten fark (%)": above_low,
+                "Platform": item.platform_name or "—",
+                "Satıcı": item.seller_name or "—",
+                "Stok": item.stock_status or "—",
+                "Kapsam": f"{item.answered_pages}/{item.planned_pages}",
+                "Bayat": "Evet" if item.is_stale else "Hayır",
+                "Son kontrol (İstanbul)": checked,
+            }
+        )
+    return rows
+
+
+def summary_csv(items: tuple[ProductSummaryItem, ...]) -> bytes:
+    headers = (
+        "product_key",
+        "telefon",
+        "marka",
+        "depolama_gb",
+        "durum",
+        "fiyat_tl",
+        "fiyat_kurus",
+        "degisim_kurus",
+        "degisim_yuzde",
+        "dip_30g_tl",
+        "platform",
+        "satici",
+        "stok",
+        "cevaplanan",
+        "planlanan",
+        "bayat",
+        "son_kontrol_istanbul",
+    )
+    rows = [
+        (
+            item.product.product_key,
+            item.product.name,
+            item.product.brand,
+            item.product.storage_gb,
+            STATE_LABELS.get(item.state, item.state),
+            f"{item.best_price / 100:.2f}" if item.best_price is not None else "",
+            "" if item.best_price is None else item.best_price,
+            "" if item.price_change_kurus is None else item.price_change_kurus,
+            "" if item.price_change_pct is None else f"{item.price_change_pct:.2f}",
+            f"{item.low_30d_price / 100:.2f}" if item.low_30d_price is not None else "",
+            item.platform_name or "",
+            item.seller_name or "",
+            item.stock_status or "",
+            item.answered_pages,
+            item.planned_pages,
+            "Evet" if item.is_stale else "Hayır",
+            "" if item.checked_at is None else format_time(item.checked_at),
+        )
+        for item in items
+    ]
+    return csv_bytes(headers, rows)
+
+
+def comparison_table_rows(snapshots: tuple[ProductResponse, ...]) -> list[dict]:
+    rows: list[dict] = []
+    for snap in snapshots:
+        offer = snap.best_offer
+        stats = snap.statistics
+        rows.append(
+            {
+                "Telefon": snap.product.name,
+                "Durum": STATE_LABELS.get(snap.state, snap.state),
+                "En ucuz (TL)": (
+                    offer.current_price / 100 if offer is not None else None
+                ),
+                "Platform": offer.platform_name if offer is not None else "—",
+                "30g dip (TL)": (
+                    stats.low_30d.value / 100
+                    if stats.low_30d.value is not None
+                    else None
+                ),
+                "Kapsam zirvesi (TL)": (
+                    stats.high_in_scope.value / 100
+                    if stats.high_in_scope.value is not None
+                    else None
+                ),
+                "Değişkenlik": stats.volatility_30d.value,
+                "Kapsam": (
+                    f"{snap.current.answered_pages}/{snap.current.planned_pages}"
+                    if snap.current is not None
+                    else "0/0"
+                ),
+            }
+        )
+    return rows
+
+
+def comparison_csv(snapshots: tuple[ProductResponse, ...]) -> bytes:
+    headers = (
+        "product_key",
+        "telefon",
+        "durum",
+        "en_ucuz_tl",
+        "platform",
+        "dip_30g_tl",
+        "zirve_tl",
+        "degiskenlik",
+    )
+    rows = [
+        (
+            snap.product.product_key,
+            snap.product.name,
+            STATE_LABELS.get(snap.state, snap.state),
+            (
+                f"{snap.best_offer.current_price / 100:.2f}"
+                if snap.best_offer is not None
+                else ""
+            ),
+            snap.best_offer.platform_name if snap.best_offer is not None else "",
+            (
+                f"{snap.statistics.low_30d.value / 100:.2f}"
+                if snap.statistics.low_30d.value is not None
+                else ""
+            ),
+            (
+                f"{snap.statistics.high_in_scope.value / 100:.2f}"
+                if snap.statistics.high_in_scope.value is not None
+                else ""
+            ),
+            (
+                ""
+                if snap.statistics.volatility_30d.value is None
+                else f"{snap.statistics.volatility_30d.value:.2f}"
+            ),
+        )
+        for snap in snapshots
+    ]
+    return csv_bytes(headers, rows)
+
+
+def comparison_chart(
+    snapshots: tuple[ProductResponse, ...], *, normalized: bool = False
+) -> alt.LayerChart | None:
+    rows: list[dict] = []
+    for snap in snapshots:
+        series = history_rows(snap.history)
+        first_price = next(
+            (row["price_tl"] for row in series if row["price_tl"] is not None), None
+        )
+        if first_price is None or first_price <= 0:
+            continue
+        for row in series:
+            price = row["price_tl"]
+            value = (
+                None
+                if price is None
+                else round((price / first_price) * 100, 2) if normalized else price
+            )
+            rows.append(
+                {
+                    "phone": snap.product.name,
+                    "series_segment": f"{snap.product.product_key}:{row['segment']}",
+                    "istanbul_time": row["istanbul_time"],
+                    "value": value,
+                    "price_text": row["price_text"],
+                    "index_text": "—" if value is None else format_number(value),
+                    "run_text": row["run_text"],
+                    "sequence": row["sequence"],
+                }
+            )
+    valid = [row["value"] for row in rows if row["value"] is not None]
+    if not rows or not valid:
+        return None
+    y_title = "Endeks (İlk fiyat = 100)" if normalized else "Fiyat (TL)"
+    y_axis = (
+        alt.Axis()
+        if normalized
+        else alt.Axis(
+            labelExpr="replace(format(datum.value, ',.0f'), /,/g, '.') + ' TL'"
+        )
+    )
+    tooltip = [
+        alt.Tooltip("phone:N", title="Telefon"),
+        alt.Tooltip("run_text:N", title="Tur başlangıcı (İstanbul)"),
+        alt.Tooltip("price_text:N", title="Fiyat"),
+    ]
+    if normalized:
+        tooltip.append(alt.Tooltip("index_text:N", title="Endeks"))
+    base = alt.Chart(alt.Data(values=rows)).encode(
+        x=alt.X(
+            "istanbul_time:T",
+            title="Tur başlangıcı (İstanbul)",
+            scale=alt.Scale(type="utc"),
+            axis=alt.Axis(format="%d.%m %H:%M"),
+        ),
+        y=alt.Y(
+            "value:Q",
+            title=y_title,
+            scale=alt.Scale(zero=False, nice=True),
+            axis=y_axis,
+        ),
+        color=alt.Color("phone:N", title="Telefon"),
+        tooltip=tooltip,
+    )
+    lines = base.mark_line(strokeWidth=2.2, invalid="break-paths-show-domains").encode(
+        detail="series_segment:N", order="sequence:Q"
+    )
+    points = base.mark_point(filled=True, size=45)
+    return (lines + points).properties(height=340).interactive()
+
+
+def runs_table_rows(runs: tuple[RunSummaryItem, ...]) -> list[dict]:
+    rows: list[dict] = []
+    for run in runs:
+        codes = ", ".join(f"{item.code}: {item.count}" for item in run.error_codes)
+        rows.append(
+            {
+                "Tur": run.run_id,
+                "Tetik": TRIGGER_LABELS.get(run.trigger, run.trigger),
+                "Durum": RUN_STATUS_LABELS.get(run.status, run.status),
+                "Başlangıç (İstanbul)": run.started_at.astimezone(ISTANBUL).replace(
+                    tzinfo=None
+                ),
+                "Süre": format_duration(run.duration_seconds),
+                "Planlanan": run.planned_count,
+                "Teklif": run.offer_count,
+                "Tükendi": run.sold_out_count,
+                "Hata": run.error_count,
+                "Kontrolsüz": run.unchecked_count,
+                "Hata kodları": codes or "—",
+            }
+        )
+    return rows
+
+
+def runs_chart(runs: tuple[RunSummaryItem, ...]) -> alt.Chart | None:
+    if not runs:
+        return None
+    rows: list[dict] = []
+    for run in reversed(runs):
+        label = f"#{run.run_id}"
+        for category, count in (
+            ("Teklif", run.offer_count),
+            ("Tükendi", run.sold_out_count),
+            ("Hata", run.error_count),
+        ):
+            rows.append(
+                {
+                    "run_label": label,
+                    "run_id": run.run_id,
+                    "category": category,
+                    "count": count,
+                }
+            )
+    return (
+        alt.Chart(alt.Data(values=rows))
+        .mark_bar()
+        .encode(
+            x=alt.X("run_label:N", sort=alt.SortField("run_id"), title="Tur"),
+            y=alt.Y("count:Q", title="Sayfa sayısı"),
+            color=alt.Color(
+                "category:N",
+                title="Sonuç",
+                scale=alt.Scale(
+                    domain=["Teklif", "Tükendi", "Hata"],
+                    range=["#16a34a", "#94a3b8", "#dc2626"],
+                ),
+            ),
+            tooltip=[
+                alt.Tooltip("run_label:N", title="Tur"),
+                alt.Tooltip("category:N", title="Sonuç"),
+                alt.Tooltip("count:Q", title="Sayfa"),
+            ],
+        )
+        .properties(height=280)
+    )

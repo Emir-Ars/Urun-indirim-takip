@@ -12,13 +12,15 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
 from app.api import database
-from app.api.models import product_response
+from app.api.models import product_response, products_summary_response, runs_response
 from app.api.schemas import (
     ErrorDetail,
     ErrorResponse,
     HealthResponse,
     PredictionResponse,
     ProductResponse,
+    ProductSummaryResponse,
+    RunsResponse,
     StatusResponse,
 )
 from app.contracts import Product, utc_now
@@ -26,6 +28,7 @@ from app.database import read
 from app.ml import shadow_display
 
 Days = Annotated[int, Query(ge=1, le=366)]
+RunLimit = Annotated[int, Query(ge=1, le=100)]
 
 
 def error_response(status: int, code: str, message: str) -> JSONResponse:
@@ -115,6 +118,20 @@ def create_app() -> FastAPI:
         with request.app.state.pool.connection() as conn:
             database.validate_readiness(conn)
             return read.list_products(conn)
+
+    @app.get("/api/v1/products/summary", response_model=ProductSummaryResponse)
+    def products_summary(request: Request):
+        with request.app.state.pool.connection() as conn:
+            database.validate_readiness(conn)
+            rows = read.read_products_summary(conn)
+        return products_summary_response(rows, utc_now())
+
+    @app.get("/api/v1/runs", response_model=RunsResponse)
+    def recent_runs(request: Request, limit: RunLimit = 20):
+        with request.app.state.pool.connection() as conn:
+            database.validate_readiness(conn)
+            rows = read.read_recent_runs(conn, limit)
+        return runs_response(rows, utc_now())
 
     @app.get("/api/v1/products/{product_key}", response_model=ProductResponse)
     def product(

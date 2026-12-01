@@ -11,17 +11,29 @@ from app.api.schemas import (
     HealthResponse,
     PredictionResponse,
     ProductResponse,
+    ProductSummaryResponse,
+    RunsResponse,
     StatusResponse,
 )
 from app.contracts import Key, Product
 
 _KEY = TypeAdapter(Key)
 _DAYS = TypeAdapter(Annotated[int, Field(ge=1, le=366)])
+_RUN_LIMIT = TypeAdapter(Annotated[int, Field(ge=1, le=100)])
 _HEALTH = TypeAdapter(HealthResponse)
 _STATUS = TypeAdapter(StatusResponse)
 _PRODUCTS = TypeAdapter(tuple[Product, ...])
+_PRODUCTS_SUMMARY = TypeAdapter(ProductSummaryResponse)
+_RUNS = TypeAdapter(RunsResponse)
 _PRODUCT = TypeAdapter(ProductResponse)
 _PREDICTION = TypeAdapter(PredictionResponse)
+_STATIC_PATHS = (
+    "/health",
+    "/api/v1/status",
+    "/api/v1/products",
+    "/api/v1/products/summary",
+    "/api/v1/runs",
+)
 _ERRORS = {
     (404, "product_not_found"): "Telefon bulunamadı.",
     (404, "not_found"): "İstenen API adresi bulunamadı.",
@@ -50,18 +62,31 @@ def _complete(value) -> bool:
         return value.model_fields_set == fields.keys() and all(
             _complete(getattr(value, field)) for field in fields
         )
-    if isinstance(value, tuple):
+    if isinstance(value, (tuple, list)):
         return all(_complete(item) for item in value)
+    if isinstance(value, dict):
+        return all(_complete(item) for item in value.values())
     return True
 
 
 def _validate_target(request: httpx.Request) -> None:
     url = request.url
-    product_path = re.fullmatch(r"/api/v1/products/([a-z][a-z0-9_]*)", url.path)
+    is_summary = url.path == "/api/v1/products/summary"
+    is_runs = url.path == "/api/v1/runs"
+    product_path = (
+        None
+        if is_summary
+        else re.fullmatch(r"/api/v1/products/([a-z][a-z0-9_]*)", url.path)
+    )
     prediction_path = re.fullmatch(
         r"/api/v1/products/([a-z][a-z0-9_]*)/prediction", url.path
     )
-    allowed_query = {"history_days", "cimri_days"} if product_path else set()
+    if product_path:
+        allowed_query = {"history_days": (1, 366), "cimri_days": (1, 366)}
+    elif is_runs:
+        allowed_query = {"limit": (1, 100)}
+    else:
+        allowed_query = {}
     query = url.params.multi_items()
     if (
         request.method != "GET"
@@ -69,17 +94,13 @@ def _validate_target(request: httpx.Request) -> None:
         or url.username
         or url.password
         or url.fragment
-        or (
-            url.path not in ("/health", "/api/v1/status", "/api/v1/products")
-            and not product_path
-            and not prediction_path
-        )
-        or len(query) != len({key for key, value in query})
+        or (url.path not in _STATIC_PATHS and not product_path and not prediction_path)
+        or len(query) != len({key for key, _ in query})
         or any(
             key not in allowed_query
             or len(value) > 3
             or not re.fullmatch(r"[0-9]+", value)
-            or not 1 <= int(value) <= 366
+            or not allowed_query[key][0] <= int(value) <= allowed_query[key][1]
             for key, value in query
         )
     ):
@@ -115,6 +136,18 @@ class ApiClient:
 
     def list_products(self) -> tuple[Product, ...]:
         return self._get("/api/v1/products", _PRODUCTS)
+
+    def get_products_summary(self) -> ProductSummaryResponse:
+        return self._get("/api/v1/products/summary", _PRODUCTS_SUMMARY)
+
+    def list_runs(self, limit: int = 20) -> RunsResponse:
+        try:
+            _RUN_LIMIT.validate_python(limit, strict=True)
+        except ValidationError:
+            raise ApiClientError(
+                "invalid_request", "İstek parametreleri geçersiz."
+            ) from None
+        return self._get("/api/v1/runs", _RUNS, {"limit": limit})
 
     def get_product(
         self, product_key: str, history_days: int = 30, cimri_days: int = 366

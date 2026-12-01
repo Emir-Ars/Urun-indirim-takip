@@ -40,6 +40,8 @@ def stub(monkeypatch):
     monkeypatch.setattr(database, "create_pool", lambda: pool)
     monkeypatch.setattr(database, "validate_readiness", lambda conn: None)
     monkeypatch.setattr(read, "list_products", lambda conn: ())
+    monkeypatch.setattr(read, "read_products_summary", lambda conn: ())
+    monkeypatch.setattr(read, "read_recent_runs", lambda conn, limit=20: ())
     monkeypatch.setattr(
         read, "read_run_status", lambda conn: read.RunStatus(None, None)
     )

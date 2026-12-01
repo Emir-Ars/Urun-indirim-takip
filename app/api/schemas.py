@@ -214,3 +214,58 @@ class ProductResponse(APIModel):
     currency: Literal["TRY"] = "TRY"
     price_age_seconds: Annotated[FiniteFloat, Field(ge=0)] | None
     is_stale: bool | None
+
+
+class ProductSummaryItem(APIModel):
+    product: Product
+    state: Literal["offer", "sold_out", "unverified", "no_history"]
+    run_id: int | None
+    best_price: Price | None
+    previous_best_price: Price | None
+    price_change_kurus: int | None
+    price_change_pct: FiniteFloat | None
+    comparable_with_previous: bool
+    platform: str | None
+    platform_name: str | None
+    seller_name: str | None
+    stock_status: Stock | None
+    checked_at: UTCDateTime | None
+    planned_pages: Count
+    answered_pages: Count
+    error_pages: Count
+    partial: bool
+    is_stale: bool | None
+    low_30d_price: Price | None
+    offer_url: OfferURL | None
+    url: URL | None
+
+
+class ProductSummaryResponse(APIModel):
+    items: tuple[ProductSummaryItem, ...]
+    generated_at: UTCDateTime
+    currency: Literal["TRY"] = "TRY"
+
+
+class ErrorCodeCount(APIModel):
+    code: str = Field(min_length=1)
+    count: Count
+
+
+class RunSummaryItem(APIModel):
+    run_id: int
+    trigger: Literal["manual", "scheduled"]
+    status: Literal["running", "completed", "interrupted"]
+    started_at: UTCDateTime
+    finished_at: UTCDateTime | None
+    duration_seconds: Annotated[FiniteFloat, Field(ge=0)] | None
+    planned_count: Count
+    offer_count: Count
+    sold_out_count: Count
+    error_count: Count
+    unchecked_count: Count
+    error_codes: tuple[ErrorCodeCount, ...]
+
+
+class RunsResponse(APIModel):
+    runs: tuple[RunSummaryItem, ...]
+    generated_at: UTCDateTime

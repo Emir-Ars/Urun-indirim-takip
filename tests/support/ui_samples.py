@@ -5,14 +5,19 @@ from datetime import date, datetime, timedelta, timezone
 import httpx
 
 from app.api.schemas import (
+    ErrorCodeCount,
+    ForecastResponse,
     HistoryResponse,
     IndicatorResponse,
     ListingResponse,
     MarketResponse,
-    ForecastResponse,
     PredictionResponse,
     ProductResponse,
+    ProductSummaryItem,
+    ProductSummaryResponse,
     RunResponse,
+    RunSummaryItem,
+    RunsResponse,
     StatisticsResponse,
     StatusResponse,
     VolatilityResponse,
@@ -403,12 +408,164 @@ def sample_status() -> StatusResponse:
     )
 
 
+def sample_products_summary(
+    *, now=AT + timedelta(minutes=30)
+) -> ProductSummaryResponse:
+    extra_products = (
+        Product(
+            product_id=3,
+            product_key="xiaomi_14t_pro_512gb",
+            brand="Xiaomi",
+            model="14T Pro",
+            storage_gb=512,
+        ),
+        Product(
+            product_id=4,
+            product_key="poco_x6_pro_256gb",
+            brand="POCO",
+            model="X6 Pro",
+            storage_gb=256,
+        ),
+    )
+    items = (
+        ProductSummaryItem(
+            product=PRODUCTS[0],
+            state="offer",
+            run_id=7,
+            best_price=2930001,
+            previous_best_price=3000001,
+            price_change_kurus=-70000,
+            price_change_pct=-2.33,
+            comparable_with_previous=True,
+            platform="trendyol",
+            platform_name="Trendyol",
+            seller_name="Örnek Satıcı",
+            stock_status="Stokta Var",
+            checked_at=now - timedelta(minutes=15),
+            planned_pages=2,
+            answered_pages=2,
+            error_pages=0,
+            partial=False,
+            is_stale=False,
+            low_30d_price=2900000,
+            offer_url="https://www.trendyol.com/apple/phone-p-1?merchantId=7",
+            url="https://www.trendyol.com/apple/phone-p-1",
+        ),
+        ProductSummaryItem(
+            product=PRODUCTS[1],
+            state="offer",
+            run_id=7,
+            best_price=3499900,
+            previous_best_price=3450000,
+            price_change_kurus=49900,
+            price_change_pct=1.45,
+            comparable_with_previous=True,
+            platform="hepsiburada",
+            platform_name="Hepsiburada",
+            seller_name="İkinci Örnek Satıcı",
+            stock_status="Kritik Stok",
+            checked_at=now - timedelta(minutes=20),
+            planned_pages=3,
+            answered_pages=3,
+            error_pages=0,
+            partial=False,
+            is_stale=False,
+            low_30d_price=3499900,
+            offer_url=None,
+            url="https://www.hepsiburada.com/samsung-s24-p-HBC1",
+        ),
+        ProductSummaryItem(
+            product=extra_products[0],
+            state="sold_out",
+            run_id=7,
+            best_price=None,
+            previous_best_price=None,
+            price_change_kurus=None,
+            price_change_pct=None,
+            comparable_with_previous=False,
+            platform=None,
+            platform_name=None,
+            seller_name=None,
+            stock_status=None,
+            checked_at=None,
+            planned_pages=2,
+            answered_pages=2,
+            error_pages=0,
+            partial=False,
+            is_stale=None,
+            low_30d_price=3850000,
+            offer_url=None,
+            url=None,
+        ),
+        ProductSummaryItem(
+            product=extra_products[1],
+            state="offer",
+            run_id=7,
+            best_price=1949900,
+            previous_best_price=2099900,
+            price_change_kurus=-150000,
+            price_change_pct=-7.14,
+            comparable_with_previous=True,
+            platform="hepsiburada",
+            platform_name="Hepsiburada",
+            seller_name="POCO Satıcısı",
+            stock_status="Stokta Var",
+            checked_at=now - timedelta(hours=20),
+            planned_pages=2,
+            answered_pages=2,
+            error_pages=0,
+            partial=False,
+            is_stale=True,
+            low_30d_price=1920000,
+            offer_url=None,
+            url="https://www.hepsiburada.com/poco-x6-pro-p-HBC2",
+        ),
+    )
+    return ProductSummaryResponse(items=items, generated_at=now, currency="TRY")
+
+
+def sample_runs(*, now=AT + timedelta(minutes=30)) -> RunsResponse:
+    runs = (
+        RunSummaryItem(
+            run_id=99,
+            trigger="scheduled",
+            status="completed",
+            started_at=now - timedelta(minutes=45),
+            finished_at=now - timedelta(minutes=10),
+            duration_seconds=2100.0,
+            planned_count=392,
+            offer_count=248,
+            sold_out_count=144,
+            error_count=0,
+            unchecked_count=0,
+            error_codes=(),
+        ),
+        RunSummaryItem(
+            run_id=98,
+            trigger="scheduled",
+            status="completed",
+            started_at=now - timedelta(hours=12, minutes=45),
+            finished_at=now - timedelta(hours=12, minutes=9),
+            duration_seconds=2160.0,
+            planned_count=392,
+            offer_count=245,
+            sold_out_count=145,
+            error_count=2,
+            unchecked_count=0,
+            error_codes=(ErrorCodeCount(code="network", count=2),),
+        ),
+    )
+    return RunsResponse(runs=runs, generated_at=now)
+
+
 def preview_client(scenario: str) -> ApiClient:
     def respond(request):
         if scenario == "API bağlantı hatası":
             raise httpx.ConnectError("Sahte bağlantı hatası", request=request)
         if scenario == "Bozuk API cevabı":
             return httpx.Response(200, content=b"{}")
+        if request.url.path == "/health":
+            return httpx.Response(200, json={"ready": True})
         if request.url.path == "/api/v1/products":
             return httpx.Response(
                 200,
@@ -416,6 +573,18 @@ def preview_client(scenario: str) -> ApiClient:
                     []
                     if scenario == "Etkin telefon yok"
                     else [p.model_dump(mode="json") for p in PRODUCTS]
+                ),
+            )
+        if request.url.path == "/api/v1/products/summary":
+            summary = sample_products_summary(now=datetime.now(timezone.utc))
+            if scenario == "Etkin telefon yok":
+                summary = summary.model_copy(update={"items": ()})
+            return httpx.Response(200, json=summary.model_dump(mode="json"))
+        if request.url.path == "/api/v1/runs":
+            return httpx.Response(
+                200,
+                json=sample_runs(now=datetime.now(timezone.utc)).model_dump(
+                    mode="json"
                 ),
             )
         if request.url.path == "/api/v1/status":
