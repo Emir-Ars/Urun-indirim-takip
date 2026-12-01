@@ -18,6 +18,24 @@ function Expect-Error([scriptblock]$Code, [string]$Contains) {
     try { & $Code } catch { $caught = $true; Assert ($_.Exception.Message.Contains($Contains)) $_.Exception.Message }
     Assert $caught 'Beklenen hata oluşmadı.'
 }
+function New-TestDeliveryCommand {
+    # Giriş betiği gerçek argümanları işler; motor ve tarayıcı çağrıları testin kapsamından gelir.
+    $source = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'scripts'
+    $scripts = Join-Path $Root 'scripts'
+    [IO.Directory]::CreateDirectory($scripts) | Out-Null
+    foreach ($name in @('teslim.ps1', 'teslim_paket.ps1')) {
+        [IO.File]::Copy((Join-Path $source $name), (Join-Path $scripts $name))
+    }
+    [IO.File]::WriteAllText((Join-Path $scripts 'teslim_ortak.ps1'), '')
+    return (Join-Path $scripts 'teslim.ps1')
+}
+function Mock-DeliveryCommand {
+    function script:Assert-DeliveryEngine($Launch) {}
+    function script:Open-DeliveryGate {}
+    function script:Get-DeliverySelection { return $selection }
+    function script:Read-DeliveryRecord($Digest) { return $old }
+    function script:Start-Process($FilePath) { Write-Host "TARAYICI $FilePath" }
+}
 function Mock-Switch {
     function script:Read-DeliveryRecord($Digest) { Assert ($Digest -eq $a) 'Yanlış eski paket'; return $script:oldRecord }
     function script:Get-DeliveryServices($Record) { return @{api=@{Running=$true}; ui=@{Running=$true}} }
@@ -36,6 +54,56 @@ function Mock-Start {
 }
 try {
     switch ($Case) {
+        'prepare_paths' {
+            $entry = New-TestDeliveryCommand
+            function Assert-DeliveryEngine { throw [InvalidOperationException]::new('Denetim motor aşamasına ulaştı.') }
+            $package = Join-Path $Root 'bundle'
+            [IO.Directory]::CreateDirectory($package) | Out-Null
+            $file = Join-Path $package ('a' * (259 - $package.Length - 1))
+            [IO.File]::WriteAllText($file, '')
+            $output = (& $entry -Action Prepare -Bundle $package 6>&1 | Out-String)
+            Assert ($output.Contains('motor aşamasına ulaştı')) "259 karakter kabul edilmedi: $output"
+            $output = (& $entry -Action Prepare -Bundle (Join-Path $Root 'deep') 6>&1 | Out-String)
+            Assert ($LASTEXITCODE -eq 1 -and $output.Contains('259') -and -not $output.Contains('motor aşamasına')) "Paketin uzun iç yolu: $output"
+            Assert-DeliveryPathLength $file
+            Expect-Error { Assert-DeliveryPathLength ($file + 'a') } '259'
+            $output = (& $entry -Action Prepare -Bundle ($file + 'a') 6>&1 | Out-String)
+            Assert ($LASTEXITCODE -eq 1 -and $output.Contains('259') -and $output.Contains('C:\FiyatTakip')) "Uzun paket uyarısı: $output"
+            $script:DeliveryRoot = Join-Path $Root ('p' * 142)
+            Expect-Error { Assert-DeliveryPreparePaths $package } '259'
+        }
+        'start_open' {
+            $entry = New-TestDeliveryCommand
+            Mock-DeliveryCommand
+            function Start-DeliveryCopy($Record) { Write-Host 'SAĞLIK TAMAM' }
+            $output = (& $entry -Action Start 6>&1 | Out-String)
+            Assert ($output.Contains('Uygulama hazır') -and -not $output.Contains('TARAYICI')) 'Normal Start tarayıcı açtı'
+            $output = (& $entry -Action Start -Open 6>&1 | Out-String)
+            Assert ($output -match '(?s)SAĞLIK TAMAM.*Uygulama hazır.*TARAYICI http://127\.0\.0\.1:8503') "Tarayıcı açılış sırası: $output"
+            function Start-Process($FilePath) { throw 'Tarayıcı bulunamadı' }
+            $output = (& $entry -Action Start -Open 3>&1 6>&1 | Out-String)
+            Assert ($output.Contains('Uygulama hazır') -and $output.Contains('Tarayıcı açılamadı')) 'Tarayıcı hatasında elle açılış açıklanmadı'
+            function Start-Process($FilePath) { Write-Host "TARAYICI $FilePath" }
+            function Start-DeliveryCopy($Record) { throw [InvalidOperationException]::new('Sağlık hatası') }
+            $output = (& $entry -Action Start -Open 6>&1 | Out-String)
+            Assert ($LASTEXITCODE -eq 1 -and $output.Contains('Sağlık hatası') -and -not $output.Contains('TARAYICI')) 'Başarısız Start tarayıcı açtı'
+        }
+        'status_metadata' {
+            $entry = New-TestDeliveryCommand
+            Mock-DeliveryCommand
+            function Get-DeliveryServices($Record) { return @{} }
+            function Test-DeliveryHealthy($Record, $Services) { return $false }
+            $old | Add-Member database 'delivery_test'
+            $old | Add-Member captured_at '2026-11-09T10:20:30Z'
+            $output = (& $entry -Action Status 6>&1 | Out-String)
+            Assert ($output.Contains('Veri aktarımı: 2026-11-09 10:20:30 UTC') -and $output.Contains('Veritabanı: delivery_test')) "Durum bilgisi: $output"
+            Assert ($output.Contains('ui: oluşturulmamış') -and $output.Contains("Seçili paket: $a")) 'Önceki durum bilgisi eksik'
+            $old.PSObject.Properties.Remove('captured_at')
+            $old | Add-Member bundle_path $Root
+            Write-DeliveryJson (Join-Path $Root 'manifest.json') @{created_at='2026-10-10T11:12:13Z'}
+            $output = (& $entry -Action Status 6>&1 | Out-String)
+            Assert ($output.Contains('2026-10-10 11:12:13 UTC')) 'Eski kayıtta paket tarihi kullanılmadı'
+        }
         'exclusive_action' {
             $held = Open-DeliveryGate
             try { Expect-Error { Open-DeliveryGate } 'Başka bir teslim işlemi' } finally { $held.Dispose() }

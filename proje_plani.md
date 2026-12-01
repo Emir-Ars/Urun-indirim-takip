@@ -32,7 +32,7 @@ Kullanıcı arayüzde arama yaptığında canlı scraping veya model eğitimi
 
 ## 2. Güncel durum
 
-Profesyonelleştirme planında Faz 0 Adım 0.1–0.3 tamamlandı. Adım 0.4 işletim ve ML raporlama araçları kullanıcı onayıyla uygulandı ve yerelde doğrulandı. Gönderim onayı, CI ve kullanıcı terminalindeki gerçek veri kontrolü bekliyor.
+Faz 0 Adım 0.1–0.4 yazılımı gönderildi ve CI doğrulandı. Adım 0.4 için kullanıcı terminalindeki gerçek veri kontrolü bekliyor. Adım 0.5 teslim komutlarının yerel testleri ve 1 Aralık'ta yapay veriyle Docker kabulü geçti. Bu adım için gönderim onayı ve ardından CI bekliyor.
 
 Ana uygulamanın geliştirmeleri ve ilgili yerel/CI kontrolleri tamamlandı.
 Aşağıdaki tamamlanma durumu yazılımı anlatır; düzenli işletim ve modelin

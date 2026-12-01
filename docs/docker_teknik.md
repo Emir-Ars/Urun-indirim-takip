@@ -225,6 +225,11 @@ seçim korunur. Kurtarma hatası ayrıca bildirilir, veri korunur.
 Rollback aynı geçişi kullanarak seçili ve önceki paketi değiştirir.
 Aynı pakette Prepare seçim geçmişini ve DB'yi korur.
 
+Windows ön kontrolü, paket girişlerinin tam yollarını ve proje altında
+oluşturulacak `prepared.json.<GUID>.tmp.bak` yolunu ölçer. 259 karakter
+kabul edilir. Daha uzun bir yolda Prepare çıkış 1 verir. Paket içindeki
+bağlantılar üzerinden başka klasörlere geçilmez.
+
 Seçim `data/teslim/selection.json` içindedir. Paketin `prepared.json`
 dosyası imajın tam SHA kimliğini ve o paketin `compose.yaml` SHA'sını
 tutar. Eski kayıt aynı paketin başarılı Prepare doğrulamasıyla,
@@ -237,6 +242,12 @@ korunur. Yenileme gerekirse API/UI birlikte oluşturulur. Start, Stop ve
 Rollback yerel imaj ve paketleri kullanır. Ekran yalnız
 `http://127.0.0.1:8503` üzerindedir. Port başka uygulamadaysa işlem
 durur. API/DB portları yayımlanmaz.
+
+`Start -Open` sağlık kontrolü geçince sabit ekran adresini varsayılan
+tarayıcıda açar. Tarayıcı başlatılamazsa sağlıklı servisler çalışır ve
+adres elle açılmak üzere gösterilir. Status, seçili hazırlık kaydındaki
+`database` ve `captured_at` değerlerini gösterir. Tarih UTC'dir. Eski
+kayıtta alan eksikse doğrulanmış paket manifestindeki `created_at` kullanılır.
 
 Ortak `.prepare.lock` meşgulse çağrı beklemeden hata verir. Geçici Compose
 ortamı çağrı sonunda geri alınır. Status, Logs ve Stop kapalı motoru

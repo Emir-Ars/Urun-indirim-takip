@@ -1893,10 +1893,9 @@ Tarihli saha ve kabul incelemeleri
   İkinci fiziksel Windows bilgisayarında kurulum ve host interneti
   kapalı kullanım teslim sınırıdır. [Proje planı](../proje_plani.md#6-bilinen-sınırlar-özet)
 - **Teslim yolu.** PowerShell 5.1 ve `LongPathsEnabled = 0` ile sınır
-  259 karakterdir. `data\teslim\paketler\<paket>\` altında kullanılan
-  pakette proje yoluna yaklaşık 147 karakter eklenir (en uzun iç yol
-  103). Proje yolu yaklaşık 110 karakteri aşarsa Prepare yarıda
-  kalabilir. [İlk kurulum](teslim.md#i%CC%87lk-kez-başka-bilgisayara-kurma)
+  259 karakterdir. Prepare paket içindeki tam yolları ve proje altındaki
+  en uzun hazırlık kaydı yolunu motor ve kilit işlemlerinden önce denetler.
+  [İlk kurulum](teslim.md#i%CC%87lk-kez-başka-bilgisayara-kurma)
 - **Bağımlılıklar.** ML ve web paketleri `pyproject.toml` içinde kesin
   sürümlüdür ve yerel ortamla Docker kilidinde aynıdır. Pydantic,
   curl_cffi, Psycopg ve tzdata aralıkla tanımlıdır. CI aralık içindeki

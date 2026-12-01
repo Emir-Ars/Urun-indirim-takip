@@ -1,4 +1,36 @@
-﻿function New-DeliveryCopy([string]$Bundle, [string]$Image) {
+﻿function Assert-DeliveryPathLength([string]$Path) {
+    if ($Path.Length -gt 259) {
+        throw [IO.PathTooLongException]::new('Teslim yolu 259 karakteri aşıyor.')
+    }
+}
+
+function Assert-DeliveryPreparePaths([string]$Bundle) {
+    # Write-DeliveryJson mevcut hazırlık kaydını değiştirirken GUID ve .tmp.bak ekler.
+    $backupName = 'prepared.json.' + ('0' * 32) + '.tmp.bak'
+    $longestStatePath = [IO.Path]::Combine((Get-DeliveryBase), ('0' * 64), $backupName)
+    Assert-DeliveryPathLength $longestStatePath
+
+    $package = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Bundle)
+    Assert-DeliveryPathLength ([IO.Path]::Combine($package, 'manifest.json'))
+    $item = Get-Item -LiteralPath $package
+    if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw [InvalidOperationException]::new('Paket normal bir yerel klasör olmalı.')
+    }
+    $directories = [Collections.Generic.Stack[string]]::new()
+    $directories.Push($item.FullName)
+    while ($directories.Count -gt 0) {
+        foreach ($entry in [IO.Directory]::EnumerateFileSystemEntries($directories.Pop())) {
+            Assert-DeliveryPathLength $entry
+            $attributes = [IO.File]::GetAttributes($entry)
+            # Bağlantının hedefi paketin dışında olabilir; bütünlük denetimi Docker'dadır.
+            if (($attributes -band [IO.FileAttributes]::Directory) -and -not ($attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                $directories.Push($entry)
+            }
+        }
+    }
+}
+
+function New-DeliveryCopy([string]$Bundle, [string]$Image) {
     $item = Get-Item -LiteralPath $Bundle
     if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.FullName.Contains(',')) { throw [InvalidOperationException]::new('Paket normal bir yerel klasör olmalı; yol virgül içeremez.') }
     $bundlePath = $item.FullName

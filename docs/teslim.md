@@ -10,11 +10,11 @@ Yeni veriler kaynak bilgisayardan yeni paketle aktarılır.
 1. Docker Desktop/WSL2 kurulumunu tamamlayıp Linux konteynerlerini açın.
    İlk kurulum ve imaj oluşturma sırasında internet gerekir.
 2. Pakete uygun proje sürümünü yazabildiğiniz, **yolu kısa** bir klasöre
-   çıkarın (ör. `C:\FiyatTakip`; tam yol en çok 100 karakter). Paket klasörünün
-   adı da kısa kalsın (ör. `paket_20261120_164304`). Windows PowerShell 5.1
-   259 karakterden uzun dosya yollarını işleyemez; uzun yolda Prepare yarıda
-   kalır ([ayrıntı](teknik.md#bilinen-sınırlar)). Projenin
-   içinde `data\teslim\paketler\` klasörünü oluşturup teslim edilen paket
+   çıkarın (ör. `C:\FiyatTakip`; proje yolu için öneri en çok 100 karakter). Paket klasörünün
+   adı da kısa kalsın (ör. `paket_20261120_164304`). Prepare, paket içindeki
+   tam yolları ve proje altında oluşturacağı hazırlık kaydının en uzun yolunu
+   kontrol eder. 259 karakter aşılırsa Docker'ı başlatmadan kısa konum önerir.
+   Projenin içinde `data\teslim\paketler\` klasörünü oluşturup teslim edilen paket
    klasörünü buraya kopyalayın. Teslim; proje kodu, veri paketi ve bu
    rehberden oluşur. Paket ayrı verilir; GitHub deposu gerçek veriyi içermez.
 3. Proje klasöründe PowerShell açın. İlk hazırlığı yapın:
@@ -32,11 +32,12 @@ açılışlardan uzun sürebilir.
 Hazırlık başarıyla bitince açın:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\teslim.ps1 -Action Start
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\teslim.ps1 -Action Start -Open
 ```
 
-**Uygulama hazır** mesajından sonra tarayıcıda **http://127.0.0.1:8503**
-adresini açın. Veritabanı, API ve ekran sağlıklı olmadan hazır mesajı gelmez.
+**Uygulama hazır** mesajından sonra varsayılan tarayıcı açılır. Tarayıcıyı
+kendiniz açmak için komuttaki `-Open` seçeneğini kaldırın ve hazır mesajındaki
+**http://127.0.0.1:8503** adresini kullanın.
 Ekranın üstündeki **Veri aktarımı** tarihini kontrol edin. Python ve
 PostgreSQL uygulama imajında çalışır; teslim bilgisayarına ayrıca kurulmaz.
 `Bypass` yalnız bu PowerShell sürecine aittir; kalıcı çalışma ilkesi değişmez.
@@ -62,7 +63,7 @@ Aynı komutta `-Action` değerini değiştirerek diğer işlemler yapılır:
 
 | Değer | Kullanım |
 |---|---|
-| `Status` | Seçili/önceki paket ve DB/API/UI sağlık durumu |
+| `Status` | Seçili/önceki paket, seçili paketin veri aktarım zamanı (UTC), veritabanı adı ve DB/API/UI sağlık durumu |
 | `Logs` | Son loglar; isteğe bağlı `-Lines 100` |
 | `Stop` | Seçili uygulamayı kapatır, kalıcı veriyi korur |
 | `Rollback` | Önceki hazırlanmış pakete döner |
