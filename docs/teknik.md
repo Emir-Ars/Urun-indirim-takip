@@ -1596,21 +1596,32 @@ veritabanına veya pazaryerine erişmez. API ve ekran ortak cevap sözleşmesini
   tamamlanmış ürün turunun yokluğu ayrı gösterilir. Önceki başarılı teklif
   ayrı açılır bölümdedir; güncel teklifin aynısı ikinci kez gösterilmez.
 - Platform/satıcı/puan/ölçek/renk/stok ve gerçek kontrol zamanı gösterilir.
+  Sağ sütunda platform bazlı en ucuz teklif karşılaştırması özetlenir.
   Kritik stok kayıtlı durumdan, eski fiyat uyarısı API'nin `is_stale`
   değerinden gelir. Güncel fiyat farkı yalnız API karşılaştırılabilir diyorsa
-  önceki fiyatla hesaplanır. Sıfır fark `0,00 TL`, gri ve oksuzdur; düşüş
-  yeşil aşağı, artış kırmızı yukarı okla gösterilir. Yön ve renk, para metni
-  yerine tamsayı kuruş farkından seçilir. Satıcının eski fiyatı ayrıca etiketlenir.
+  önceki fiyatla TL ve yüzde olarak hesaplanır (`−700,00 TL (−%2,3)`). Sıfır
+  fark `0,00 TL`, gri ve oksuzdur; düşüş yeşil aşağı, artış kırmızı yukarı
+  okla gösterilir. Yön ve renk, para metni yerine tamsayı kuruş farkından
+  seçilir. Satıcının eski fiyatı ayrıca etiketlenir.
 - Güncel teklifin `offer_url` alanı doluysa “Satıcı teklifini aç” düğmesi
   bu adresi kullanır. Boşsa “Ürün sayfasını aç” düğmesi katalog adresine gider
   ve satıcıya özel bağlantının bulunmadığı açıklanır.
 - Fiyat/stok cevabı sayısı, hata ve kontrol edilmeyen sayfa sayısı ayrı
-  gösterilir. Kısmi kapsam uyarısı vardır. Sayfa tablosu bugün pasif olan
-  sayfa/platformu elemez; adres/renk/etkinlik mevcut katalog bilgisidir.
+  gösterilir. Kısmi kapsam uyarısı vardır. Sayfa tablosu sayısal fiyat ve
+  gerçek İstanbul kontrol zamanı sütunlarıyla fiyata göre sıralanır, `offer_url`
+  ve satıcı puanını içerir, bugün pasif olan sayfa/platformu elemez;
+  adres/renk/etkinlik mevcut katalog bilgisidir.
 - Dip, kapsam zirvesi ve değişkenlik API'den aynen alınır. Eksik göstergeler
   sıfırla doldurulmaz; Türkçe gerekçe, dönem ve gözlem/geçiş/gün sayıları
-  gösterilir. Değişkenlik yalnız gösterimde iki ondalıkla biçimlenir;
-  kaynak değeri ve hesap değişmez. Sıfır değişkenlik `0,00` olarak görünür.
+  gösterilir. Geçerli dip ve zirve aralığı varsa güncel fiyatın bu aralıktaki
+  konumu çubukla gösterilir. Değişkenlik yalnız gösterimde iki ondalıkla
+  biçimlenir; kaynak değeri ve hesap değişmez. Sıfır değişkenlik `0,00`
+  olarak görünür.
+- Grafik gün seçicileri ilgili grafik başlıklarının yanındadır. Kendi fiyat
+  grafiği Türkçe Y ekseni, yakın nokta hover vurgusu ve geçerliyse 30g dip /
+  kapsam zirvesi kesikli referans çizgilerini gösterir. Kendi geçmiş, Cimri
+  geçmişi ve sayfa sonuçları UTF-8 BOM'lu CSV olarak indirilebilir. Tema
+  `.streamlit/config.toml` dosyasındadır.
 - Fiyat metni tamsayı kuruştan üretilir; saatler Europe/Istanbul'dur.
   Global tur ve ürün turu ayrı etiketlenir; iki API okumasının aynı
   veritabanı görüntüsü olduğu iddia edilmez.

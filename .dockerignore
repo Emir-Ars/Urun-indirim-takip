@@ -16,6 +16,9 @@ scripts/**
 !config/
 config/**
 !config/shadow.json
+!.streamlit/
+.streamlit/**
+!.streamlit/config.toml
 
 # Windows'ta erişimi kısıtlı eski çıktı klasörleri de dolaşılmamalı.
 .git/

@@ -195,6 +195,7 @@ Bu dosyanın kendi güncellemesi bir sonraki adımın commit'ine girer.
 | 30.11 | `a9f820c` | Faz 0 Adım 0.2: CI iş akışları (`ci.yml`, `bulut-deneme.yml`) üst düzey `permissions: contents: read`, `concurrency`, Actions SHA sabitlemesi, Python `3.13.15` / PostgreSQL `17.11`, zorunlu `doc_check.py`, `failure.log` artifact ve bilgi amaçlı `pip-audit`/`ruff`/`mypy` denetimiyle sertleştirildi; `.gitattributes`, `.pre-commit-config.yaml` ve CI regresyon testi eklendi. Üç CI işi de geçti (2.683 test). | [46380638294](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/46380638294) |
 | 30.11 | `bfd3006` | Faz 0 Adım 0.3 tamamlandı. Yapay ML test hazırlığı ortaklaştırıldı ve pytest uyarıları giderildi. Üç CI işi geçti, Docker kabul raporu yayımlandı. | [46394394432](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/46394394432) |
 | 30.11 | `54f5c0b` | Faz 0 Adım 0.4 işletim ve ML raporları gönderildi. Test, statik denetim ve yapay Docker kabulü geçti, kabul raporu yayımlandı. | [46435529325](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/46435529325) |
+| 01.12 | `d217696` | Faz 0 Adım 0.5 Windows yol kontrolü ve teslim komutları gönderildi. Üç CI işi geçti ve Docker kabul raporu yayımlandı. | [46588978397](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/46588978397) |
 
 ## Eylül 2026 ayrıntıları
 

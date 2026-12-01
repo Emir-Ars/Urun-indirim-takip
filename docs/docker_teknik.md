@@ -37,8 +37,9 @@ kayıtlıdır. Windows görevleri ve canlı veritabanı kaynak sistemde kalır.
   SHA-256 ile sabittir. LightGBM için `libgomp1` sürümü de sabittir.
   Bağımlılıklar kilitli wheel hash'leriyle kurulur ve `pip check` çalışır.
 - Uygulama `/app/app` içindedir ve `/app` göreli ML yollarının köküdür.
-  İmajda yalnız gerekli kaynak, bağımlılık kilidi, SQL okuma rolü betiği
-  ve `/opt/delivery/shadow.json` ön kayıt referansı bulunur. Referans
+  İmajda yalnız gerekli kaynak, `.streamlit/config.toml` teması, bağımlılık
+  kilidi, SQL okuma rolü betiği ve `/opt/delivery/shadow.json` ön kayıt
+  referansı bulunur. Referans
   model kimliği ile yolları doğrular. Gerçek veri, model, rapor, parola
   ve çalışma ayarı Prepare ile sağlanır. `.dockerignore` izin listesiyle,
   Dockerfile açık `COPY` yollarıyla sınırlandırılır.

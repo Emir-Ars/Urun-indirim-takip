@@ -17,14 +17,20 @@ from app.ui.api_client import ApiClientError
 from app.ui.presentation import (
     PREDICTION_REASONS,
     REASONS,
+    checks_csv,
     format_day,
     format_money,
     format_number,
+    format_price_delta,
     format_probability,
     format_time,
+    history_csv,
     history_rows,
+    market_csv,
     market_rows,
+    platform_summaries,
     price_chart,
+    range_position,
     reason_text,
 )
 from tests.support.ui_samples import (
@@ -617,9 +623,9 @@ def test_inactive_catalog_metadata_and_unchecked_page_are_preserved(screen):
     assert not app.exception
     row = app.dataframe[0].value.iloc[1]
     assert row["Sonuç"] == "Kontrol edilmedi"
-    assert row["Fiyat"] == "—" and row["Stok"] == "—"
+    assert str(row["Fiyat (TL)"]) == "nan" and row["Stok"] == "—"
     assert row["Sayfa etkin"] == "Hayır" and row["Platform etkin"] == "Hayır"
-    assert row["Renk"] == "Mavi" and row["Adres"] == unchecked.url
+    assert row["Renk"] == "Mavi" and row["Ürün adresi"] == unchecked.url
     assert "mevcut katalog bilgisidir" in messages(app)
 
 
@@ -644,8 +650,8 @@ def test_unknown_seller_rating_and_stock_are_not_invented(screen):
 @pytest.mark.parametrize(
     "comparable,previous,expected,color,direction",
     [
-        (True, 3000001, "−700,00 TL", Metric.GREEN, Metric.DOWN),
-        (True, 2900001, "+300,00 TL", Metric.RED, Metric.UP),
+        (True, 3000001, "−700,00 TL (−%2,3)", Metric.GREEN, Metric.DOWN),
+        (True, 2900001, "+300,00 TL (+%1,0)", Metric.RED, Metric.UP),
         (True, 2930001, "0,00 TL", Metric.GRAY, Metric.NONE),
         (True, None, None, Metric.GRAY, Metric.NONE),
         (False, 3000001, None, Metric.GRAY, Metric.NONE),
@@ -843,3 +849,89 @@ def test_synthetic_delivery_is_clearly_marked_as_test_data(delivery_notice):
     app.run()
     assert not app.exception
     assert any("Test verisi — gerçek fiyatlar değildir" in x.value for x in app.warning)
+
+
+def test_platform_comparison_and_sorted_numeric_checks_table(screen):
+    app, state = screen
+    expensive = sample_offer(
+        listing_id="hb_high",
+        platform="hepsiburada",
+        platform_name="Hepsiburada",
+        current_price=3050000,
+        original_price=3200000,
+        seller_name="Pahalı Satıcı",
+        seller_rating=9.8,
+        offer_url="https://www.hepsiburada.com/phone-p-1?magaza=Pahali",
+    )
+    cheap = sample_offer(
+        listing_id="ty_low",
+        platform="trendyol",
+        platform_name="Trendyol",
+        current_price=2930001,
+        offer_url="https://www.trendyol.com/apple/phone-p-1?merchantId=7",
+    )
+    state.snapshot = state.snapshot.model_copy(
+        update={"best_offer": cheap, "checks": (expensive, cheap)}
+    )
+    app.run()
+    assert not app.exception
+    table = app.dataframe[0].value
+    assert table["Sayfa"].tolist() == ["ty_low", "hb_high"]
+    assert table["En ucuz"].tolist() == ["★ En ucuz", "—"]
+    assert table["Fiyat (TL)"].tolist() == [29300.01, 30500.0]
+    assert table["Eski fiyat (TL)"].tolist() == [31500.0, 32000.0]
+    assert table["Teklif adresi"].tolist() == [cheap.offer_url, expensive.offer_url]
+    summaries = platform_summaries((expensive, cheap), cheap.current_price)
+    assert [(s.platform, s.diff_from_overall) for s in summaries] == [
+        ("trendyol", 0),
+        ("hepsiburada", 119999),
+    ]
+    assert "Platform karşılaştırması" in messages(app)
+
+
+def test_range_position_and_reference_lines_in_chart(screen):
+    assert range_position(2500000, 2000000, 3000000) == (0.5, 25.0)
+    assert range_position(2000000, 2000000, 2000000) is None
+    assert range_position(None, 2000000, 3000000) is None
+    assert format_price_delta(2930001, 3000001) == "−700,00 TL (−%2,3)"
+
+    app, state = screen
+    stats = state.snapshot.statistics
+    stats = stats.model_copy(
+        update={
+            "low_30d": stats.low_30d.model_copy(
+                update={"value": 2800000, "reasons": ()}
+            ),
+            "high_in_scope": stats.high_in_scope.model_copy(
+                update={"value": 3100000, "reasons": ()}
+            ),
+        }
+    )
+    state.snapshot = state.snapshot.model_copy(update={"statistics": stats})
+    app.run()
+    assert not app.exception
+    own_spec = chart_specs(app)[0]
+    assert len(own_spec["layer"]) == 5
+    assert "labelExpr" in own_spec["layer"][0]["encoding"]["y"]["axis"]
+
+
+def test_csv_exports_have_utf8_bom_and_expected_columns():
+    snapshot = sample_product()
+    for raw, expected_col in (
+        (history_csv(snapshot.history), "en_ucuz_fiyat_tl"),
+        (market_csv(snapshot.cimri_history), "fiyat_kurus"),
+        (checks_csv(snapshot.checks), "teklif_adresi"),
+    ):
+        assert raw.startswith(b"\xef\xbb\xbf")
+        first_line = raw.decode("utf-8-sig").splitlines()[0]
+        assert expected_col in first_line
+
+
+def test_streamlit_theme_included_in_docker_context():
+    assert (ROOT / ".streamlit/config.toml").is_file()
+    assert "!.streamlit/config.toml" in (ROOT / ".dockerignore").read_text(
+        encoding="utf-8"
+    )
+    assert "COPY --chown=10001:10001 .streamlit/ .streamlit/" in (
+        ROOT / "Dockerfile"
+    ).read_text(encoding="utf-8")

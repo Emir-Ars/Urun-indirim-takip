@@ -500,6 +500,6 @@ def preview_client(scenario: str) -> ApiClient:
 def messages(app):
     return "\n".join(
         str(element.value)
-        for kind in ("caption", "text", "info", "warning", "error")
+        for kind in ("caption", "text", "markdown", "info", "warning", "error")
         for element in app.get(kind)
     )

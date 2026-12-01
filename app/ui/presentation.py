@@ -1,14 +1,23 @@
-"""API verisini değiştirmeden ekran metinlerini ve grafiklerini hazırlar."""
+"""API verisini değiştirmeden ekran metni, tablo, CSV ve grafikleri hazırlar."""
 
+import csv
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+import io
 from zoneinfo import ZoneInfo
 
 import altair as alt
 
-from app.api.schemas import HistoryResponse, MarketResponse, PredictionReason
+from app.api.schemas import (
+    HistoryResponse,
+    ListingResponse,
+    MarketResponse,
+    PredictionReason,
+)
 from app.contracts import Reason
 
 ISTANBUL = ZoneInfo("Europe/Istanbul")
+UTF8_BOM = "\ufeff"
 REASONS: dict[Reason, str] = {
     "no_history": "Tamamlanmış ürün turu bulunmuyor.",
     "incomplete_scope": "Son turda bütün planlanan sayfalar cevaplanmadı.",
@@ -35,10 +44,34 @@ PREDICTION_REASONS: dict[PredictionReason, str] = {
         "Bu telefon ailesi modelin eğitim verisinde bulunmuyor."
     ),
 }
+OUTCOME_LABELS: dict[str | None, str] = {
+    "offer": "Teklif",
+    "sold_out": "Tükendi",
+    "error": "Okunamadı",
+    None: "Kontrol edilmedi",
+}
+
+
+@dataclass(frozen=True)
+class PlatformSummary:
+    platform: str
+    platform_name: str
+    best_offer: ListingResponse | None
+    offer_pages: int
+    sold_out_pages: int
+    error_pages: int
+    total_pages: int
+    diff_from_overall: int | None
 
 
 def format_probability(value: float) -> str:
     return f"%{value * 100:.1f}".replace(".", ",")
+
+
+def format_percent(value: float, *, signed: bool = False) -> str:
+    sign = "−" if value < 0 else "+" if signed and value > 0 else ""
+    formatted = f"{abs(value):.1f}".replace(".", ",")
+    return f"{sign}%{formatted}"
 
 
 def format_money(value: int | None, *, signed: bool = False) -> str:
@@ -49,10 +82,28 @@ def format_money(value: int | None, *, signed: bool = False) -> str:
     return f"{sign}{format(whole, ',').replace(',', '.')},{fraction:02d} TL"
 
 
+def format_price_delta(current: int, previous: int) -> str:
+    difference = current - previous
+    money = format_money(difference, signed=True)
+    if difference == 0 or previous <= 0:
+        return money
+    percent = (difference / previous) * 100
+    return f"{money} ({format_percent(percent, signed=True)})"
+
+
 def format_number(value: float | None) -> str:
     if value is None:
         return "—"
     return f"{value:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def format_rating(rating: float | None, scale: float | None) -> str:
+    if rating is None:
+        return "Bilinmiyor"
+    text = format_number(rating)
+    if scale is not None:
+        return f"{text} / {format_number(scale)}"
+    return text
 
 
 def format_time(value: datetime | None) -> str:
@@ -67,6 +118,227 @@ def format_day(value: date) -> str:
 
 def reason_text(reasons: tuple[Reason, ...]) -> str:
     return " ".join(REASONS[reason] for reason in reasons)
+
+
+def range_position(
+    current: int | None, low: int | None, high: int | None
+) -> tuple[float, float] | None:
+    """Güncel fiyatın [dip, zirve] konumunu (0..1) ve dipten % farkını döner."""
+    if current is None or low is None or high is None or low <= 0 or high <= low:
+        return None
+    ratio = min(1.0, max(0.0, (current - low) / (high - low)))
+    above_low_pct = ((current - low) / low) * 100
+    return ratio, above_low_pct
+
+
+def platform_summaries(
+    checks: tuple[ListingResponse, ...], overall_best: int | None
+) -> tuple[PlatformSummary, ...]:
+    """Son turdaki sayfa sonuçlarını platform bazında özetler."""
+    grouped: dict[str, list[ListingResponse]] = {}
+    for check in checks:
+        grouped.setdefault(check.platform, []).append(check)
+    summaries: list[PlatformSummary] = []
+    for platform, items in grouped.items():
+        offers = [
+            item
+            for item in items
+            if item.outcome == "offer" and item.current_price is not None
+        ]
+        offers.sort(key=lambda item: (item.current_price, item.seller_name or ""))
+        best = offers[0] if offers else None
+        diff = (
+            best.current_price - overall_best
+            if best is not None
+            and best.current_price is not None
+            and overall_best is not None
+            else None
+        )
+        summaries.append(
+            PlatformSummary(
+                platform=platform,
+                platform_name=items[0].platform_name,
+                best_offer=best,
+                offer_pages=len(offers),
+                sold_out_pages=sum(item.outcome == "sold_out" for item in items),
+                error_pages=sum(item.outcome == "error" for item in items),
+                total_pages=len(items),
+                diff_from_overall=diff,
+            )
+        )
+    summaries.sort(
+        key=lambda item: (
+            item.best_offer is None,
+            item.best_offer.current_price if item.best_offer else 0,
+            item.platform_name,
+        )
+    )
+    return tuple(summaries)
+
+
+def check_table_rows(
+    checks: tuple[ListingResponse, ...], best_listing_id: str | None
+) -> list[dict]:
+    """Sayfalar tablosunu sayısal fiyat ve gerçek tarihle sıralı hazırlar."""
+    order = {"offer": 0, "sold_out": 1, "error": 2, None: 3}
+    ordered = sorted(
+        checks,
+        key=lambda item: (
+            order.get(item.outcome, 3),
+            item.current_price if item.current_price is not None else 10**18,
+            item.platform_name,
+            item.listing_id,
+        ),
+    )
+    rows: list[dict] = []
+    for check in ordered:
+        is_best = (
+            best_listing_id is not None
+            and check.listing_id == best_listing_id
+            and check.outcome == "offer"
+        )
+        checked_istanbul = (
+            check.checked_at.astimezone(ISTANBUL).replace(tzinfo=None)
+            if check.checked_at is not None
+            else None
+        )
+        rating = (
+            format_rating(check.seller_rating, check.seller_rating_scale)
+            if check.seller_rating is not None
+            else "—"
+        )
+        rows.append(
+            {
+                "En ucuz": "★ En ucuz" if is_best else "—",
+                "Platform": check.platform_name,
+                "Sayfa": check.listing_id,
+                "Renk": check.color,
+                "Sonuç": OUTCOME_LABELS.get(check.outcome, "Kontrol edilmedi"),
+                "Fiyat (TL)": (
+                    check.current_price / 100
+                    if check.current_price is not None
+                    else None
+                ),
+                "Eski fiyat (TL)": (
+                    check.original_price / 100
+                    if check.original_price is not None
+                    else None
+                ),
+                "Satıcı": check.seller_name or "—",
+                "Satıcı puanı": rating,
+                "Stok": check.stock_status or "—",
+                "Kontrol (İstanbul)": checked_istanbul,
+                "Hata kodu": check.error_code or "—",
+                "Sayfa etkin": "Evet" if check.listing_active else "Hayır",
+                "Platform etkin": "Evet" if check.platform_active else "Hayır",
+                "Teklif adresi": check.offer_url,
+                "Ürün adresi": check.url,
+            }
+        )
+    return rows
+
+
+def csv_bytes(headers: tuple[str, ...], rows: list[tuple[object, ...]]) -> bytes:
+    """Excel uyumlu UTF-8 BOM'lu CSV baytları üretir."""
+    buffer = io.StringIO()
+    buffer.write(UTF8_BOM)
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(headers)
+    writer.writerows(rows)
+    return buffer.getvalue().encode("utf-8")
+
+
+def history_csv(points: tuple[HistoryResponse, ...]) -> bytes:
+    headers = (
+        "tur_id",
+        "tur_baslangic_istanbul",
+        "en_ucuz_fiyat_tl",
+        "en_ucuz_fiyat_kurus",
+        "cevaplanan_sayfa",
+        "planlanan_sayfa",
+        "kapsam",
+        "onceki_fiyat_kurus",
+        "karsilastirilabilir",
+    )
+    rows = [
+        (
+            point.run_id,
+            format_time(point.run_started_at),
+            f"{point.best_price / 100:.2f}" if point.best_price is not None else "",
+            "" if point.best_price is None else point.best_price,
+            point.answered_pages,
+            point.planned_pages,
+            "Kısmi kapsam" if point.partial else "Tam kapsam",
+            "" if point.previous_best_price is None else point.previous_best_price,
+            "Evet" if point.comparable_with_previous else "Hayır",
+        )
+        for point in points
+    ]
+    return csv_bytes(headers, rows)
+
+
+def market_csv(points: tuple[MarketResponse, ...]) -> bytes:
+    headers = ("gun", "fiyat_tl", "fiyat_kurus", "kaynak", "kaynak_urun_id")
+    rows = [
+        (
+            point.day.isoformat(),
+            f"{point.price_kurus / 100:.2f}" if point.price_kurus is not None else "",
+            "" if point.price_kurus is None else point.price_kurus,
+            point.source,
+            point.source_product_id,
+        )
+        for point in points
+    ]
+    return csv_bytes(headers, rows)
+
+
+def checks_csv(checks: tuple[ListingResponse, ...]) -> bytes:
+    headers = (
+        "platform",
+        "listing_id",
+        "renk",
+        "sonuc",
+        "fiyat_tl",
+        "eski_fiyat_tl",
+        "satici",
+        "satici_puani",
+        "stok",
+        "kontrol_istanbul",
+        "hata_kodu",
+        "teklif_adresi",
+        "urun_adresi",
+    )
+    rows = [
+        (
+            check.platform_name,
+            check.listing_id,
+            check.color,
+            OUTCOME_LABELS.get(check.outcome, "Kontrol edilmedi"),
+            (
+                f"{check.current_price / 100:.2f}"
+                if check.current_price is not None
+                else ""
+            ),
+            (
+                f"{check.original_price / 100:.2f}"
+                if check.original_price is not None
+                else ""
+            ),
+            check.seller_name or "",
+            (
+                ""
+                if check.seller_rating is None
+                else format_rating(check.seller_rating, check.seller_rating_scale)
+            ),
+            check.stock_status or "",
+            "" if check.checked_at is None else format_time(check.checked_at),
+            check.error_code or "",
+            check.offer_url or "",
+            check.url,
+        )
+        for check in checks
+    ]
+    return csv_bytes(headers, rows)
 
 
 def _chart_time(value: datetime) -> str:
@@ -143,7 +415,12 @@ def market_rows(points: tuple[MarketResponse, ...]) -> list[dict]:
     return rows
 
 
-def price_chart(rows: list[dict], *, market: bool = False) -> alt.LayerChart:
+def price_chart(
+    rows: list[dict],
+    *,
+    market: bool = False,
+    reference_lines: tuple[tuple[str, float, str], ...] = (),
+) -> alt.LayerChart:
     field = "day" if market else "istanbul_time"
     color = "#0f766e" if market else "#2563eb"
     times = [
@@ -152,12 +429,18 @@ def price_chart(rows: list[dict], *, market: bool = False) -> alt.LayerChart:
         for row in rows
     ]
     prices = [row["price_tl"] for row in rows if row["price_tl"] is not None]
+    ref_prices = [value for _, value, _ in reference_lines]
+    all_prices = prices + ref_prices
     # Streamlit satırları ayrı yükler; eksenler boş ilk çizimde de tanımlı olmalı.
     # Sabit ifade, tek tarihli katmanlarda iki sınırın teke düşmesini önler.
     time_domain = (
         alt.ExprRef(expr=f"[{min(times)}, {max(times)}]") if times else alt.Undefined
     )
-    price_domain = [min(prices), max(prices)] if prices else alt.Undefined
+    price_domain = [min(all_prices), max(all_prices)] if all_prices else alt.Undefined
+    long_own_span = (
+        not market and len(times) >= 2 and (max(times) - min(times)) > 45 * 86_400_000
+    )
+    axis_format = "%d.%m.%Y" if (market or long_own_span) else "%d.%m %H:%M"
     tooltip = (
         [alt.Tooltip("day_text:N", title="Gün")]
         if market
@@ -173,19 +456,26 @@ def price_chart(rows: list[dict], *, market: bool = False) -> alt.LayerChart:
             f"{field}:T",
             title="Gün" if market else "Tur başlangıcı (İstanbul)",
             scale=alt.Scale(type="utc", domain=time_domain),
-            axis=alt.Axis(format="%d.%m.%Y" if market else "%d.%m %H:%M"),
+            axis=alt.Axis(format=axis_format),
         ),
         y=alt.Y(
             "price_tl:Q",
             title="Fiyat (TL)",
             scale=alt.Scale(zero=False, nice=True, domain=price_domain),
+            axis=alt.Axis(
+                labelExpr="replace(format(datum.value, ',.0f'), /,/g, '.') + ' TL'"
+            ),
         ),
         tooltip=tooltip,
     )
-    line = base.mark_line(color=color, invalid="break-paths-show-domains").encode(
-        detail="segment:N", order="sequence:Q"
+    line = base.mark_line(
+        color=color, strokeWidth=2.2, invalid="break-paths-show-domains"
+    ).encode(detail="segment:N", order="sequence:Q")
+    point_size = 24 if market and len(rows) > 60 else 55
+    point_opacity = 0.75 if market and len(rows) > 60 else 1.0
+    dots = base.mark_point(
+        filled=True, size=point_size, opacity=point_opacity, color=color
     )
-    dots = base.mark_point(filled=True, size=55, color=color)
     if not market:
         dots = dots.encode(
             shape=alt.Shape(
@@ -196,4 +486,38 @@ def price_chart(rows: list[dict], *, market: bool = False) -> alt.LayerChart:
                 ),
             )
         )
-    return (line + dots).properties(height=300).interactive()
+    hover = alt.selection_point(
+        name="hover",
+        nearest=True,
+        on="pointerover",
+        fields=[field],
+        empty=False,
+    )
+    highlight = (
+        base.mark_point(filled=False, size=130, strokeWidth=2.5, color=color)
+        .encode(opacity=alt.condition(hover, alt.value(1), alt.value(0)))
+        .add_params(hover)
+    )
+    layers: list[alt.Chart] = [line, dots, highlight]
+    for label, value, ref_color in reference_lines:
+        ref_data = alt.Data(
+            values=[
+                {
+                    "ref_price": value,
+                    "ref_label": f"{label}: {format_money(round(value * 100))}",
+                }
+            ]
+        )
+        ref_rule = (
+            alt.Chart(ref_data)
+            .mark_rule(color=ref_color, strokeDash=[6, 4], strokeWidth=1.5, opacity=0.8)
+            .encode(
+                y=alt.Y(
+                    "ref_price:Q",
+                    scale=alt.Scale(zero=False, nice=True, domain=price_domain),
+                ),
+                tooltip=[alt.Tooltip("ref_label:N", title="Referans")],
+            )
+        )
+        layers.append(ref_rule)
+    return alt.layer(*layers).properties(height=320).interactive()
