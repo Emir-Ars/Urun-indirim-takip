@@ -44,15 +44,22 @@ kayıtlıdır. Windows görevleri ve canlı veritabanı kaynak sistemde kalır.
   ve çalışma ayarı Prepare ile sağlanır. `.dockerignore` izin listesiyle,
   Dockerfile açık `COPY` yollarıyla sınırlandırılır.
 - API ve UI `10001:10001` ile, salt okunur dosya sistemi, yazılabilir
-  `/tmp` ve `init: true` kullanır. Giriş komutu süreci devreder.
-  Varsayılan imaj komutu Python sürümünü yazar.
+  `/tmp` (`size=64m,noexec,nosuid,nodev`), `cap_drop: [ALL]`,
+  `no-new-privileges:true`, `init: true` ve `mem_limit`/`pids_limit`
+  sınırlarını kullanır (`db` servisi de `init: true`,
+  `no-new-privileges:true`, `mem_limit: 512m`, `pids_limit: 256` taşır).
+  `Dockerfile` standart OCI `LABEL` etiketlerini içerir. Giriş komutu
+  süreci devreder. Varsayılan imaj komutu Python sürümünü yazar.
 - `db`, `api` ve `ui` için `restart: "no"` geçerlidir. UI
   `network_mode: service:api` ile API ağını paylaşır. Yalnız
   `127.0.0.1:8503 → 8501` yayımlanır. UI'nin API hedefi
   `127.0.0.1:8000` olarak kalır.
-- Sağlık sırası DB → API `/health` → UI. Gerekli yeniden oluşturma
+- Sağlık sırası DB → API `/health` (hafif standart kütüphane `http.client`
+  ile `200` ve `{"ready": true}`) → UI. Gerekli yeniden oluşturma
   API ve UI için birlikte yapılır. `depends_on.restart: true`
-  Compose işlemine bağlıdır.
+  Compose işlemine bağlıdır. Yapay kabul (`tools/docker_check.py`) ikinci
+  bir yapay paketle geçiş (upgrade) ve önceki pakete geri alma (`Rollback`)
+  senaryosunu da doğrular.
 - `database`, `configuration` ve `shadow` alanları Compose proje adına
   (`-p`) göre ayrılır. PostgreSQL verisi `/var/lib/postgresql/data`
   altındadır. API, `/app/config` ve `/app/data/ml/golge` alanlarını salt

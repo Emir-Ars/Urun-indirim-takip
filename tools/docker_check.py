@@ -48,6 +48,7 @@ class DockerCheck:
         }
         self.fixture = output / "fixture"
         (self.fixture / "package").mkdir(parents=True)
+        (self.fixture / "package_v2").mkdir(parents=True)
         self.compose_file = output / "compose.check.yaml"
         self.offline_file = output / "compose.offline.yaml"
         self.compose_file.write_text(
@@ -98,7 +99,7 @@ class DockerCheck:
         finally:
             self.environment = saved
 
-    def project(self, suffix, image):
+    def project(self, suffix, image, bundle_dir=None):
         state = self.output / suffix
         private = state / "secrets"
         private.mkdir(parents=True, mode=0o700)
@@ -113,7 +114,7 @@ class DockerCheck:
             name="delivery-check-" + self.run_id + "-" + suffix,
             environment=dict(
                 DELIVERY_STATE_DIR=str(state),
-                DELIVERY_BUNDLE_DIR=str(self.fixture / "package"),
+                DELIVERY_BUNDLE_DIR=str(bundle_dir or (self.fixture / "package")),
                 DELIVERY_DATABASE=DATABASE,
                 DELIVERY_API_USER="fiyat_takip_api_test",
                 DELIVERY_IMAGE=image,
@@ -226,6 +227,25 @@ class DockerCheck:
         )
         manifest = json.loads((self.fixture / "package/manifest.json").read_bytes())
         assert manifest["database"]["name"] == DATABASE
+        self.helper(
+            source, "tests.support.docker_fixture", "bump", "--output", "/fixture"
+        )
+        dump_v2 = self.compose_dump(source)
+        (self.fixture / "package_v2/database.dump").write_bytes(dump_v2)
+        self.helper(
+            source,
+            "tests.support.docker_fixture",
+            "seal",
+            "--output",
+            "/fixture",
+            "--bundle-name",
+            "package_v2",
+            "--proof-name",
+            "source_proof_v2.json",
+        )
+        assert sha(self.fixture / "package/manifest.json") != sha(
+            self.fixture / "package_v2/manifest.json"
+        )
         context = self.output / "synthetic_image"
         context.mkdir()
         shutil.copyfile(
@@ -280,7 +300,7 @@ class DockerCheck:
             "none",
             "--read-only",
             "--tmpfs",
-            "/tmp:mode=1777",
+            "/tmp:mode=1777,size=64m,noexec,nosuid,nodev",
             "--mount",
             f"type=bind,source={package},target=/bundle,readonly",
             self.synthetic_image,
@@ -311,11 +331,10 @@ class DockerCheck:
             self.verify(bad, expected=1)
         self.checked("Eksik/bozuk dosya, yabancı model ve şema reddi")
 
-    def target(self):
-        target = self.project("target", self.synthetic_image)
-        self.verify(self.fixture / "package")
+    def prepare_target(self, project, bundle_dir, transfer):
+        self.verify(bundle_dir)
         self.compose(
-            target,
+            project,
             "up",
             "-d",
             "--no-build",
@@ -326,23 +345,9 @@ class DockerCheck:
             "120",
             "db",
         )
-        transfer = (
-            "run",
-            "--rm",
-            "--no-deps",
-            "--pull",
-            "never",
-            "-T",
-            "transfer",
-            "python",
-            "-m",
-            "app.delivery",
-        )
-        self.compose(target, *transfer, "bootstrap", "--bundle", "/bundle")
-        container = self.compose(target, "ps", "-q", "db")
-        self.docker(
-            "cp", self.fixture / "package/database.dump", container + ":/tmp/check.dump"
-        )
+        self.compose(project, *transfer, "bootstrap", "--bundle", "/bundle")
+        container = self.compose(project, "ps", "-q", "db")
+        self.docker("cp", bundle_dir / "database.dump", container + ":/tmp/check.dump")
         self.docker(
             "exec",
             "--user",
@@ -358,8 +363,24 @@ class DockerCheck:
             "--exit-on-error",
             "/tmp/check.dump",
         )
-        self.compose(target, *transfer, "finalize", "--bundle", "/bundle")
-        self.compose(target, *transfer, "check", "--bundle", "/bundle")
+        self.compose(project, *transfer, "finalize", "--bundle", "/bundle")
+        self.compose(project, *transfer, "check", "--bundle", "/bundle")
+
+    def target(self):
+        target = self.project("target", self.synthetic_image)
+        transfer = (
+            "run",
+            "--rm",
+            "--no-deps",
+            "--pull",
+            "never",
+            "-T",
+            "transfer",
+            "python",
+            "-m",
+            "app.delivery",
+        )
+        self.prepare_target(target, self.fixture / "package", transfer)
         self.checked("Boş hedefe kurulum; veri/şema/dosya ve okuma rolü eşleşmesi")
         self.open(target)
         self.install_probes(target)
@@ -401,6 +422,25 @@ class DockerCheck:
         self.helper(target, "tests.support.docker_probe", "gate")
         self.checked(
             "Linux'ta erken kapı reddi, kesin açma/kapatma ve eski oranın gizlenmesi"
+        )
+        # İkinci yapay pakete geçiş (upgrade) ve önceki pakete geri alma (Rollback).
+        self.compose(target, "stop", "ui", "api", "db")
+        upgraded = self.project(
+            "target-v2",
+            self.synthetic_image,
+            bundle_dir=self.fixture / "package_v2",
+        )
+        self.prepare_target(upgraded, self.fixture / "package_v2", transfer)
+        self.open(upgraded)
+        self.install_probes(upgraded)
+        self.probe(upgraded, "ui", "upgraded")
+        self.compose(upgraded, "stop", "ui", "api", "db")
+        self.open(target)
+        self.compose(target, *transfer, "check", "--bundle", "/bundle")
+        self.install_probes(target)
+        self.probe(target, "ui", "runtime")
+        self.checked(
+            "İkinci pakete geçiş (upgrade) ve önceki pakete geri alma (Rollback)"
         )
         self.compose(target, "down")
         self.compose_file = self.offline_file

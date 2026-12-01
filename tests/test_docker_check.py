@@ -97,3 +97,26 @@ def test_probe_uses_process_tmp_with_namespace_test_package(check, monkeypatch):
     monkeypatch.setattr(check, "docker", docker)
     check.install_probes({})
     assert len(calls) == 2
+
+
+def test_compose_and_dockerfile_hardening_contract():
+    root = docker_check.ROOT
+    compose = (root / "compose.yaml").read_text(encoding="utf-8")
+    dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+    assert "/tmp:mode=1777,size=64m,noexec,nosuid,nodev" in compose
+    assert "http.client.HTTPConnection('127.0.0.1', 8000" in compose
+    assert "ApiClient().get_health()" not in compose
+    assert "mem_limit:" in compose
+    assert "pids_limit: 256" in compose
+    # db servisi de init ve no-new-privileges taşır.
+    db_section = compose.split("  db:\n", 1)[1].split("  api:\n", 1)[0]
+    assert "init: true" in db_section
+    assert "no-new-privileges:true" in db_section
+    assert "org.opencontainers.image.title=" in dockerfile
+    assert "org.opencontainers.image.source=" in dockerfile
+
+
+def test_project_accepts_custom_bundle_dir(check, tmp_path):
+    custom = tmp_path / "custom_bundle"
+    project = check.project("v2", "img:v2", bundle_dir=custom)
+    assert project["environment"]["DELIVERY_BUNDLE_DIR"] == str(custom)

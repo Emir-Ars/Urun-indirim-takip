@@ -163,10 +163,23 @@ def gate():
     )
 
 
+def upgraded():
+    with ApiClient() as client:
+        client.get_health()
+        product = client.list_products()[0]
+        data = client.get_product(product.product_key)
+    assert data.best_offer.current_price == 5099900
+    assert len(data.history) == len(data.cimri_history) == 3
+    return dict(
+        upgraded=True, price=data.best_offer.current_price, runs=len(data.history)
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "mode", choices=("runtime", "offline", "reader", "unavailable", "gate")
+        "mode",
+        choices=("runtime", "offline", "reader", "unavailable", "gate", "upgraded"),
     )
     args = parser.parse_args()
     print(json.dumps(globals()[args.mode](), ensure_ascii=False))
