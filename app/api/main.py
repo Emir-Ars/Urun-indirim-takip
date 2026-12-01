@@ -1,15 +1,19 @@
 """Yerel, salt okunur FastAPI uygulamasının oluşturulması."""
 
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
+import logging
+import time
 from typing import Annotated
+import uuid
 
 import psycopg
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, Path, Query, Request
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from pydantic import ValidationError
 from psycopg_pool import PoolClosed, PoolTimeout, TooManyRequests
 from starlette.exceptions import HTTPException
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from app.api import database
 from app.api.models import product_response, products_summary_response, runs_response
@@ -17,6 +21,7 @@ from app.api.schemas import (
     ErrorDetail,
     ErrorResponse,
     HealthResponse,
+    LivenessResponse,
     PredictionResponse,
     ProductResponse,
     ProductSummaryResponse,
@@ -27,22 +32,99 @@ from app.contracts import Product, utc_now
 from app.database import read
 from app.ml import shadow_display
 
-Days = Annotated[int, Query(ge=1, le=366)]
-RunLimit = Annotated[int, Query(ge=1, le=100)]
+logger = logging.getLogger("app.api")
+
+Days = Annotated[
+    int,
+    Query(ge=1, le=366, description="Son kayıtlı veriden geriye gün aralığı (1–366)"),
+]
+RunLimit = Annotated[
+    int,
+    Query(ge=1, le=100, description="Listelenecek en son toplama turu sayısı (1–100)"),
+]
+ProductKey = Annotated[
+    str,
+    Path(
+        pattern=r"^[a-z][a-z0-9_]*$",
+        max_length=128,
+        description="Ürün anahtarı (ör. apple_iphone_15_128gb)",
+    ),
+]
+
+SECURITY_HEADERS: dict[str, str] = {
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+}
+
+OPENAPI_TAGS = [
+    {
+        "name": "Sağlık ve Sistem",
+        "description": "Süreç canlılığı, veritabanı hazırlığı ve toplama turu durumu.",
+    },
+    {
+        "name": "Ürünler",
+        "description": (
+            "Etkin akıllı telefonlar, katalog özeti, fiyat geçmişi ve istatistikler. "
+            "Bütün fiyat alanları TRY kuruş cinsinden tam sayıdır."
+        ),
+    },
+    {
+        "name": "Tahmin",
+        "description": (
+            "Kayıtlı ve onaylı gölge tahmin durumu; istek sırasında model eğitimi "
+            "veya yeniden tahmin yapılmaz."
+        ),
+    },
+]
 
 
-def error_response(status: int, code: str, message: str) -> JSONResponse:
+def _request_id(request: Request | None) -> str:
+    if request is not None:
+        existing = getattr(request.state, "request_id", None)
+        if isinstance(existing, str) and existing:
+            return existing
+    return uuid.uuid4().hex[:12]
+
+
+def error_response(
+    status: int, code: str, message: str, *, request_id: str | None = None
+) -> JSONResponse:
     body = ErrorResponse(detail=ErrorDetail(code=code, message=message))
+    headers = dict(SECURITY_HEADERS)
+    if request_id:
+        headers["X-Request-ID"] = request_id
     return JSONResponse(
         status_code=status,
         content=body.model_dump(mode="json"),
-        headers={"Cache-Control": "no-store"},
+        headers=headers,
+    )
+
+
+@contextmanager
+def ready_connection(request: Request) -> Iterator[psycopg.Connection]:
+    """Havuzdan bağlantı alır, salt okunur rol/şema hazırlığını doğrular ve bırakır."""
+    with request.app.state.pool.connection() as conn:
+        database.validate_readiness(conn)
+        yield conn
+
+
+def _log_server_error(request: Request, status: int, code: str, exc: Exception) -> None:
+    logger.warning(
+        "api_error request_id=%s method=%s path=%s status=%d code=%s error_type=%s",
+        _request_id(request),
+        request.method,
+        request.url.path,
+        status,
+        code,
+        type(exc).__name__,
     )
 
 
 def create_app() -> FastAPI:
     @asynccontextmanager
-    async def lifespan(app):
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         pool = database.create_pool()
         app.state.pool = pool
         try:
@@ -54,114 +136,226 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Telefon Fiyat Takibi",
         version="1.0.0",
+        description=(
+            "Trendyol ve Hepsiburada'dan toplanmış akıllı telefon fiyat geçmişini, "
+            "istatistikleri ve onaylı tahmin kayıtlarını sunan yerel, salt okunur API. "
+            "Bütün parasal değerler TRY kuruş cinsinden tam sayıdır "
+            "(ör. 5724900 = 57.249,00 TL); zaman damgaları UTC'dir."
+        ),
+        openapi_tags=OPENAPI_TAGS,
         lifespan=lifespan,
-        responses={status: {"model": ErrorResponse} for status in (404, 422, 500, 503)},
+        responses={
+            status: {"model": ErrorResponse} for status in (404, 405, 422, 500, 503)
+        },
     )
 
     @app.middleware("http")
-    async def no_store(request, call_next):
+    async def security_and_timing(request: Request, call_next) -> Response:
+        req_id = uuid.uuid4().hex[:12]
+        request.state.request_id = req_id
+        started = time.perf_counter()
         response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"
+        duration_ms = round((time.perf_counter() - started) * 1000, 1)
+        for header, value in SECURITY_HEADERS.items():
+            response.headers[header] = value
+        response.headers["X-Request-ID"] = req_id
+        logger.info(
+            "api_request request_id=%s method=%s path=%s status=%d duration_ms=%.1f",
+            req_id,
+            request.method,
+            request.url.path,
+            response.status_code,
+            duration_ms,
+        )
         return response
 
     @app.exception_handler(database.UnavailableError)
-    async def unavailable(request, exc):
-        return error_response(503, exc.code, exc.message)
+    async def unavailable(
+        request: Request, exc: database.UnavailableError
+    ) -> JSONResponse:
+        _log_server_error(request, 503, exc.code, exc)
+        return error_response(
+            503, exc.code, exc.message, request_id=_request_id(request)
+        )
 
     @app.exception_handler(PoolTimeout)
     @app.exception_handler(PoolClosed)
     @app.exception_handler(TooManyRequests)
-    async def pool_error(request, exc):
+    async def pool_error(request: Request, exc: Exception) -> JSONResponse:
+        _log_server_error(request, 503, "pool_unavailable", exc)
         return error_response(
-            503, "pool_unavailable", "Veritabanı bağlantısı şu anda alınamıyor."
+            503,
+            "pool_unavailable",
+            "Veritabanı bağlantısı şu anda alınamıyor.",
+            request_id=_request_id(request),
         )
 
     @app.exception_handler(psycopg.Error)
-    async def database_error(request, exc):
+    async def database_error(request: Request, exc: psycopg.Error) -> JSONResponse:
+        _log_server_error(request, 503, "database_unavailable", exc)
         return error_response(
-            503, "database_unavailable", "Veritabanı şu anda okunamıyor."
+            503,
+            "database_unavailable",
+            "Veritabanı şu anda okunamıyor.",
+            request_id=_request_id(request),
         )
 
     @app.exception_handler(RequestValidationError)
-    async def invalid_request(request, exc):
-        return error_response(422, "invalid_request", "İstek parametreleri geçersiz.")
+    async def invalid_request(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        return error_response(
+            422,
+            "invalid_request",
+            "İstek parametreleri geçersiz.",
+            request_id=_request_id(request),
+        )
 
     @app.exception_handler(HTTPException)
-    async def http_error(request, exc):
+    async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
         code, message = {
             404: ("not_found", "İstenen adres bulunamadı."),
             405: ("method_not_allowed", "Bu adreste yalnız GET isteği kullanılabilir."),
         }.get(exc.status_code, ("http_error", "İstek tamamlanamadı."))
-        return error_response(exc.status_code, code, message)
+        return error_response(
+            exc.status_code, code, message, request_id=_request_id(request)
+        )
 
     @app.exception_handler(ValidationError)
     @app.exception_handler(ResponseValidationError)
     @app.exception_handler(Exception)
-    async def internal_error(request, exc):
-        return error_response(500, "internal_error", "API cevabı hazırlanamadı.")
+    async def internal_error(request: Request, exc: Exception) -> JSONResponse:
+        _log_server_error(request, 500, "internal_error", exc)
+        return error_response(
+            500,
+            "internal_error",
+            "API cevabı hazırlanamadı.",
+            request_id=_request_id(request),
+        )
 
-    @app.get("/health", response_model=HealthResponse)
-    def health(request: Request):
-        with request.app.state.pool.connection() as conn:
-            database.validate_readiness(conn)
-        return HealthResponse()
+    @app.get(
+        "/livez",
+        response_model=LivenessResponse,
+        tags=["Sağlık ve Sistem"],
+        summary="Süreç canlılığı (liveness)",
+        description="Veritabanına gitmeden API sürecinin ayakta olduğunu doğrular.",
+    )
+    def livez() -> LivenessResponse:
+        return LivenessResponse()
 
-    @app.get("/api/v1/status", response_model=StatusResponse)
-    def status(request: Request):
-        with request.app.state.pool.connection() as conn:
-            database.validate_readiness(conn)
-            result = read.read_run_status(conn)
-        return StatusResponse.model_validate(result)
+    @app.get(
+        "/health",
+        response_model=HealthResponse,
+        tags=["Sağlık ve Sistem"],
+        summary="Veritabanı ve şema hazırlığı (readiness)",
+        description="Salt okunur rol, 8 zorunlu nesne ve migration durumunu denetler.",
+    )
+    def health(request: Request) -> HealthResponse:
+        with ready_connection(request):
+            return HealthResponse()
 
-    @app.get("/api/v1/products", response_model=tuple[Product, ...])
-    def products(request: Request):
-        with request.app.state.pool.connection() as conn:
-            database.validate_readiness(conn)
+    @app.get(
+        "/api/v1/status",
+        response_model=StatusResponse,
+        tags=["Sağlık ve Sistem"],
+        summary="Küresel tur durumu",
+        description="Çalışan ve son tamamlanan küresel toplama turunu döndürür.",
+    )
+    def status(request: Request) -> StatusResponse:
+        with ready_connection(request) as conn:
+            return StatusResponse.model_validate(read.read_run_status(conn))
+
+    @app.get(
+        "/api/v1/products",
+        response_model=tuple[Product, ...],
+        tags=["Ürünler"],
+        summary="Etkin telefon listesi",
+        description="Katalogdaki etkin telefonları kimlik sırasıyla döndürür.",
+    )
+    def products(request: Request) -> tuple[Product, ...]:
+        with ready_connection(request) as conn:
             return read.list_products(conn)
 
-    @app.get("/api/v1/products/summary", response_model=ProductSummaryResponse)
-    def products_summary(request: Request):
-        with request.app.state.pool.connection() as conn:
-            database.validate_readiness(conn)
+    @app.get(
+        "/api/v1/products/summary",
+        response_model=ProductSummaryResponse,
+        tags=["Ürünler"],
+        summary="Katalog fiyat ve durum özeti",
+        description=(
+            "Tüm etkin telefonların güncel fiyat, karşılaştırılabilir değişim, "
+            "30 günlük tam kapsamlı dip ve durum özetini tek sorguda döndürür."
+        ),
+    )
+    def products_summary(request: Request) -> ProductSummaryResponse:
+        with ready_connection(request) as conn:
             rows = read.read_products_summary(conn)
         return products_summary_response(rows, utc_now())
 
-    @app.get("/api/v1/runs", response_model=RunsResponse)
-    def recent_runs(request: Request, limit: RunLimit = 20):
-        with request.app.state.pool.connection() as conn:
-            database.validate_readiness(conn)
+    @app.get(
+        "/api/v1/runs",
+        response_model=RunsResponse,
+        tags=["Sağlık ve Sistem"],
+        summary="Son toplama turları özeti",
+        description=(
+            "Son turların teklif/tükendi/hata sayıları ve hata kodu dağılımını "
+            "döndürür; iç notlar ve ham hata metinleri dahil edilmez."
+        ),
+    )
+    def recent_runs(request: Request, limit: RunLimit = 20) -> RunsResponse:
+        with ready_connection(request) as conn:
             rows = read.read_recent_runs(conn, limit)
         return runs_response(rows, utc_now())
 
-    @app.get("/api/v1/products/{product_key}", response_model=ProductResponse)
+    @app.get(
+        "/api/v1/products/{product_key}",
+        response_model=ProductResponse,
+        tags=["Ürünler"],
+        summary="Tek telefon detayı, istatistikler ve geçmiş",
+        description=(
+            "Seçili telefonun son tur sonuçlarını, kendi fiyat geçmişini, "
+            "ayrı Cimri geçmişini ve fiyat istatistiklerini döndürür."
+        ),
+    )
     def product(
         request: Request,
-        product_key: str,
+        product_key: ProductKey,
         history_days: Days = 30,
         cimri_days: Days = 366,
-    ):
-        with request.app.state.pool.connection() as conn:
-            database.validate_readiness(conn)
+    ) -> ProductResponse | JSONResponse:
+        with ready_connection(request) as conn:
             snapshot = read.read_product(conn, product_key, history_days, cimri_days)
         if snapshot is None:
             return error_response(404, "product_not_found", "Telefon bulunamadı.")
         return product_response(snapshot, utc_now())
 
     @app.get(
-        "/api/v1/products/{product_key}/prediction", response_model=PredictionResponse
+        "/api/v1/products/{product_key}/prediction",
+        response_model=PredictionResponse,
+        tags=["Tahmin"],
+        summary="Kayıtlı ve onaylı indirim tahmini",
+        description=(
+            "Seçili telefonun onaylı güncel gölge tahmin durumunu döndürür; "
+            "istek sırasında model yüklenmez veya eğitim yapılmaz."
+        ),
     )
-    def prediction(request: Request, product_key: str):
-        with request.app.state.pool.connection() as conn:
-            database.validate_readiness(conn)
+    def prediction(
+        request: Request,
+        product_key: ProductKey,
+    ) -> PredictionResponse | JSONResponse:
+        with ready_connection(request) as conn:
             identity = read.read_product_identity(conn, product_key)
         if identity is None:
             return error_response(404, "product_not_found", "Telefon bulunamadı.")
         try:
             result = shadow_display.prediction_for(identity)
             return PredictionResponse.model_validate(result)
-        except shadow_display.READ_ERRORS:
+        except shadow_display.READ_ERRORS as exc:
+            _log_server_error(request, 503, "prediction_unavailable", exc)
             return error_response(
-                503, "prediction_unavailable", "Tahmin kaydı şu anda doğrulanamıyor."
+                503,
+                "prediction_unavailable",
+                "Tahmin kaydı şu anda doğrulanamıyor.",
+                request_id=_request_id(request),
             )
 
     return app

@@ -1385,6 +1385,7 @@ toplama/keşif başlatmaz; tarama/tur kilidi almaz.
 
 | GET adresi | Cevap |
 |---|---|
+| `/livez` | Veritabanına gitmeden süreç canlılığı: `{"alive": true}` |
 | `/health` | Hazırsa `{"ready": true}`; DB/yetki/şema hazır değilse 503 |
 | `/api/v1/status` | `running` ve son global `completed`; olmayan alan `null` |
 | `/api/v1/products` | Kimlik sırasıyla etkin ürün dizisi |
@@ -1396,7 +1397,13 @@ toplama/keşif başlatmaz; tarama/tur kilidi almaz.
 Ürün parametreleri `history_days=30` ve `cimri_days=366`; ikisi de 1–366.
 Okuma katmanının son kayıtlı veriden açtığı, sınırları dahil aralıklar korunur.
 Adresler/cevap modelleri `/docs` ve `/openapi.json` üzerinden belgelenir.
-Önbellek yoktur; cevaplar `Cache-Control: no-store` taşır.
+Önbellek yoktur; bütün cevaplar `Cache-Control: no-store`,
+`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy: no-referrer` ve `X-Request-ID` başlıklarını taşır.
+Sunucu tarafı 500/503 hataları parola veya SQL içermeden yapılandırılmış
+(`request_id`, durum, hata kodu, istisna türü) olarak loglanır.
+`product_key` yolu desen (`^[a-z][a-z0-9_]*$`, en çok 128 karakter) ile
+doğrulanır; geçersiz yollar DB bağlantısı almadan 422 döndürür.
 
 Ürün cevabı `product`, `state`, `current`, `checks`, `best_offer`,
 `last_successful_offer`, `history`, `cimri_history`, `statistics`,

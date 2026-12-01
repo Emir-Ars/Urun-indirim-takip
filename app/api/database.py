@@ -19,6 +19,66 @@ READ_OBJECTS = (
     "market_history",
 )
 
+_ROLE_CHECK_QUERY = """
+WITH reader AS (
+    SELECT oid, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole,
+           rolinherit, rolreplication, rolbypassrls
+    FROM pg_roles
+    WHERE rolname = current_user
+)
+SELECT
+    current_database(),
+    current_user,
+    session_user,
+    current_setting('default_transaction_read_only'),
+    r.rolcanlogin,
+    r.rolsuper,
+    r.rolcreatedb,
+    r.rolcreaterole,
+    r.rolinherit,
+    r.rolreplication,
+    r.rolbypassrls,
+    (
+        EXISTS (SELECT 1 FROM pg_auth_members WHERE member = r.oid)
+        OR EXISTS (SELECT 1 FROM pg_database WHERE datdba = r.oid)
+        OR EXISTS (SELECT 1 FROM pg_namespace WHERE nspowner = r.oid)
+        OR EXISTS (SELECT 1 FROM pg_class WHERE relowner = r.oid)
+        OR has_database_privilege(current_user, current_database(), 'CREATE')
+        OR has_schema_privilege(current_user, 'public', 'CREATE')
+        OR EXISTS (
+            SELECT 1
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public'
+              AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+              AND (
+                  has_table_privilege(
+                      current_user,
+                      c.oid,
+                      'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'
+                  )
+                  OR has_any_column_privilege(
+                      current_user,
+                      c.oid,
+                      'INSERT,UPDATE,REFERENCES'
+                  )
+              )
+        )
+    ) AS privileged
+FROM reader r
+"""
+
+_OBJECTS_CHECK_QUERY = """
+SELECT rel,
+       to_regclass('public.' || rel) IS NOT NULL AS exists_ok,
+       CASE
+           WHEN to_regclass('public.' || rel) IS NOT NULL
+           THEN has_table_privilege(current_user, 'public.' || rel, 'SELECT')
+           ELSE false
+       END AS select_ok
+FROM unnest(%s::text[]) AS rel
+"""
+
 
 class UnavailableError(Exception):
     def __init__(self, code: str, message: str):
@@ -64,18 +124,15 @@ def validate_readiness(conn: psycopg.Connection) -> None:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         conn.execute("SET LOCAL statement_timeout = '5s'")
         _validate_role(conn)
-        for relation in READ_OBJECTS:
-            name = f"public.{relation}"
-            if conn.execute("SELECT to_regclass(%s)", (name,)).fetchone()[0] is None:
-                raise UnavailableError(
-                    "schema_not_ready", "Veritabanı şeması hazır değil."
-                )
-            if not conn.execute(
-                "SELECT has_table_privilege(current_user, %s, 'SELECT')", (name,)
-            ).fetchone()[0]:
-                raise UnavailableError(
-                    "read_access_denied", "API okuma hesabının izinleri uygun değil."
-                )
+        rows = conn.execute(_OBJECTS_CHECK_QUERY, (list(READ_OBJECTS),)).fetchall()
+        if len(rows) != len(READ_OBJECTS) or any(
+            not exists_ok for _, exists_ok, _ in rows
+        ):
+            raise UnavailableError("schema_not_ready", "Veritabanı şeması hazır değil.")
+        if any(not select_ok for _, _, select_ok in rows):
+            raise UnavailableError(
+                "read_access_denied", "API okuma hesabının izinleri uygun değil."
+            )
         try:
             waiting = pending(conn)
         except MigrationError:
@@ -87,12 +144,12 @@ def validate_readiness(conn: psycopg.Connection) -> None:
 
 
 def _validate_role(conn: psycopg.Connection) -> None:
-    row = conn.execute(
-        "SELECT current_database(), current_user, session_user, rolcanlogin,"
-        " rolsuper, rolcreatedb, rolcreaterole, rolinherit, rolreplication,"
-        " rolbypassrls FROM pg_roles WHERE rolname = current_user"
-    ).fetchone()
-    database, user, session_user, *permissions = row
+    row = conn.execute(_ROLE_CHECK_QUERY).fetchone()
+    if row is None:
+        raise UnavailableError(
+            "read_access_denied", "API okuma hesabının izinleri uygun değil."
+        )
+    database, user, session_user, read_only, *flags, privileged = row
     expected = (
         "fiyat_takip_api"
         if database == "fiyat_takip"
@@ -102,38 +159,11 @@ def _validate_role(conn: psycopg.Connection) -> None:
         expected is None
         or user != expected
         or session_user != expected
-        or permissions != [True, False, False, False, False, False, False]
-        or conn.execute("SHOW default_transaction_read_only").fetchone()[0] != "on"
+        or read_only != "on"
+        or flags != [True, False, False, False, False, False, False]
+        or bool(privileged)
     )
     if unsuitable:
-        raise UnavailableError(
-            "read_access_denied", "API okuma hesabının izinleri uygun değil."
-        )
-    privileged = conn.execute("""
-        WITH reader AS (SELECT oid FROM pg_roles WHERE rolname = current_user)
-        SELECT
-            EXISTS (SELECT 1 FROM pg_auth_members
-                    WHERE member = (SELECT oid FROM reader))
-            OR EXISTS (SELECT 1 FROM pg_database
-                       WHERE datdba = (SELECT oid FROM reader))
-            OR EXISTS (SELECT 1 FROM pg_namespace
-                       WHERE nspowner = (SELECT oid FROM reader))
-            OR EXISTS (SELECT 1 FROM pg_class
-                       WHERE relowner = (SELECT oid FROM reader))
-            OR has_database_privilege(current_user, current_database(), 'CREATE')
-            OR has_schema_privilege(current_user, 'public', 'CREATE')
-            OR EXISTS (
-                SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-                AND (
-                    has_table_privilege(current_user, c.oid,
-                        'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
-                    OR has_any_column_privilege(current_user, c.oid,
-                        'INSERT,UPDATE,REFERENCES')
-                )
-            )
-        """).fetchone()[0]
-    if privileged:
         raise UnavailableError(
             "read_access_denied", "API okuma hesabının izinleri uygun değil."
         )

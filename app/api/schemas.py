@@ -19,7 +19,13 @@ UTCDateTime = Annotated[
     AwareDatetime, AfterValidator(lambda value: value.astimezone(timezone.utc))
 ]
 Count = Annotated[int, Field(ge=0)]
-Price = Annotated[int, Field(gt=0)]
+Price = Annotated[
+    int,
+    Field(
+        gt=0,
+        description="TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)",
+    ),
+]
 
 
 class APIModel(Contract):
@@ -27,8 +33,8 @@ class APIModel(Contract):
 
 
 class ErrorDetail(APIModel):
-    code: str
-    message: str
+    code: str = Field(description="Makinece okunabilir kısa hata kodu")
+    message: str = Field(description="Kullanıcıya güvenli Türkçe hata açıklaması")
 
 
 class ErrorResponse(APIModel):
@@ -36,7 +42,17 @@ class ErrorResponse(APIModel):
 
 
 class HealthResponse(APIModel):
-    ready: Literal[True] = True
+    ready: Literal[True] = Field(
+        default=True,
+        description="Veritabanı, okuma rolü ve şema hazır olduğunda true döner",
+    )
+
+
+class LivenessResponse(APIModel):
+    alive: Literal[True] = Field(
+        default=True,
+        description="API süreci ayakta olduğunda veritabanına gitmeden true döner",
+    )
 
 
 class ForecastResponse(APIModel):

@@ -162,12 +162,20 @@ def test_openapi_describes_routes_models_and_parameter_bounds(stub):
     _, client = stub
     spec = client.get("/openapi.json").json()
     assert set(spec["paths"]) == set(PATHS[:3]) | {
+        "/livez",
         "/api/v1/products/summary",
         "/api/v1/runs",
         "/api/v1/products/{product_key}",
         "/api/v1/products/{product_key}/prediction",
     }
+    assert "kuruş" in spec["info"]["description"]
+    assert {tag["name"] for tag in spec["tags"]} == {
+        "Sağlık ve Sistem",
+        "Ürünler",
+        "Tahmin",
+    }
     product = spec["paths"]["/api/v1/products/{product_key}"]["get"]
+    assert "405" in product["responses"]
     parameters = {entry["name"]: entry["schema"] for entry in product["parameters"]}
     assert parameters["history_days"]["default"] == 30
     assert parameters["cimri_days"]["default"] == 366
@@ -669,4 +677,45 @@ def test_recent_runs_aggregates_outcomes_and_hides_internal_notes(client, world)
     )
     assert_error(
         client.get("/api/v1/runs", params={"limit": 101}), 422, "invalid_request"
+    )
+
+
+def test_livez_does_not_borrow_db_connection_and_sets_security_headers(stub):
+    pool, client = stub
+    response = client.get("/livez")
+    assert response.status_code == 200
+    assert response.json() == {"alive": True}
+    assert pool.borrowed == 0
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert response.headers["Referrer-Policy"] == "no-referrer"
+    assert len(response.headers["X-Request-ID"]) == 12
+
+
+@pytest.mark.parametrize("bad_key", ["INVALID", "123_abc", "a-b", "a" * 129])
+def test_invalid_product_key_path_rejected_without_db_connection(stub, bad_key):
+    pool, client = stub
+    assert_error(client.get(f"/api/v1/products/{bad_key}"), 422, "invalid_request")
+    assert pool.borrowed == 0
+
+
+def test_server_errors_are_logged_without_leaking_secrets(stub, monkeypatch, caplog):
+    _, client = stub
+
+    def fail(conn):
+        raise ValueError("private SELECT secret_password")
+
+    monkeypatch.setattr(read, "list_products", fail)
+    with caplog.at_level("WARNING", logger="app.api"):
+        response = client.get("/api/v1/products")
+    assert_error(response, 500, "internal_error")
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert "X-Request-ID" in response.headers
+    assert any(
+        "code=internal_error" in rec.message
+        and "error_type=ValueError" in rec.message
+        and "private" not in rec.message
+        and "secret_password" not in rec.message
+        for rec in caplog.records
     )

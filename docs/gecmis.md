@@ -197,6 +197,7 @@ Bu dosyanın kendi güncellemesi bir sonraki adımın commit'ine girer.
 | 30.11 | `54f5c0b` | Faz 0 Adım 0.4 işletim ve ML raporları gönderildi. Test, statik denetim ve yapay Docker kabulü geçti, kabul raporu yayımlandı. | [46435529325](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/46435529325) |
 | 01.12 | `d217696` | Faz 0 Adım 0.5 Windows yol kontrolü ve teslim komutları gönderildi. Üç CI işi geçti ve Docker kabul raporu yayımlandı. | [46588978397](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/46588978397) |
 | 01.12 | `1e59afe` | Faz 1 Adım 1.1: `.streamlit/config.toml` özel teması (Docker imajına dahil), 2 kolonlu hero ve platform karşılaştırma özeti, TL + % fiyat farkı, dip–zirve konum çubuğu, bağlamsal grafik gün seçicileri, Türkçe Y eksenli ve referans çizgili grafikler, sayısal/tarih sütunlu sıralı sayfa tablosu ve UTF-8 BOM'lu CSV indirme eklendi. Üç CI işi geçti (2.700 test, 0 uyarı) ve Docker kabul raporu yayımlandı. | [46604442417](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/46604442417) |
+| 01.12 | `b6e7d6f` | Faz 1 Adım 1.2: Salt okunur `GET /api/v1/products/summary` ve `GET /api/v1/runs` uçları, yerel API istemcisi güncellemeleri ve 4 görünümlü Streamlit ekranı (Telefon Detayı, Genel Bakış & Fırsatlar, Karşılaştırma, Sistem Durumu) eklendi. Üç CI işi geçti (2.706 test, 0 uyarı) ve Docker kabul raporu yayımlandı. | [46610607960](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/46610607960) |
 
 ## Eylül 2026 ayrıntıları
 
