@@ -395,3 +395,53 @@ class DeliveryResponse(APIModel):
         ):
             raise ValueError("Teslim durumu ve ayrıntıları tutarsız")
         return self
+
+
+Milliseconds = Annotated[FiniteFloat, Field(ge=0)]
+
+
+class EndpointMetrics(APIModel):
+    route: str = Field(
+        min_length=1, description="Uç şablonu (ör. /api/v1/products/{product_key})"
+    )
+    method: str = Field(min_length=1)
+    count: Count = Field(description="Süreç açılışından beri istek sayısı")
+    window_count: Count = Field(description="Süre ölçümüne giren son istek sayısı")
+    avg_ms: Milliseconds
+    p95_ms: Milliseconds
+
+    @model_validator(mode="after")
+    def window_within_count(self):
+        if not 1 <= self.window_count <= self.count:
+            raise ValueError("Ölçüm penceresi istek sayısıyla tutarsız")
+        return self
+
+
+class MetricsResponse(APIModel):
+    started_at: UTCDateTime
+    uptime_seconds: Annotated[FiniteFloat, Field(ge=0)]
+    total_requests: Count
+    status_2xx: Count
+    status_3xx: Count
+    status_4xx: Count
+    status_5xx: Count
+    etag_responses: Count = Field(description="ETag taşıyan 200 ve 304 cevapları")
+    not_modified: Count = Field(description="Gövdesiz 304 cevapları")
+    not_modified_ratio: Annotated[FiniteFloat, Field(ge=0, le=1)] | None
+    window_size: Annotated[int, Field(gt=0)]
+    endpoints: tuple[EndpointMetrics, ...]
+    generated_at: UTCDateTime
+
+    @model_validator(mode="after")
+    def consistent_counts(self):
+        classes = self.status_2xx + self.status_3xx + self.status_4xx
+        if (
+            classes + self.status_5xx != self.total_requests
+            or sum(item.count for item in self.endpoints) != self.total_requests
+            or self.not_modified > self.etag_responses
+            or self.not_modified > self.status_3xx
+            or (self.not_modified_ratio is None) != (self.etag_responses == 0)
+            or any(item.window_count > self.window_size for item in self.endpoints)
+        ):
+            raise ValueError("Metrik sayıları tutarsız")
+        return self

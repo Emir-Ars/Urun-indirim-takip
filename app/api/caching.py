@@ -7,6 +7,8 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 CACHEABLE_PREFIX = "/api/v1/"
+# Ölçümler her istekte değişir; koşullu GET anlamsızdır.
+UNCACHED_PATHS = frozenset({"/api/v1/metrics"})
 # İstek anına göre her seferinde değişen alanlar; veri aynıyken ETag'i
 # değiştirmemeleri için özetten çıkarılır. Bu yüzden ETag zayıftır (W/).
 VOLATILE_FIELDS = frozenset({"generated_at", "price_age_seconds"})
@@ -60,6 +62,7 @@ def is_cacheable(request: Request, response: Response) -> bool:
     return (
         request.method == "GET"
         and request.url.path.startswith(CACHEABLE_PREFIX)
+        and request.url.path not in UNCACHED_PATHS
         and response.status_code == 200
         and content_type.startswith("application/json")
     )

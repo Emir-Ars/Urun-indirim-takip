@@ -168,6 +168,7 @@ def test_openapi_describes_routes_models_and_parameter_bounds(stub):
         "/api/v1/overview",
         "/api/v1/compare",
         "/api/v1/delivery",
+        "/api/v1/metrics",
         "/api/v1/runs",
         "/api/v1/products/{product_key}",
         "/api/v1/products/{product_key}/prediction",

@@ -17,6 +17,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
 
 from app.api import caching, database
+from app.api.metrics import RequestMetrics
 from app.api.models import (
     SummaryQuery,
     compare_response,
@@ -33,6 +34,7 @@ from app.api.schemas import (
     ErrorResponse,
     HealthResponse,
     LivenessResponse,
+    MetricsResponse,
     OverviewResponse,
     PredictionResponse,
     ProductResponse,
@@ -250,14 +252,31 @@ def create_app() -> FastAPI:
             status: {"model": ErrorResponse} for status in (404, 405, 422, 500, 503)
         },
     )
+    app.state.metrics = RequestMetrics(utc_now())
 
     @app.middleware("http")
     async def security_and_timing(request: Request, call_next) -> Response:
         req_id = uuid.uuid4().hex[:12]
         request.state.request_id = req_id
         started = time.perf_counter()
-        response = await caching.revalidate(request, await call_next(request))
-        duration_ms = round((time.perf_counter() - started) * 1000, 1)
+
+        def observe(status: int, has_etag: bool) -> float:
+            elapsed_ms = (time.perf_counter() - started) * 1000
+            route = getattr(request.scope.get("route"), "path", None)
+            app.state.metrics.record(
+                request.method, route, status, elapsed_ms, has_etag
+            )
+            return elapsed_ms
+
+        try:
+            response = await caching.revalidate(request, await call_next(request))
+        except Exception:
+            # Beklenmeyen hata en dış katmanda 500'e çevrilir; yine de sayılır.
+            observe(500, False)
+            raise
+        duration_ms = round(
+            observe(response.status_code, "etag" in response.headers), 1
+        )
         for header, value in SECURITY_HEADERS.items():
             response.headers[header] = value
         if "etag" in response.headers:
@@ -373,6 +392,22 @@ def create_app() -> FastAPI:
     def delivery() -> DeliveryResponse:
         configured, state = load_configured_state()
         return delivery_response(configured, state, utc_now())
+
+    @app.get(
+        "/api/v1/metrics",
+        response_model=MetricsResponse,
+        tags=["Sağlık ve Sistem"],
+        summary="API istek ölçümleri",
+        description=(
+            "Veritabanına gitmeden, bu API süreci açıldığından beri istek sayısı, "
+            "durum sınıfları, 304 oranı ve uç şablonu bazında son "
+            "istekler için ortalama/p95 süre (ms). Bellekte tutulur; süreç "
+            "yeniden başlayınca sıfırlanır. IP, sorgu parametresi veya ürün "
+            "anahtarı tutulmaz; bu ucun kendi istekleri sayılmaz."
+        ),
+    )
+    def metrics(request: Request) -> MetricsResponse:
+        return request.app.state.metrics.snapshot(utc_now())
 
     @app.get(
         "/api/v1/status",

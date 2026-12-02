@@ -1399,6 +1399,7 @@ toplama/keşif başlatmaz; tarama/tur kilidi almaz.
 | `/api/v1/overview` | Ana sayfa özeti: durum sayıları (`stale` dahil), marka dağılımı, en ucuz teklif platformu liderliği, en çok düşen 5 ve 30g dibe en yakın 5 ürün, son tur (çalışan tur dahil); tek salt okunur işlem |
 | `/api/v1/compare` | `keys` ile 2–4 farklı ürünün istenen sırayla ürün cevabı; tek salt okunur işlem; bilinmeyen ürün 404 (mesajda anahtar) |
 | `/api/v1/delivery` | Veritabanına gitmeden teslim kaydı: `mode` (`local`/`delivery`), `verified`, veritabanı adı, aktarım/hazırlama zamanı, kod commit'i ve paket SHA-256'sının ilk 12 karakteri; kayıt okunamazsa `verified=false` (503 değil), dosya yolu ve kod parmak izi verilmez |
+| `/api/v1/metrics` | Veritabanına gitmeden bu API sürecinin bellek içi ölçümleri: açılış zamanı, toplam istek, `2xx`/`3xx`/`4xx`/`5xx`, ETag'li cevaplar, `304` sayısı/oranı ve uç şablonu + yöntem bazında istek sayısı ile son 500 isteğin ortalama/`p95` süresi (ms); ETag almaz, `no-store` |
 | `/api/v1/runs` | Son `limit` (1–100, varsayılan 20) turun sayfa sonuç özetleri ve hata kodu dağılımı (`note` ve `error_message` hariç) |
 | `/api/v1/products/{product_key}` | Ürün cevabı; pasif ürün doğrudan okunabilir, bilinmeyen ürün 404 |
 | `/api/v1/products/{product_key}/prediction` | Ayrı kayıtlı tahmin cevabı; bilinmeyen ürün 404, doğrulanamayan dosya 503 |
@@ -1456,6 +1457,16 @@ gönderirse gövdesiz `304` döner; ETag, güvenlik başlıkları ve yeni
 yaşı `checked_at` ile istemci saatinden hesaplanmalıdır. Hata cevapları,
 `/health`, `/livez` ve `/docs` `Cache-Control: no-store` kalır ve ETag almaz.
 Streamlit istemcisi `If-None-Match` göndermez; davranışı değişmez.
+
+İstek ölçümleri (`/api/v1/metrics`) ara katmanda, her cevap için son durum
+koduyla kaydedilir; yakalanmamış hata `500` sayılır. Uç, gerçek adres yerine
+şablonla (`/api/v1/products/{product_key}`), eşleşmeyen adresler tek
+`(eşleşmeyen)` grubunda, bilinmeyen HTTP yöntemleri `OTHER` olarak tutulur;
+IP, sorgu parametresi, ürün anahtarı ve istek kimliği saklanmaz. Süreler
+her uç için son 500 istekle sınırlı halka tamponda tutulur; `p95` en yakın
+sıra yöntemiyle hesaplanır. Ölçüm ucunun kendi istekleri sayılmaz. Sayaçlar
+süreç belleğindedir, API yeniden başlayınca sıfırlanır; Compose API'yi tek
+işçiyle çalıştırdığı için sayım tek süreçlidir.
 Sunucu tarafı 500/503 hataları parola veya SQL içermeden yapılandırılmış
 (`request_id`, durum, hata kodu, istisna türü) olarak loglanır.
 `product_key` yolu desen (`^[a-z][a-z0-9_]*$`, en çok 128 karakter) ile
