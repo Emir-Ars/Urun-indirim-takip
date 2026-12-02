@@ -1,16 +1,124 @@
 """Veritabanı görüntüsünü ortak API cevabına dönüştürür."""
 
+from dataclasses import dataclass
 from datetime import datetime, timedelta
+import unicodedata
 
 from app.api.schemas import (
     ProductResponse,
     ProductSummaryResponse,
     RunsResponse,
+    SummarySort,
+    SummaryState,
 )
 from app.database.read import ProductSnapshot, ProductSummaryRow, RunSummaryRow
 from app.price_statistics import calculate_statistics
 
 STALE_AFTER = timedelta(hours=18)
+
+
+@dataclass(frozen=True)
+class SummaryQuery:
+    """Özet listesinin isteğe bağlı arama, filtre, sıralama ve sayfa ayarı.
+
+    Varsayılan değerler hiçbir şeyi süzmez ve katalog sırasını korur; böylece
+    parametresiz istek eski cevabın aynısını verir.
+    """
+
+    q: str | None = None
+    brand: str | None = None
+    storage_gb: int | None = None
+    state: SummaryState | None = None
+    platform: str | None = None
+    min_price: int | None = None
+    max_price: int | None = None
+    sort: SummarySort | None = None
+    limit: int | None = None
+    offset: int = 0
+
+
+def fold_text(text: str) -> str:
+    """Aramada büyük/küçük harf, Türkçe I/İ/ı ve aksan farkını yok sayar."""
+    # casefold "İ" harfini "i" + birleşik nokta yapar ve "I"yı "ı" saymaz;
+    # bu yüzden üç I biçimi önce düz "i"ye çevrilir, aksanlar sonra atılır.
+    text = text.replace("İ", "i").replace("I", "i").replace("ı", "i").casefold()
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def _search_text(item: dict) -> str:
+    product = item["product"]
+    capacity = product.storage_gb
+    parts = [product.brand, product.model, f"{capacity} GB", f"{capacity}GB"]
+    if capacity % 1024 == 0:
+        parts += [f"{capacity // 1024} TB", f"{capacity // 1024}TB"]
+    return fold_text(" ".join(parts))
+
+
+def _matches(item: dict, query: SummaryQuery, terms: tuple[str, ...]) -> bool:
+    product = item["product"]
+    price = item["best_price"]
+    if terms and not all(term in _search_text(item) for term in terms):
+        return False
+    if query.brand is not None and fold_text(product.brand) != fold_text(query.brand):
+        return False
+    if query.storage_gb is not None and product.storage_gb != query.storage_gb:
+        return False
+    if query.state is not None and item["state"] != query.state:
+        return False
+    if query.platform is not None and item["platform"] != query.platform:
+        return False
+    if query.min_price is not None and (price is None or price < query.min_price):
+        return False
+    if query.max_price is not None and (price is None or price > query.max_price):
+        return False
+    return True
+
+
+def _near_low_ratio(item: dict) -> float | None:
+    price, low = item["best_price"], item["low_30d_price"]
+    return price / low if price is not None and low else None
+
+
+def _sort_key(sort: SummarySort):
+    # Değeri olmayan ürünler her sıralamada sona gider; eşitlikte katalog
+    # kimliği kullanılır, böylece aynı veri her istekte aynı sırayı verir.
+    def missing_last(value, product_id):
+        return (value is None, value if value is not None else 0, product_id)
+
+    if sort == "price_asc":
+        return lambda item: missing_last(item["best_price"], item["product"].product_id)
+    if sort == "price_desc":
+        return lambda item: missing_last(
+            -item["best_price"] if item["best_price"] is not None else None,
+            item["product"].product_id,
+        )
+    if sort == "drop_pct":
+        return lambda item: missing_last(
+            item["price_change_pct"], item["product"].product_id
+        )
+    if sort == "near_low_30d":
+        return lambda item: missing_last(
+            _near_low_ratio(item), item["product"].product_id
+        )
+    return lambda item: (
+        fold_text(item["product"].brand),
+        fold_text(item["product"].model),
+        item["product"].storage_gb,
+        item["product"].product_id,
+    )
+
+
+def select_summary_items(
+    items: list[dict], query: SummaryQuery
+) -> tuple[list[dict], int]:
+    """Filtreleri uygular, sıralar ve sayfayı keser; (sayfa, filtrelenen sayı)."""
+    terms = tuple(fold_text(query.q).split()) if query.q else ()
+    selected = [item for item in items if _matches(item, query, terms)]
+    if query.sort is not None:
+        selected.sort(key=_sort_key(query.sort))
+    end = None if query.limit is None else query.offset + query.limit
+    return selected[query.offset : end], len(selected)
 
 
 def product_response(
@@ -39,7 +147,9 @@ def product_response(
 
 
 def products_summary_response(
-    rows: tuple[ProductSummaryRow, ...], generated_at: datetime
+    rows: tuple[ProductSummaryRow, ...],
+    generated_at: datetime,
+    query: SummaryQuery = SummaryQuery(),
 ) -> ProductSummaryResponse:
     items = []
     for row in rows:
@@ -79,8 +189,15 @@ def products_summary_response(
                 "url": row.url,
             }
         )
+    page, filtered_count = select_summary_items(items, query)
     return ProductSummaryResponse.model_validate(
-        {"items": tuple(items), "generated_at": generated_at, "currency": "TRY"}
+        {
+            "items": tuple(page),
+            "total_count": len(items),
+            "filtered_count": filtered_count,
+            "generated_at": generated_at,
+            "currency": "TRY",
+        }
     )
 
 

@@ -521,7 +521,13 @@ def sample_products_summary(
             url="https://www.hepsiburada.com/poco-x6-pro-p-HBC2",
         ),
     )
-    return ProductSummaryResponse(items=items, generated_at=now, currency="TRY")
+    return ProductSummaryResponse(
+        items=items,
+        total_count=len(items),
+        filtered_count=len(items),
+        generated_at=now,
+        currency="TRY",
+    )
 
 
 def sample_runs(*, now=AT + timedelta(minutes=30)) -> RunsResponse:
@@ -578,7 +584,9 @@ def preview_client(scenario: str) -> ApiClient:
         if request.url.path == "/api/v1/products/summary":
             summary = sample_products_summary(now=datetime.now(timezone.utc))
             if scenario == "Etkin telefon yok":
-                summary = summary.model_copy(update={"items": ()})
+                summary = summary.model_copy(
+                    update={"items": (), "total_count": 0, "filtered_count": 0}
+                )
             return httpx.Response(200, json=summary.model_dump(mode="json"))
         if request.url.path == "/api/v1/runs":
             return httpx.Response(

@@ -1395,12 +1395,35 @@ toplama/keşif başlatmaz; tarama/tur kilidi almaz.
 | `/health` | Hazırsa `{"ready": true}`; DB/yetki/şema hazır değilse 503 |
 | `/api/v1/status` | `running` ve son global `completed`; olmayan alan `null` |
 | `/api/v1/products` | Kimlik sırasıyla etkin ürün dizisi |
-| `/api/v1/products/summary` | Tüm etkin ürünlerin tek sorguda güncel fiyat, karşılaştırılabilir fark, 30g tam kapsamlı dip ve durum özeti |
+| `/api/v1/products/summary` | Etkin ürünlerin tek sorguda güncel fiyat, karşılaştırılabilir fark, 30g tam kapsamlı dip ve durum özeti; isteğe bağlı arama/filtre/sıralama/sayfalama, `total_count` ve `filtered_count` |
 | `/api/v1/runs` | Son `limit` (1–100, varsayılan 20) turun sayfa sonuç özetleri ve hata kodu dağılımı (`note` ve `error_message` hariç) |
 | `/api/v1/products/{product_key}` | Ürün cevabı; pasif ürün doğrudan okunabilir, bilinmeyen ürün 404 |
 | `/api/v1/products/{product_key}/prediction` | Ayrı kayıtlı tahmin cevabı; bilinmeyen ürün 404, doğrulanamayan dosya 503 |
 
 Ürün parametreleri `history_days=30` ve `cimri_days=366`; ikisi de 1–366.
+
+Özet ucunun parametreleri isteğe bağlıdır; hiçbiri verilmezse bütün etkin
+ürünler katalog (`product_id`) sırasıyla döner:
+
+- `q` (1–64 karakter): marka, model ve kapasitede (`128 GB`, `128gb`,
+  1024'ün katlarında `1 TB`) arar; boşlukla ayrılan her kelime bulunmalıdır.
+  Büyük/küçük harf, Türkçe I/İ/ı ve aksanlar (ş/s, ü/u…) eşit sayılır.
+- `brand` (tam ad, aynı harf eşitlemesiyle), `storage_gb` (1–65536),
+  `state` (`offer`/`sold_out`/`unverified`/`no_history`), `platform`
+  (en ucuz teklifin platform anahtarı), `min_price`/`max_price` (kuruş,
+  sınırlar dahil; fiyatı olmayan ürün dışlanır; `min_price > max_price` 422).
+- `sort`: `price_asc`, `price_desc`, `drop_pct` (yalnız önceki turla
+  karşılaştırılabilir değişim, en çok düşen önce), `near_low_30d`
+  (en ucuz fiyat / 30g dip oranı küçükten), `name` (marka, model,
+  kapasite). Değeri olmayan ürün sona gider; eşitlikte `product_id`.
+- `limit` (1–100; verilmezse tümü) ve `offset` (0–10000) filtre ve
+  sıralamadan sonra uygulanır. `total_count` bütün etkin ürünleri,
+  `filtered_count` sayfalamadan önce filtreden geçenleri sayar.
+
+Süzme ve sıralama, mevcut tek özet sorgusunun sonucu üzerinde Python'da
+yapılır; kullanıcı girdisinden SQL metni üretilmez. Ürün sayısı binler
+düzeyine çıkarsa sorguya taşınması gerekir. Geçersiz parametre, havuzdan
+bağlantı alınmadan `422 invalid_request` verir.
 Okuma katmanının son kayıtlı veriden açtığı, sınırları dahil aralıklar korunur.
 Adresler/cevap modelleri `/docs` ve `/openapi.json` üzerinden belgelenir.
 Önbellek yoktur; bütün cevaplar `Cache-Control: no-store`,

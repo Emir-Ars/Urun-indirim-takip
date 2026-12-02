@@ -15,6 +15,7 @@ from psycopg_pool import PoolClosed, PoolTimeout, TooManyRequests
 from app.api import database, main
 from app.database import read, runs
 from tests.support.read_world import KEY, START, add_market, add_run, close_run
+from tests.support.summary_rows import summary_rows
 
 PATHS = ("/health", "/api/v1/status", "/api/v1/products", f"/api/v1/products/{KEY}")
 
@@ -181,6 +182,28 @@ def test_openapi_describes_routes_models_and_parameter_bounds(stub):
     assert parameters["cimri_days"]["default"] == 366
     assert parameters["history_days"]["minimum"] == 1
     assert parameters["history_days"]["maximum"] == 366
+    summary_params = {
+        entry["name"]: entry
+        for entry in spec["paths"]["/api/v1/products/summary"]["get"]["parameters"]
+    }
+    assert set(summary_params) == {
+        "q",
+        "brand",
+        "storage_gb",
+        "state",
+        "platform",
+        "min_price",
+        "max_price",
+        "sort",
+        "limit",
+        "offset",
+    }
+    assert all(not entry["required"] for entry in summary_params.values())
+    assert "kuruş" in summary_params["min_price"]["description"]
+    summary_properties = spec["components"]["schemas"]["ProductSummaryResponse"][
+        "properties"
+    ]
+    assert {"total_count", "filtered_count"} <= set(summary_properties)
     runs_params = {
         entry["name"]: entry["schema"]
         for entry in spec["paths"]["/api/v1/runs"]["get"]["parameters"]
@@ -649,6 +672,93 @@ def test_products_summary_returns_comparable_deltas_and_30d_low(client, world):
     assert second["state"] == "sold_out"
     assert second["best_price"] is None
     assert second["price_change_kurus"] is None
+
+
+def test_products_summary_filters_sorts_and_pages_real_rows(client, world):
+    add_run(
+        world, START, {"a": ("offer", 20000), "b": ("offer", 22000), "c": "sold_out"}
+    )
+    add_run(
+        world,
+        START + timedelta(hours=12),
+        {"a": ("offer", 18000), "b": ("offer", 21000), "c": "sold_out"},
+    )
+    add_run(world, START + timedelta(hours=24), {"d": "sold_out"})
+
+    def keys(params):
+        response = client.get("/api/v1/products/summary", params=params)
+        assert response.status_code == 200
+        body = response.json()
+        return (
+            [item["product"]["product_key"] for item in body["items"]],
+            body["filtered_count"],
+            body["total_count"],
+        )
+
+    assert keys({}) == ([KEY, "samsung_s24_256gb"], 2, 2)
+    assert keys({"state": "sold_out"}) == (["samsung_s24_256gb"], 1, 2)
+    assert keys({"q": "İPHONE 128gb"}) == ([KEY], 1, 2)
+    assert keys({"brand": "samsung"}) == (["samsung_s24_256gb"], 1, 2)
+    assert keys({"platform": "trendyol", "max_price": 18000}) == ([KEY], 1, 2)
+    assert keys({"min_price": 18001}) == ([], 0, 2)
+    assert keys({"sort": "price_desc"}) == ([KEY, "samsung_s24_256gb"], 2, 2)
+    assert keys({"sort": "name", "limit": 1, "offset": 1}) == (
+        ["samsung_s24_256gb"],
+        2,
+        2,
+    )
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"limit": "0"},
+        {"limit": "101"},
+        {"offset": "-1"},
+        {"offset": "10001"},
+        {"sort": "cheapest"},
+        {"state": "offer;DROP"},
+        {"platform": "Trendyol"},
+        {"platform": "a" * 33},
+        {"q": ""},
+        {"q": "a" * 65},
+        {"brand": "a" * 65},
+        {"storage_gb": "0"},
+        {"storage_gb": "1.5"},
+        {"min_price": "0"},
+        {"max_price": "-5"},
+        {"min_price": "20000", "max_price": "19999"},
+    ],
+)
+def test_invalid_summary_query_is_rejected_without_borrowing(stub, params):
+    pool, client = stub
+    assert_error(
+        client.get("/api/v1/products/summary", params=params), 422, "invalid_request"
+    )
+    assert pool.borrowed == 0
+
+
+def test_summary_query_reaches_selection_and_parameterless_call_is_unchanged(
+    stub, monkeypatch
+):
+    pool, client = stub
+    monkeypatch.setattr(read, "read_products_summary", lambda conn: summary_rows())
+    everything = client.get("/api/v1/products/summary").json()
+    assert [item["product"]["product_id"] for item in everything["items"]] == [
+        1,
+        2,
+        3,
+        4,
+        5,
+    ]
+    assert (everything["filtered_count"], everything["total_count"]) == (5, 5)
+    page = client.get(
+        "/api/v1/products/summary",
+        params={"brand": "Apple", "sort": "price_desc", "limit": 1},
+    ).json()
+    assert [item["product"]["product_id"] for item in page["items"]] == [2]
+    assert (page["filtered_count"], page["total_count"]) == (2, 5)
+    assert pool.borrowed == 2
 
 
 def test_recent_runs_aggregates_outcomes_and_hides_internal_notes(client, world):

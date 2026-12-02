@@ -232,9 +232,13 @@ class ProductResponse(APIModel):
     is_stale: bool | None
 
 
+SummaryState = Literal["offer", "sold_out", "unverified", "no_history"]
+SummarySort = Literal["price_asc", "price_desc", "drop_pct", "near_low_30d", "name"]
+
+
 class ProductSummaryItem(APIModel):
     product: Product
-    state: Literal["offer", "sold_out", "unverified", "no_history"]
+    state: SummaryState
     run_id: int | None
     best_price: Price | None
     previous_best_price: Price | None
@@ -258,8 +262,18 @@ class ProductSummaryItem(APIModel):
 
 class ProductSummaryResponse(APIModel):
     items: tuple[ProductSummaryItem, ...]
+    total_count: Count = Field(description="Filtreden önce bütün etkin ürün sayısı")
+    filtered_count: Count = Field(
+        description="Filtreden geçen ürün sayısı (sayfalamadan önce)"
+    )
     generated_at: UTCDateTime
     currency: Literal["TRY"] = "TRY"
+
+    @model_validator(mode="after")
+    def consistent_counts(self):
+        if not len(self.items) <= self.filtered_count <= self.total_count:
+            raise ValueError("Özet sayıları tutarsız")
+        return self
 
 
 class ErrorCodeCount(APIModel):

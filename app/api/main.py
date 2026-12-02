@@ -16,7 +16,12 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
 
 from app.api import database
-from app.api.models import product_response, products_summary_response, runs_response
+from app.api.models import (
+    SummaryQuery,
+    product_response,
+    products_summary_response,
+    runs_response,
+)
 from app.api.schemas import (
     ErrorDetail,
     ErrorResponse,
@@ -27,6 +32,8 @@ from app.api.schemas import (
     ProductSummaryResponse,
     RunsResponse,
     StatusResponse,
+    SummarySort,
+    SummaryState,
 )
 from app.contracts import Product, utc_now
 from app.database import read
@@ -41,6 +48,64 @@ Days = Annotated[
 RunLimit = Annotated[
     int,
     Query(ge=1, le=100, description="Listelenecek en son toplama turu sayısı (1–100)"),
+]
+SearchText = Annotated[
+    str | None,
+    Query(
+        min_length=1,
+        max_length=64,
+        description=(
+            "Marka, model ve kapasitede arama; boşlukla ayrılan her kelime "
+            "bulunmalı (büyük/küçük harf ve Türkçe I/İ/ı farkı yok sayılır)"
+        ),
+    ),
+]
+BrandFilter = Annotated[
+    str | None,
+    Query(min_length=1, max_length=64, description="Marka (büyük/küçük harf duyarsız)"),
+]
+StorageFilter = Annotated[
+    int | None,
+    Query(ge=1, le=65536, description="Depolama kapasitesi (GB)"),
+]
+StateFilter = Annotated[
+    SummaryState | None,
+    Query(description="Ürünün son tur durumu"),
+]
+PlatformFilter = Annotated[
+    str | None,
+    Query(
+        pattern=r"^[a-z][a-z0-9_]*$",
+        max_length=32,
+        description="En ucuz teklifin platform anahtarı (ör. trendyol, hepsiburada)",
+    ),
+]
+PriceFilter = Annotated[
+    int | None,
+    Query(
+        ge=1,
+        le=10**12,
+        description="En ucuz fiyat sınırı, TRY kuruş (fiyatı olmayan ürün dışlanır)",
+    ),
+]
+SortOrder = Annotated[
+    SummarySort | None,
+    Query(
+        description=(
+            "Sıralama: price_asc/price_desc (en ucuz fiyat), drop_pct "
+            "(karşılaştırılabilir değişim, en çok düşen önce), near_low_30d "
+            "(30 günlük dibe oranla en yakın önce), name (marka, model, kapasite). "
+            "Verilmezse katalog sırası; değeri olmayanlar sona gider."
+        )
+    ),
+]
+PageLimit = Annotated[
+    int | None,
+    Query(ge=1, le=100, description="Sayfadaki en çok ürün (1–100); verilmezse tümü"),
+]
+PageOffset = Annotated[
+    int,
+    Query(ge=0, le=10000, description="Atlanacak ürün sayısı (sayfalama)"),
 ]
 ProductKey = Annotated[
     str,
@@ -283,13 +348,46 @@ def create_app() -> FastAPI:
         summary="Katalog fiyat ve durum özeti",
         description=(
             "Tüm etkin telefonların güncel fiyat, karşılaştırılabilir değişim, "
-            "30 günlük tam kapsamlı dip ve durum özetini tek sorguda döndürür."
+            "30 günlük tam kapsamlı dip ve durum özetini tek sorguda döndürür. "
+            "İsteğe bağlı arama, filtre, sıralama ve sayfalama uygulanabilir; "
+            "parametresiz istek bütün etkin ürünleri katalog sırasıyla verir."
         ),
     )
-    def products_summary(request: Request) -> ProductSummaryResponse:
+    def products_summary(
+        request: Request,
+        q: SearchText = None,
+        brand: BrandFilter = None,
+        storage_gb: StorageFilter = None,
+        state: StateFilter = None,
+        platform: PlatformFilter = None,
+        min_price: PriceFilter = None,
+        max_price: PriceFilter = None,
+        sort: SortOrder = None,
+        limit: PageLimit = None,
+        offset: PageOffset = 0,
+    ) -> ProductSummaryResponse | JSONResponse:
+        if min_price is not None and max_price is not None and min_price > max_price:
+            return error_response(
+                422,
+                "invalid_request",
+                "İstek parametreleri geçersiz.",
+                request_id=_request_id(request),
+            )
+        query = SummaryQuery(
+            q=q,
+            brand=brand,
+            storage_gb=storage_gb,
+            state=state,
+            platform=platform,
+            min_price=min_price,
+            max_price=max_price,
+            sort=sort,
+            limit=limit,
+            offset=offset,
+        )
         with ready_connection(request) as conn:
             rows = read.read_products_summary(conn)
-        return products_summary_response(rows, utc_now())
+        return products_summary_response(rows, utc_now(), query)
 
     @app.get(
         "/api/v1/runs",

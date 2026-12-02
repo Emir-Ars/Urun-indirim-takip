@@ -703,6 +703,8 @@ def test_products_summary_and_runs_client_validation():
                 "url": "https://www.trendyol.com/apple/phone-p-1",
             }
         ],
+        "total_count": 1,
+        "filtered_count": 1,
         "generated_at": AT,
         "currency": "TRY",
     }
