@@ -1441,9 +1441,21 @@ düzeyine çıkarsa sorguya taşınması gerekir. Geçersiz parametre, havuzdan
 bağlantı alınmadan `422 invalid_request` verir.
 Okuma katmanının son kayıtlı veriden açtığı, sınırları dahil aralıklar korunur.
 Adresler/cevap modelleri `/docs` ve `/openapi.json` üzerinden belgelenir.
-Önbellek yoktur; bütün cevaplar `Cache-Control: no-store`,
-`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+Bütün cevaplar `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
 `Referrer-Policy: no-referrer` ve `X-Request-ID` başlıklarını taşır.
+Sunucu tarafında önbellek yoktur; her istek veritabanını okur.
+
+Koşullu GET: başarılı (`200`, JSON) `GET /api/v1/*` cevapları zayıf `ETag`
+(`W/"<32 hex>"`) ve `Cache-Control: no-cache` alır. ETag, istek anına bağlı
+`generated_at` ve `price_age_seconds` alanları (iç içe olanlar dahil)
+çıkarılmış gövdenin sıralı JSON'unun SHA-256 özetidir; `is_stale` dahil
+diğer her alan değişince ETag değişir. İstek `If-None-Match` ile aynı
+değeri (`W/` öneki yok sayılır, virgüllü liste ve `*` desteklenir)
+gönderirse gövdesiz `304` döner; ETag, güvenlik başlıkları ve yeni
+`X-Request-ID` korunur. `304`te istemci ilk gövdeyi kullandığı için fiyat
+yaşı `checked_at` ile istemci saatinden hesaplanmalıdır. Hata cevapları,
+`/health`, `/livez` ve `/docs` `Cache-Control: no-store` kalır ve ETag almaz.
+Streamlit istemcisi `If-None-Match` göndermez; davranışı değişmez.
 Sunucu tarafı 500/503 hataları parola veya SQL içermeden yapılandırılmış
 (`request_id`, durum, hata kodu, istisna türü) olarak loglanır.
 `product_key` yolu desen (`^[a-z][a-z0-9_]*$`, en çok 128 karakter) ile

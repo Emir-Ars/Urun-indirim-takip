@@ -85,7 +85,7 @@ def test_local_endpoint_needs_no_database(stub, monkeypatch):
     monkeypatch.delenv(MANIFEST_ENV, raising=False)
     response = client.get(URL)
     assert response.status_code == 200
-    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["Cache-Control"] == "no-cache"
     assert len(response.headers["X-Request-ID"]) == 12
     body = response.json()
     assert {key: value for key, value in body.items() if key != "generated_at"} == {

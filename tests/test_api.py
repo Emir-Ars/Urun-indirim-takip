@@ -301,7 +301,7 @@ def test_product_uses_its_own_completed_run_and_filters_internal_text(client, wo
     assert status["completed"]["run_id"] == other
     assert "note" not in status["running"]
     assert body["currency"] == "TRY"
-    assert client.get(PATHS[3]).headers["Cache-Control"] == "no-store"
+    assert client.get(PATHS[3]).headers["Cache-Control"] == "no-cache"
 
 
 @pytest.mark.parametrize(
@@ -670,7 +670,7 @@ def test_products_summary_returns_comparable_deltas_and_30d_low(client, world):
     )
     response = client.get("/api/v1/products/summary")
     assert response.status_code == 200
-    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["Cache-Control"] == "no-cache"
     body = response.json()
     assert body["currency"] == "TRY"
     by_key = {item["product"]["product_key"]: item for item in body["items"]}
@@ -800,7 +800,7 @@ def test_overview_reads_counts_opportunities_and_last_run(client, world):
     )
     response = client.get("/api/v1/overview")
     assert response.status_code == 200
-    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["Cache-Control"] == "no-cache"
     body = response.json()
     assert body["counts"] == {
         "total": 2,
@@ -968,7 +968,7 @@ def test_recent_runs_aggregates_outcomes_and_hides_internal_notes(client, world)
     )
     response = client.get("/api/v1/runs", params={"limit": 5})
     assert response.status_code == 200
-    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["Cache-Control"] == "no-cache"
     assert "private" not in response.text
     runs_list = response.json()["runs"]
     assert [r["run_id"] for r in runs_list] == [second, first]

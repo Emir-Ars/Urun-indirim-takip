@@ -1,6 +1,6 @@
 # Akıllı Telefon İndirim Takip ve Tahmin Sistemi — Proje Planı
 
-Son güncelleme: 30 Kasım 2026.
+Son güncelleme: 2 Aralık 2026.
 
 Bu belge **kararların, aşama durumunun ve sıradaki işin** tek kaynağıdır ve
 kısa tutulur. Diğer bilgiler şuralardadır:
@@ -159,8 +159,10 @@ Ayrıntılı kurallar: [teknik rehber, Kimlik kuralları](docs/teknik.md#kimlik-
   ortak dosya kilidini (`data/scrape.lock`) paylaşır; aynı anda iki süreç siteye gitmez.
 - Yerel API ve ekran: yalnız bu bilgisayarda (`127.0.0.1`); API ayrı salt okunur
   veritabanı hesabıyla (`API_DATABASE_URL`, `fiyat_takip_api`) 1–4 bağlantılık
-  havuzdan okur; arayüz veritabanına doğrudan bağlanmaz. Önbellek yoktur,
-  ekran 30 sn'de bir yenilenir, 18 saatten eski fiyat uyarılır.
+  havuzdan okur; arayüz veritabanına doğrudan bağlanmaz. Sunucu tarafında
+  önbellek yoktur; başarılı `/api/v1` cevapları zayıf ETag ve
+  `Cache-Control: no-cache` ile koşullu GET'e (`304`) izin verir (2 Aralık).
+  Ekran 30 sn'de bir yenilenir, 18 saatten eski fiyat uyarılır.
 
 ### Fiyat ve stok
 
@@ -308,6 +310,7 @@ açık işler [güncel takip tablosundadır](#güncel-takip-tablosu).
 | 30 Kasım | Belge bütçesini korumak için `docs/teknik.md` içindeki ML ve Docker teknik bölümleri `docs/ml_teknik.md` ve `docs/docker_teknik.md` alt rehberlerine ayrılır; belge boyutu, aktif yerel Markdown bağlantıları ve `.ps1` UTF-8 BOM denetimi `tools/doc_check.py` ile otomatikleştirilir. | `docs/teknik.md` 199.886 bayt ile 200 KB sınırına dayanmıştı; yeni geliştirmelerin belgelenmesi ve kırık bağlantı/BOM koruması için alt rehber ve otomatik denetim gerekiyordu. Kullanıcı onaylı profesyonelleştirme planı (Faz 0, Adım 0.1). |
 | 30 Kasım | Faz 0 Adım 0.3 onaylandı. Uyarı yönetimi ve ortak ML hazırlığı test katmanında uygulanır. | Yapay verideki sınıf yetersizliğini gidermek ve dondurulmuş modeli koruyarak tekrar eden deney süresini azaltmak. |
 | 2 Aralık | Sunum öncesi Modern Web Arayüzü ve Backend v2 planı ([docs/modern_web_gelistirme_plani.md](docs/modern_web_gelistirme_plani.md)) onaylandı: tek repo (`web/`), React 19 + TypeScript + Vite + Tailwind + TanStack Query + Apache ECharts, ana ekran yeni Web (`8503`), Streamlit yedek komut olarak kalır; `006_query_indexes.sql` sunum sonrasına ertelendi; 30 Kasım'dan beri 404 veren 48 Hepsiburada sayfası 6 Aralık Pazar haftalık kontrolüne kadar izlenir. | Kullanıcı seçimi: teknik ekip sunumunda Streamlit yerine modern web uygulaması ve güçlü FastAPI–frontend iletişimi sunmak; mevcut veri toplama, ML dondurması (5 Ocak 2027) ve canlı DB şeması korunur. |
+| 2 Aralık | Faz A Adım A.2 planı onaylandı: başarılı `GET /api/v1/*` cevapları `no-store` yerine zayıf `ETag` + `Cache-Control: no-cache` alır (ETag `generated_at` ve `price_age_seconds` dışındaki içerikten); hata ve sağlık cevapları `no-store` kalır. API'ye geliştirme CORS'u eklenmez, Faz B'de Vite `server.proxy` kullanılır. OpenAPI sözleşme denetimi A.2.3'te CI'a eklenir. 9 Ekim kararındaki "önbellek yok" sunucu tarafı için sürer. | Tarayıcı her kullanımda tazeliği sorar, bayat veri gösterilmez; bu iki alan her istekte değiştiği için güçlü ETag hiç `304` vermezdi. Proxy, geliştirmeyi Faz C gateway'i gibi tek kaynaklı yapar ve API'ye ek ayar/saldırı yüzeyi eklemez. Kullanıcı seçimi. |
 
 **ML kararlarının güncelliği:** 28 Ekim ve 2 Kasım satırlarındaki yeniden
 kalibrasyon seçeneği, mevcut dondurulan model için 4 Kasım kararıyla

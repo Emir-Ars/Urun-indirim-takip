@@ -16,7 +16,7 @@ from psycopg_pool import PoolClosed, PoolTimeout, TooManyRequests
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
 
-from app.api import database
+from app.api import caching, database
 from app.api.models import (
     SummaryQuery,
     compare_response,
@@ -239,7 +239,10 @@ def create_app() -> FastAPI:
             "Trendyol ve Hepsiburada'dan toplanmış akıllı telefon fiyat geçmişini, "
             "istatistikleri ve onaylı tahmin kayıtlarını sunan yerel, salt okunur API. "
             "Bütün parasal değerler TRY kuruş cinsinden tam sayıdır "
-            "(ör. 5724900 = 57.249,00 TL); zaman damgaları UTC'dir."
+            "(ör. 5724900 = 57.249,00 TL); zaman damgaları UTC'dir. "
+            "Başarılı `GET /api/v1/*` cevapları zayıf `ETag` ve "
+            "`Cache-Control: no-cache` taşır; aynı değer `If-None-Match` ile "
+            "gönderilirse veri değişmediyse gövdesiz `304` döner."
         ),
         openapi_tags=OPENAPI_TAGS,
         lifespan=lifespan,
@@ -253,10 +256,13 @@ def create_app() -> FastAPI:
         req_id = uuid.uuid4().hex[:12]
         request.state.request_id = req_id
         started = time.perf_counter()
-        response = await call_next(request)
+        response = await caching.revalidate(request, await call_next(request))
         duration_ms = round((time.perf_counter() - started) * 1000, 1)
         for header, value in SECURITY_HEADERS.items():
             response.headers[header] = value
+        if "etag" in response.headers:
+            # Tarayıcı kopyayı saklayabilir ama her kullanımdan önce sormak zorundadır.
+            response.headers["Cache-Control"] = caching.REVALIDATE
         response.headers["X-Request-ID"] = req_id
         logger.info(
             "api_request request_id=%s method=%s path=%s status=%d duration_ms=%.1f",

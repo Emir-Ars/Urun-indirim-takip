@@ -276,7 +276,7 @@ def test_stored_record_and_source_reach_real_api_client_and_card_without_model(
         assert value in messages(app)
     response = client.get(f"/api/v1/products/{KEY}/prediction")
     assert (
-        response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
+        response.status_code == 200 and response.headers["Cache-Control"] == "no-cache"
     )
     payload = response.json()
     assert payload["state"] == "available"

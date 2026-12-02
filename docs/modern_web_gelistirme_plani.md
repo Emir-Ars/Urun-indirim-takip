@@ -66,14 +66,14 @@ Her alt adım bağımsız uygulanacak; her adım öncesi kapsam açıklanacak, s
   4. `GET /api/v1/delivery`: Docker teslim bilgisini (`captured_at`, `prepared_at`, `code_commit`, kısa `bundle_sha256`, `mode: "delivery" | "local"`) API'den döndüren uç — böylece web arayüzü hiçbir zaman sunucu dosya sistemini okumaz.
 - **Doğrulama:** `tests/test_api.py`, `tests/test_database_read.py` yeni uç + sınır/geçersiz parametre testleri (`skipped = 0`), `black`, `flake8`.
 
-#### Adım A.2 — HTTP Önbellekleme (`ETag`), Metrik Özeti, Dev CORS ve OpenAPI Sözleşme Otomasyonu
+#### Adım A.2 — HTTP Önbellekleme (`ETag`), Metrik Özeti ve OpenAPI Sözleşme Otomasyonu
 - **Sorun:** Fiyat verileri günde 2 kez değişiyor; modern web arayüzünün sayfa geçişlerinde aynı veriyi tekrar tekrar JSON olarak indirmesi gereksiz. Ayrıca frontend TypeScript tiplerinin backend Pydantic şemasından kopmaması için otomatik sözleşme denetimi gerekiyor.
-- **Yapılacaklar (`app/api/main.py`, `app/api/metrics.py`, `tools/export_openapi.py`):**
-  1. **Güçlü `ETag` / `If-None-Match` (`304 Not Modified`):** Salt okunur `GET /api/v1/*` yanıtlarında içerik hash'ine dayalı `ETag` ve `Cache-Control: no-cache` desteği (tarayıcı her seferinde tazeliği sorar, veri değişmediyse 0 byte gövdeyle anında `304` alır — taze veri garantisi bozulmaz).
-  2. **Uygulama içi salt okunur metrik özeti (`GET /api/v1/metrics`):** Süreç açılışından beri toplam istek sayısı, `2xx`/`4xx`/`5xx` dağılımı, uç bazında ortalama ve `p95` yanıt süresi (ms), `304` isabet oranı (sır/IP/parametre tutmaz, bellek içi sabit boyutlu halka tampon).
-  3. **Kontrollü geliştirici CORS:** Yalnız `API_DEV_CORS=1` ortam değişkeni açıkken `http://localhost:5173` ve `http://127.0.0.1:5173` adreslerine `GET` izni verir; varsayılan ve Docker üretiminde tamamen kapalıdır.
-  4. **OpenAPI Sözleşme Aracı (`tools/export_openapi.py`):** `create_app().openapi()` şemasını deterministik olarak `web/openapi.json` (veya kontrol modunda `--check`) ile karşılaştırır; backend şeması değişip frontend güncellenmezse CI uyarır.
-- **Doğrulama:** `ETag` `200 → 304`, metrik, dev CORS kapalı/açık testleri + tüm Python test paketi.
+- **Yapılacaklar (`app/api/caching.py`, `app/api/metrics.py`, `tools/export_openapi.py`; 2 Aralık kararıyla üç alt adım):**
+  1. **A.2.1 — Zayıf `ETag` / `If-None-Match` (`304 Not Modified`):** Başarılı `GET /api/v1/*` JSON yanıtlarında, istek anına bağlı `generated_at` ve `price_age_seconds` alanları çıkarılmış içeriğin SHA-256 özetinden zayıf `ETag` (`W/"…"`) ve `Cache-Control: no-cache` (tarayıcı her seferinde tazeliği sorar, veri değişmediyse gövdesiz `304` alır). Bu alanlar her istekte değiştiği için bayt eşliği iddia eden güçlü ETag kullanılmaz. Hata, `/health` ve `/livez` cevapları `no-store` kalır; sunucu tarafında önbellek yoktur, her istek veritabanını okur.
+  2. **A.2.2 — Uygulama içi salt okunur metrik özeti (`GET /api/v1/metrics`):** Süreç açılışından beri toplam istek sayısı, `2xx`/`3xx`/`4xx`/`5xx` dağılımı, uç şablonu bazında son 500 isteğin ortalama ve `p95` yanıt süresi (ms), `304` isabet oranı (sır/IP/parametre/ürün anahtarı tutmaz, bellek içi sabit boyutlu halka tampon; metrik ucu kendini saymaz).
+  3. **A.2.3 — OpenAPI Sözleşme Aracı (`tools/export_openapi.py`):** `create_app().openapi()` şemasını deterministik olarak `web/openapi.json` dosyasına yazar; `--check` modunda karşılaştırır. Denetim CI `test` işine şimdiden eklenir; backend şeması değişip frontend güncellenmezse CI kırılır.
+  - **Dev CORS kaldırıldı (2 Aralık kararı):** API'ye CORS eklenmez. Faz B'de Vite geliştirme sunucusunun `server.proxy` ayarı `/api`, `/health`, `/livez` isteklerini `127.0.0.1:8000`'e iletir; geliştirme de Faz C'deki gateway gibi tek kaynaktan (same-origin) çalışır.
+- **Doğrulama:** `ETag` `200 → 304` ve veri değişince yeni `ETag`, metrik ve sözleşme aracı testleri + tüm Python test paketi.
 
 ---
 
@@ -83,7 +83,8 @@ Her alt adım bağımsız uygulanacak; her adım öncesi kapsam açıklanacak, s
 #### Adım B.1 — `web/` Proje İskeleti, Tasarım Sistemi ve Tip Güvenli API Katmanı
 - **Yapılacaklar (`web/`):**
   - Vite + React 19 + TypeScript (`strict: true`), Tailwind CSS v4, React Router v7, TanStack Query v5, Lucide ikon seti, Vitest + Testing Library.
-  - **Sözleşme güvenceli API istemcisi (`web/src/api/`):** OpenAPI şemasından üretilen `types.ts` + merkezi `apiFetch` (hata kodu ayrıştırma, `X-Request-ID` yakalama, zaman aşımı, otomatik 30 sn arka plan yenileme).
+  - **Sözleşme güvenceli API istemcisi (`web/src/api/`):** OpenAPI şemasından üretilen `types.ts` + merkezi `apiFetch` (hata kodu ayrıştırma, `X-Request-ID` yakalama, zaman aşımı, otomatik 30 sn arka plan yenileme). Geliştirmede API'ye Vite `server.proxy` ile aynı kaynaktan gidilir (CORS yok).
+  - **Tazelik:** `304` cevabında tarayıcı ilk gövdeyi yeniden kullandığından fiyat yaşı `price_age_seconds` alanından değil, `checked_at` zamanı ile istemci saatinden hesaplanır.
   - **Türkçe biçimleme ve alan yardımcıları (`web/src/lib/format.ts`):** Kuruş → `57.249 TL`, `%` fark rozeti, İstanbul zaman dilimi, göreli zaman ("3 saat önce"), UTF-8 BOM CSV dışa aktarma.
   - **Modern tasarım sistemi & layout:**
     - Temiz fintech/fiyat-analitiği estetiği (`tabular-nums` sayısal hizalama, yumuşak kart sınırları, yüksek kontrast),
