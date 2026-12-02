@@ -168,6 +168,8 @@ için kapsam kararı [plandadır](proje_plani.md#ml-ikincil-hedeflerinin-kapsam�
 | Belge | İçerik |
 |---|---|
 | [Proje planı](proje_plani.md) | Kararlar, ilerleme ve sıradaki iş |
+| [Mimari özet](docs/mimari.md) ve [mimari karar kayıtları](docs/adr/) | Veri akışı, kaynak ve teslim kopyası, altı temel kararın gerekçesi |
+| [Teknik ekip için sunum ve demo rehberi](docs/sunum_demo_rehberi.md) | Beş dakikalık hazırlık, 15 dakikalık Docker demosu ve jüri soruları |
 | [Teslim rehberi](docs/teslim.md) | İlk hazırlık, açılış, veri yenileme ve geri dönüş |
 | [Teknik rehber](docs/teknik.md) | Kurulum, komutlar, kurallar ve sınırlar |
 | [ML teknik rehberi](docs/ml_teknik.md) | ML hazırlığı, dondurma, gölge tahmin ve gösterim onayı |
@@ -175,3 +177,13 @@ için kapsam kararı [plandadır](proje_plani.md#ml-ikincil-hedeflerinin-kapsam�
 | [Geliştirme geçmişi](docs/gecmis.md) | Adımlar, commit ve CI sonuçları |
 | [Çalışma kuralları](AGENTS.md) | Projede uygulanan ortak kurallar |
 | [Arşiv](docs/arsiv/) | Önceki belge sürümleri ve tarihli incelemeler |
+
+### Sunumdan iki örnek
+
+**Tahmin kartı.** Test ekranından alınan bu görüntü, gösterim kapalıyken kullanıcının hangi açıklamayı gördüğünü gösterir.
+
+![Test ekranında indirim olasılığı kartı ve 5 Ocak değerlendirmesini bekleme gerekçesi](docs/gorseller/tahmin-karti-kapali.png)
+
+**Güvenilirlik grafiği.** Bu örnekteki noktalar yapay test verisidir. Her nokta, benzer olasılık verilen bir grupta ortalama tahmini gerçekleşen düşüş oranıyla karşılaştırır.
+
+![Yapay örnekte tahmin ve gerçekleşen oranlar, düşük destekli gruplar ve her grubun örnek sayısı](docs/gorseller/guvenilirlik-yapay.svg)
