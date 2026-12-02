@@ -165,6 +165,8 @@ def test_openapi_describes_routes_models_and_parameter_bounds(stub):
     assert set(spec["paths"]) == set(PATHS[:3]) | {
         "/livez",
         "/api/v1/products/summary",
+        "/api/v1/overview",
+        "/api/v1/compare",
         "/api/v1/runs",
         "/api/v1/products/{product_key}",
         "/api/v1/products/{product_key}/prediction",
@@ -204,6 +206,19 @@ def test_openapi_describes_routes_models_and_parameter_bounds(stub):
         "properties"
     ]
     assert {"total_count", "filtered_count"} <= set(summary_properties)
+    compare_params = {
+        entry["name"]: entry
+        for entry in spec["paths"]["/api/v1/compare"]["get"]["parameters"]
+    }
+    assert compare_params["keys"]["required"] is True
+    assert compare_params["history_days"]["schema"]["default"] == 30
+    assert compare_params["cimri_days"]["schema"]["default"] == 90
+    assert (
+        spec["components"]["schemas"]["CompareResponse"]["properties"]["items"][
+            "maxItems"
+        ]
+        == 4
+    )
     runs_params = {
         entry["name"]: entry["schema"]
         for entry in spec["paths"]["/api/v1/runs"]["get"]["parameters"]
@@ -759,6 +774,185 @@ def test_summary_query_reaches_selection_and_parameterless_call_is_unchanged(
     assert [item["product"]["product_id"] for item in page["items"]] == [2]
     assert (page["filtered_count"], page["total_count"]) == (2, 5)
     assert pool.borrowed == 2
+
+
+def test_overview_reads_counts_opportunities_and_last_run(client, world):
+    add_run(
+        world,
+        START,
+        {
+            "a": ("offer", 20000),
+            "b": ("offer", 22000),
+            "c": "sold_out",
+            "d": ("offer", 30000),
+        },
+    )
+    last = add_run(
+        world,
+        START + timedelta(hours=12),
+        {
+            "a": ("offer", 18000),
+            "b": ("offer", 21000),
+            "c": "sold_out",
+            "d": "sold_out",
+        },
+    )
+    response = client.get("/api/v1/overview")
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    body = response.json()
+    assert body["counts"] == {
+        "total": 2,
+        "offer": 1,
+        "sold_out": 1,
+        "unverified": 0,
+        "no_history": 0,
+        "stale": 1,
+    }
+    assert body["brands"] == [
+        {"brand": "Apple", "products": 1, "offers": 1},
+        {"brand": "Samsung", "products": 1, "offers": 0},
+    ]
+    assert body["platform_leaders"] == [
+        {"platform": "trendyol", "platform_name": "Trendyol", "products": 1}
+    ]
+    assert [item["product"]["product_key"] for item in body["top_drops"]] == [KEY]
+    assert body["top_drops"][0]["price_change_pct"] == -10.0
+    assert [item["product"]["product_key"] for item in body["near_low"]] == [KEY]
+    assert body["last_run"]["run_id"] == last
+    assert body["last_run"]["sold_out_count"] == 2
+    assert "Yerel test" not in response.text
+
+
+def test_overview_summary_and_last_run_come_from_one_snapshot(
+    client, world, monkeypatch
+):
+    previous = add_run(world, START, {"a": ("offer", 10000), "d": "sold_out"})
+    newer = add_run(
+        world,
+        START + timedelta(hours=12),
+        {"a": ("offer", 9000), "d": "sold_out"},
+        status="running",
+    )
+    original = read._rows
+    changed = False
+
+    def rows(conn, query, params=()):
+        nonlocal changed
+        result = original(conn, query, params)
+        if not changed and query == read._SUMMARY_QUERY:
+            changed = True
+            close_run(world, newer, START + timedelta(hours=12))
+        return result
+
+    monkeypatch.setattr(read, "_rows", rows)
+    first = client.get("/api/v1/overview").json()
+    assert first["top_drops"] == []
+    assert first["last_run"]["run_id"] == newer
+    assert first["last_run"]["status"] == "running"
+    second = client.get("/api/v1/overview").json()
+    assert second["last_run"]["status"] == "completed"
+    assert second["top_drops"][0]["run_id"] == newer
+    assert previous < newer
+
+
+def test_compare_returns_products_in_requested_order_from_one_snapshot(
+    client, world, monkeypatch
+):
+    previous = add_run(world, START, {"a": ("offer", 10000), "d": ("offer", 30000)})
+    newer = add_run(
+        world,
+        START + timedelta(hours=12),
+        {"a": ("offer", 9000), "d": ("offer", 29000)},
+        status="running",
+    )
+    original = read._rows
+    changed = False
+
+    def rows(conn, query, params=()):
+        nonlocal changed
+        result = original(conn, query, params)
+        if not changed and query.startswith(read._PRODUCT_QUERY):
+            changed = True
+            close_run(world, newer, START + timedelta(hours=12))
+        return result
+
+    monkeypatch.setattr(read, "_rows", rows)
+    params = {"keys": f"samsung_s24_256gb,{KEY}"}
+    first = client.get("/api/v1/compare", params=params)
+    assert first.status_code == 200
+    body = first.json()
+    assert [item["product"]["product_key"] for item in body["items"]] == [
+        "samsung_s24_256gb",
+        KEY,
+    ]
+    # İlk ürün okunduktan sonra tur kapandı; ikinci ürün yine aynı anı görür.
+    assert [item["current"]["run_id"] for item in body["items"]] == [
+        previous,
+        previous,
+    ]
+    assert {item["generated_at"] for item in body["items"]} == {body["generated_at"]}
+    second = client.get("/api/v1/compare", params=params).json()
+    assert [item["current"]["run_id"] for item in second["items"]] == [newer, newer]
+    assert [item["best_offer"]["current_price"] for item in second["items"]] == [
+        29000,
+        9000,
+    ]
+
+
+def test_compare_reports_unknown_product_and_reads_passive_ones(client, world):
+    add_run(world, START, {"a": ("offer", 10000), "e": ("offer", 5000)})
+    missing = client.get("/api/v1/compare", params={"keys": f"{KEY},nokia_x_64gb"})
+    assert_error(missing, 404, "product_not_found")
+    assert "nokia_x_64gb" in missing.json()["detail"]["message"]
+    passive = client.get(
+        "/api/v1/compare", params={"keys": f"{KEY},poco_x6_pro_512gb"}
+    ).json()
+    assert passive["items"][1]["product"]["active"] is False
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {},
+        {"keys": KEY},
+        {"keys": f"{KEY},{KEY}"},
+        {"keys": "a,b,c,d,e"},
+        {"keys": "a,B"},
+        {"keys": "a,,b"},
+        {"keys": "a,b", "history_days": "0"},
+        {"keys": "a,b", "cimri_days": "367"},
+    ],
+)
+def test_invalid_compare_request_is_rejected_without_borrowing(stub, params):
+    pool, client = stub
+    assert_error(client.get("/api/v1/compare", params=params), 422, "invalid_request")
+    assert pool.borrowed == 0
+
+
+def test_compare_defaults_reach_the_reader_in_one_call(stub, monkeypatch):
+    pool, client = stub
+    calls = []
+
+    def lookup(conn, keys, history_days, cimri_days):
+        calls.append((keys, history_days, cimri_days))
+        return tuple(None for _ in keys)
+
+    monkeypatch.setattr(read, "read_products", lookup)
+    assert_error(
+        client.get("/api/v1/compare", params={"keys": "b,a"}), 404, "product_not_found"
+    )
+    client.get("/api/v1/compare", params={"keys": "a,b,c", "cimri_days": 366})
+    assert calls == [(("b", "a"), 30, 90), (("a", "b", "c"), 30, 366)]
+    assert pool.borrowed == 2
+
+
+def test_empty_overview_from_stub_is_valid(stub):
+    pool, client = stub
+    body = client.get("/api/v1/overview").json()
+    assert body["counts"]["total"] == 0
+    assert body["last_run"] is None
+    assert pool.borrowed == 1
 
 
 def test_recent_runs_aggregates_outcomes_and_hides_internal_notes(client, world):

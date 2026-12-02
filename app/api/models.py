@@ -1,17 +1,25 @@
 """Veritabanı görüntüsünü ortak API cevabına dönüştürür."""
 
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import unicodedata
 
 from app.api.schemas import (
+    CompareResponse,
+    OverviewResponse,
     ProductResponse,
     ProductSummaryResponse,
     RunsResponse,
     SummarySort,
     SummaryState,
 )
-from app.database.read import ProductSnapshot, ProductSummaryRow, RunSummaryRow
+from app.database.read import (
+    OverviewSnapshot,
+    ProductSnapshot,
+    ProductSummaryRow,
+    RunSummaryRow,
+)
 from app.price_statistics import calculate_statistics
 
 STALE_AFTER = timedelta(hours=18)
@@ -146,11 +154,9 @@ def product_response(
     )
 
 
-def products_summary_response(
-    rows: tuple[ProductSummaryRow, ...],
-    generated_at: datetime,
-    query: SummaryQuery = SummaryQuery(),
-) -> ProductSummaryResponse:
+def _summary_items(
+    rows: tuple[ProductSummaryRow, ...], generated_at: datetime
+) -> list[dict]:
     items = []
     for row in rows:
         change_kurus = None
@@ -189,6 +195,15 @@ def products_summary_response(
                 "url": row.url,
             }
         )
+    return items
+
+
+def products_summary_response(
+    rows: tuple[ProductSummaryRow, ...],
+    generated_at: datetime,
+    query: SummaryQuery = SummaryQuery(),
+) -> ProductSummaryResponse:
+    items = _summary_items(rows, generated_at)
     page, filtered_count = select_summary_items(items, query)
     return ProductSummaryResponse.model_validate(
         {
@@ -201,34 +216,109 @@ def products_summary_response(
     )
 
 
+def _run_item(row: RunSummaryRow) -> dict:
+    duration = (
+        max(0.0, (row.finished_at - row.started_at).total_seconds())
+        if row.finished_at is not None
+        else None
+    )
+    return {
+        "run_id": row.run_id,
+        "trigger": row.trigger,
+        "status": row.status,
+        "started_at": row.started_at,
+        "finished_at": row.finished_at,
+        "duration_seconds": duration,
+        "planned_count": row.planned_count,
+        "offer_count": row.offer_count,
+        "sold_out_count": row.sold_out_count,
+        "error_count": row.error_count,
+        "unchecked_count": row.unchecked_count,
+        "error_codes": tuple(
+            {"code": code, "count": count} for code, count in row.error_codes
+        ),
+    }
+
+
 def runs_response(
     rows: tuple[RunSummaryRow, ...], generated_at: datetime
 ) -> RunsResponse:
-    runs = []
-    for row in rows:
-        duration = (
-            max(0.0, (row.finished_at - row.started_at).total_seconds())
-            if row.finished_at is not None
-            else None
-        )
-        runs.append(
-            {
-                "run_id": row.run_id,
-                "trigger": row.trigger,
-                "status": row.status,
-                "started_at": row.started_at,
-                "finished_at": row.finished_at,
-                "duration_seconds": duration,
-                "planned_count": row.planned_count,
-                "offer_count": row.offer_count,
-                "sold_out_count": row.sold_out_count,
-                "error_count": row.error_count,
-                "unchecked_count": row.unchecked_count,
-                "error_codes": tuple(
-                    {"code": code, "count": count} for code, count in row.error_codes
-                ),
-            }
-        )
     return RunsResponse.model_validate(
-        {"runs": tuple(runs), "generated_at": generated_at}
+        {"runs": tuple(_run_item(row) for row in rows), "generated_at": generated_at}
+    )
+
+
+OVERVIEW_LIST_SIZE = 5
+
+
+def overview_response(
+    snapshot: OverviewSnapshot, generated_at: datetime
+) -> OverviewResponse:
+    items = _summary_items(snapshot.summary, generated_at)
+    states = Counter(item["state"] for item in items)
+    brands: dict[str, list[int]] = {}
+    leaders: dict[tuple[str, str], int] = {}
+    for item in items:
+        counts = brands.setdefault(item["product"].brand, [0, 0])
+        counts[0] += 1
+        if item["state"] == "offer":
+            counts[1] += 1
+            key = (item["platform"], item["platform_name"])
+            leaders[key] = leaders.get(key, 0) + 1
+    drops = [
+        item
+        for item in items
+        if item["price_change_pct"] is not None and item["price_change_pct"] < 0
+    ]
+    drops.sort(key=_sort_key("drop_pct"))
+    near_low = [item for item in items if _near_low_ratio(item) is not None]
+    near_low.sort(key=_sort_key("near_low_30d"))
+    return OverviewResponse.model_validate(
+        {
+            "counts": {
+                "total": len(items),
+                "offer": states["offer"],
+                "sold_out": states["sold_out"],
+                "unverified": states["unverified"],
+                "no_history": states["no_history"],
+                "stale": sum(1 for item in items if item["is_stale"]),
+            },
+            # Çok üründen aza; eşitlikte ad sırası, böylece sıra her istekte aynı.
+            "brands": tuple(
+                {"brand": brand, "products": total, "offers": offers}
+                for brand, (total, offers) in sorted(
+                    brands.items(),
+                    key=lambda entry: (-entry[1][0], fold_text(entry[0])),
+                )
+            ),
+            "platform_leaders": tuple(
+                {"platform": platform, "platform_name": name, "products": count}
+                for (platform, name), count in sorted(
+                    leaders.items(), key=lambda entry: (-entry[1], entry[0][0])
+                )
+            ),
+            "top_drops": tuple(drops[:OVERVIEW_LIST_SIZE]),
+            "near_low": tuple(near_low[:OVERVIEW_LIST_SIZE]),
+            "last_run": (
+                _run_item(snapshot.last_run) if snapshot.last_run is not None else None
+            ),
+            "generated_at": generated_at,
+            "currency": "TRY",
+        }
+    )
+
+
+def compare_response(
+    snapshots: tuple[ProductSnapshot, ...], generated_at: datetime
+) -> CompareResponse:
+    # Bütün ürünler aynı generated_at ile hesaplanır; fiyat yaşı ve bayatlık
+    # aynı ana göre karşılaştırılır.
+    return CompareResponse.model_validate(
+        {
+            "items": tuple(
+                product_response(snapshot, generated_at) for snapshot in snapshots
+            ),
+            "generated_at": generated_at,
+            "currency": "TRY",
+        }
     )

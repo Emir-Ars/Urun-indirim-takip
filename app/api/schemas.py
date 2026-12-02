@@ -299,3 +299,66 @@ class RunSummaryItem(APIModel):
 class RunsResponse(APIModel):
     runs: tuple[RunSummaryItem, ...]
     generated_at: UTCDateTime
+
+
+class OverviewCounts(APIModel):
+    total: Count = Field(description="Etkin ürün sayısı")
+    offer: Count
+    sold_out: Count
+    unverified: Count
+    no_history: Count
+    stale: Count = Field(description="En ucuz fiyatı 18 saatten eski ürün sayısı")
+
+    @model_validator(mode="after")
+    def states_add_up(self):
+        states = self.offer + self.sold_out + self.unverified + self.no_history
+        if states != self.total or self.stale > self.offer:
+            raise ValueError("Durum sayıları toplamı tutmuyor")
+        return self
+
+
+class BrandCount(APIModel):
+    brand: str = Field(min_length=1)
+    products: Annotated[int, Field(gt=0)]
+    offers: Count = Field(description="Bu markada güncel teklifi olan ürün sayısı")
+
+
+class PlatformLeader(APIModel):
+    platform: str = Field(min_length=1)
+    platform_name: str = Field(min_length=1)
+    products: Annotated[int, Field(gt=0)] = Field(
+        description="En ucuz teklifin bu platformda olduğu ürün sayısı"
+    )
+
+
+class OverviewResponse(APIModel):
+    counts: OverviewCounts
+    brands: tuple[BrandCount, ...]
+    platform_leaders: tuple[PlatformLeader, ...]
+    top_drops: tuple[ProductSummaryItem, ...] = Field(
+        max_length=5,
+        description=(
+            "Önceki turla karşılaştırılabilir ve fiyatı düşen en çok 5 ürün "
+            "(en büyük yüzde düşüş önce)"
+        ),
+    )
+    near_low: tuple[ProductSummaryItem, ...] = Field(
+        max_length=5,
+        description="En ucuz fiyatı 30 günlük dibine oranla en yakın en çok 5 ürün",
+    )
+    last_run: RunSummaryItem | None
+    generated_at: UTCDateTime
+    currency: Literal["TRY"] = "TRY"
+
+
+class CompareResponse(APIModel):
+    items: tuple[ProductResponse, ...] = Field(min_length=2, max_length=4)
+    generated_at: UTCDateTime
+    currency: Literal["TRY"] = "TRY"
+
+    @model_validator(mode="after")
+    def distinct_products(self):
+        keys = [item.product.product_key for item in self.items]
+        if len(set(keys)) != len(keys):
+            raise ValueError("Karşılaştırmada aynı ürün iki kez olamaz")
+        return self

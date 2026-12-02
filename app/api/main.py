@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 import logging
+import re
 import time
 from typing import Annotated
 import uuid
@@ -18,15 +19,19 @@ from starlette.responses import JSONResponse, Response
 from app.api import database
 from app.api.models import (
     SummaryQuery,
+    compare_response,
+    overview_response,
     product_response,
     products_summary_response,
     runs_response,
 )
 from app.api.schemas import (
+    CompareResponse,
     ErrorDetail,
     ErrorResponse,
     HealthResponse,
     LivenessResponse,
+    OverviewResponse,
     PredictionResponse,
     ProductResponse,
     ProductSummaryResponse,
@@ -107,10 +112,22 @@ PageOffset = Annotated[
     int,
     Query(ge=0, le=10000, description="Atlanacak ürün sayısı (sayfalama)"),
 ]
+PRODUCT_KEY_PATTERN = r"^[a-z][a-z0-9_]*$"
+CompareKeys = Annotated[
+    str,
+    Query(
+        min_length=3,
+        max_length=4 * 128 + 3,
+        description=(
+            "Virgülle ayrılmış 2–4 farklı ürün anahtarı "
+            "(ör. apple_iphone_15_128gb,samsung_galaxy_s24_256gb)"
+        ),
+    ),
+]
 ProductKey = Annotated[
     str,
     Path(
-        pattern=r"^[a-z][a-z0-9_]*$",
+        pattern=PRODUCT_KEY_PATTERN,
         max_length=128,
         description="Ürün anahtarı (ör. apple_iphone_15_128gb)",
     ),
@@ -173,6 +190,20 @@ def ready_connection(request: Request) -> Iterator[psycopg.Connection]:
     with request.app.state.pool.connection() as conn:
         database.validate_readiness(conn)
         yield conn
+
+
+def parse_compare_keys(text: str) -> tuple[str, ...] | None:
+    """Karşılaştırma anahtarlarını ayırır; kural dışıysa None döner."""
+    keys = tuple(text.split(","))
+    if (
+        not 2 <= len(keys) <= 4
+        or len(set(keys)) != len(keys)
+        or any(
+            len(key) > 128 or not re.fullmatch(PRODUCT_KEY_PATTERN, key) for key in keys
+        )
+    ):
+        return None
+    return keys
 
 
 def _log_server_error(request: Request, status: int, code: str, exc: Exception) -> None:
@@ -388,6 +419,60 @@ def create_app() -> FastAPI:
         with ready_connection(request) as conn:
             rows = read.read_products_summary(conn)
         return products_summary_response(rows, utc_now(), query)
+
+    @app.get(
+        "/api/v1/overview",
+        response_model=OverviewResponse,
+        tags=["Ürünler"],
+        summary="Ana sayfa özeti: durumlar, markalar, fırsatlar ve son tur",
+        description=(
+            "Durum sayıları, marka dağılımı, platform fiyat liderliği, "
+            "karşılaştırılabilir en çok düşen 5 ürün, 30 günlük dibe en yakın "
+            "5 ürün ve son toplama turunu tek salt okunur işlemde döndürür."
+        ),
+    )
+    def overview(request: Request) -> OverviewResponse:
+        with ready_connection(request) as conn:
+            snapshot = read.read_overview(conn)
+        return overview_response(snapshot, utc_now())
+
+    @app.get(
+        "/api/v1/compare",
+        response_model=CompareResponse,
+        tags=["Ürünler"],
+        summary="2–4 telefonun aynı veri anından karşılaştırması",
+        description=(
+            "İstenen sırayla her telefonun ürün detayı cevabını döndürür; "
+            "bütün ürünler tek salt okunur işlemde okunur. Bilinmeyen ürün 404."
+        ),
+    )
+    def compare(
+        request: Request,
+        keys: CompareKeys,
+        history_days: Days = 30,
+        cimri_days: Days = 90,
+    ) -> CompareResponse | JSONResponse:
+        product_keys = parse_compare_keys(keys)
+        if product_keys is None:
+            return error_response(
+                422,
+                "invalid_request",
+                "İstek parametreleri geçersiz.",
+                request_id=_request_id(request),
+            )
+        with ready_connection(request) as conn:
+            snapshots = read.read_products(conn, product_keys, history_days, cimri_days)
+        missing = next(
+            (key for key, item in zip(product_keys, snapshots) if item is None), None
+        )
+        if missing is not None:
+            return error_response(
+                404,
+                "product_not_found",
+                f"Telefon bulunamadı: {missing}",
+                request_id=_request_id(request),
+            )
+        return compare_response(snapshots, utc_now())
 
     @app.get(
         "/api/v1/runs",

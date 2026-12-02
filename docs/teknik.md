@@ -1396,11 +1396,25 @@ toplama/keşif başlatmaz; tarama/tur kilidi almaz.
 | `/api/v1/status` | `running` ve son global `completed`; olmayan alan `null` |
 | `/api/v1/products` | Kimlik sırasıyla etkin ürün dizisi |
 | `/api/v1/products/summary` | Etkin ürünlerin tek sorguda güncel fiyat, karşılaştırılabilir fark, 30g tam kapsamlı dip ve durum özeti; isteğe bağlı arama/filtre/sıralama/sayfalama, `total_count` ve `filtered_count` |
+| `/api/v1/overview` | Ana sayfa özeti: durum sayıları (`stale` dahil), marka dağılımı, en ucuz teklif platformu liderliği, en çok düşen 5 ve 30g dibe en yakın 5 ürün, son tur (çalışan tur dahil); tek salt okunur işlem |
+| `/api/v1/compare` | `keys` ile 2–4 farklı ürünün istenen sırayla ürün cevabı; tek salt okunur işlem; bilinmeyen ürün 404 (mesajda anahtar) |
 | `/api/v1/runs` | Son `limit` (1–100, varsayılan 20) turun sayfa sonuç özetleri ve hata kodu dağılımı (`note` ve `error_message` hariç) |
 | `/api/v1/products/{product_key}` | Ürün cevabı; pasif ürün doğrudan okunabilir, bilinmeyen ürün 404 |
 | `/api/v1/products/{product_key}/prediction` | Ayrı kayıtlı tahmin cevabı; bilinmeyen ürün 404, doğrulanamayan dosya 503 |
 
 Ürün parametreleri `history_days=30` ve `cimri_days=366`; ikisi de 1–366.
+
+Genel bakış ve karşılaştırma uçları birden çok okumayı tek
+`REPEATABLE READ READ ONLY` işlemde yapar: okuma sırasında bir tur kapansa
+bile cevabın bütün parçaları aynı veri anını gösterir. Genel bakışta
+`top_drops` yalnız önceki turla karşılaştırılabilir ve yüzdesi negatif
+ürünleri, `near_low` yalnız fiyatı ve 30g dibi olan ürünleri en çok 5'er
+alır; sıralama özet ucundaki `drop_pct`/`near_low_30d` kuralıdır. Marka
+listesi ürün sayısına göre azalan, eşitlikte ada göre; platform liderliği
+yalnız teklifli ürünleri sayar. Karşılaştırmada `keys` virgülle ayrılır,
+boşluk/tekrar/biçim hatası bağlantı alınmadan 422 verir; parametreler
+`history_days=30`, `cimri_days=90` (1–366) ve bütün ürünlerin
+`generated_at` değeri aynıdır.
 
 Özet ucunun parametreleri isteğe bağlıdır; hiçbiri verilmezse bütün etkin
 ürünler katalog (`product_id`) sırasıyla döner:

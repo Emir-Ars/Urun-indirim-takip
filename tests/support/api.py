@@ -45,6 +45,12 @@ def stub(monkeypatch):
     monkeypatch.setattr(
         read, "read_run_status", lambda conn: read.RunStatus(None, None)
     )
+    monkeypatch.setattr(
+        read, "read_overview", lambda conn: read.OverviewSnapshot((), None)
+    )
+    monkeypatch.setattr(
+        read, "read_products", lambda conn, keys, *args: tuple(None for _ in keys)
+    )
     monkeypatch.setattr(read, "read_product", lambda *args: None)
     monkeypatch.setattr(read, "read_product_identity", lambda *args: None)
     with TestClient(main.create_app(), raise_server_exceptions=False) as client:

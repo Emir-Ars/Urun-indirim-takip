@@ -167,6 +167,12 @@ class RunSummaryRow:
     error_codes: tuple[tuple[str, int], ...]
 
 
+@dataclass(frozen=True)
+class OverviewSnapshot:
+    summary: tuple[ProductSummaryRow, ...]
+    last_run: RunSummaryRow | None
+
+
 _PRODUCT_QUERY = (
     "SELECT product_id, product_key, brand, model, storage_gb, active FROM products"
 )
@@ -332,39 +338,43 @@ def read_run_status(conn: psycopg.Connection) -> RunStatus:
 
 def read_products_summary(conn: psycopg.Connection) -> tuple[ProductSummaryRow, ...]:
     with _read_transaction(conn):
-        rows = _rows(conn, _SUMMARY_QUERY)
-        result: list[ProductSummaryRow] = []
-        for row in rows:
-            product = Product(
-                product_id=row["product_id"],
-                product_key=row["product_key"],
-                brand=row["brand"],
-                model=row["model"],
-                storage_gb=row["storage_gb"],
-                active=row["active"],
+        return _summary_rows(conn)
+
+
+def _summary_rows(conn) -> tuple[ProductSummaryRow, ...]:
+    rows = _rows(conn, _SUMMARY_QUERY)
+    result: list[ProductSummaryRow] = []
+    for row in rows:
+        product = Product(
+            product_id=row["product_id"],
+            product_key=row["product_key"],
+            brand=row["brand"],
+            model=row["model"],
+            storage_gb=row["storage_gb"],
+            active=row["active"],
+        )
+        result.append(
+            ProductSummaryRow(
+                product=product,
+                run_id=row["run_id"],
+                best_price=row["best_price"],
+                previous_best_price=row["previous_best_price"],
+                comparable_with_previous=row["comparable_with_previous"],
+                platform=row["platform"],
+                platform_name=row["platform_name"],
+                seller_name=row["seller_name"],
+                stock_status=row["stock_status"],
+                checked_at=row["checked_at"],
+                planned_pages=row["planned_pages"],
+                answered_pages=row["answered_pages"],
+                sold_out_pages=row["sold_out_pages"],
+                error_pages=row["error_pages"],
+                low_30d_price=row["low_30d_price"],
+                offer_url=row["offer_url"],
+                url=row["url"],
             )
-            result.append(
-                ProductSummaryRow(
-                    product=product,
-                    run_id=row["run_id"],
-                    best_price=row["best_price"],
-                    previous_best_price=row["previous_best_price"],
-                    comparable_with_previous=row["comparable_with_previous"],
-                    platform=row["platform"],
-                    platform_name=row["platform_name"],
-                    seller_name=row["seller_name"],
-                    stock_status=row["stock_status"],
-                    checked_at=row["checked_at"],
-                    planned_pages=row["planned_pages"],
-                    answered_pages=row["answered_pages"],
-                    sold_out_pages=row["sold_out_pages"],
-                    error_pages=row["error_pages"],
-                    low_30d_price=row["low_30d_price"],
-                    offer_url=row["offer_url"],
-                    url=row["url"],
-                )
-            )
-        return tuple(result)
+        )
+    return tuple(result)
 
 
 def read_recent_runs(
@@ -373,32 +383,36 @@ def read_recent_runs(
     if type(limit) is not int or not 1 <= limit <= 100:
         raise ValueError("limit, 1–100 arasında bir tam sayı olmalı")
     with _read_transaction(conn):
-        rows = _rows(conn, _RECENT_RUNS_QUERY, (limit,))
-        if not rows:
-            return ()
-        run_ids = [row["run_id"] for row in rows]
-        code_rows = _rows(conn, _RUN_ERROR_CODES_QUERY, (run_ids,))
-        codes_by_run: dict[int, list[tuple[str, int]]] = {}
-        for item in code_rows:
-            codes_by_run.setdefault(item["run_id"], []).append(
-                (item["error_code"], item["cnt"])
-            )
-        return tuple(
-            RunSummaryRow(
-                run_id=row["run_id"],
-                trigger=row["trigger"],
-                status=row["status"],
-                started_at=row["started_at"],
-                finished_at=row["finished_at"],
-                planned_count=row["planned_count"],
-                offer_count=row["offer_count"],
-                sold_out_count=row["sold_out_count"],
-                error_count=row["error_count"],
-                unchecked_count=row["unchecked_count"],
-                error_codes=tuple(codes_by_run.get(row["run_id"], ())),
-            )
-            for row in rows
+        return _recent_runs(conn, limit)
+
+
+def _recent_runs(conn, limit: int) -> tuple[RunSummaryRow, ...]:
+    rows = _rows(conn, _RECENT_RUNS_QUERY, (limit,))
+    if not rows:
+        return ()
+    run_ids = [row["run_id"] for row in rows]
+    code_rows = _rows(conn, _RUN_ERROR_CODES_QUERY, (run_ids,))
+    codes_by_run: dict[int, list[tuple[str, int]]] = {}
+    for item in code_rows:
+        codes_by_run.setdefault(item["run_id"], []).append(
+            (item["error_code"], item["cnt"])
         )
+    return tuple(
+        RunSummaryRow(
+            run_id=row["run_id"],
+            trigger=row["trigger"],
+            status=row["status"],
+            started_at=row["started_at"],
+            finished_at=row["finished_at"],
+            planned_count=row["planned_count"],
+            offer_count=row["offer_count"],
+            sold_out_count=row["sold_out_count"],
+            error_count=row["error_count"],
+            unchecked_count=row["unchecked_count"],
+            error_codes=tuple(codes_by_run.get(row["run_id"], ())),
+        )
+        for row in rows
+    )
 
 
 def read_product(
@@ -407,58 +421,97 @@ def read_product(
     history_days: int = 30,
     cimri_days: int = 366,
 ) -> ProductSnapshot | None:
+    _validate_days(history_days, cimri_days)
+    with _read_transaction(conn):
+        return _product_snapshot(conn, product_key, history_days, cimri_days)
+
+
+def read_products(
+    conn: psycopg.Connection,
+    product_keys: tuple[str, ...],
+    history_days: int = 30,
+    cimri_days: int = 90,
+) -> tuple[ProductSnapshot | None, ...]:
+    """Birden çok ürünü tek okuma işleminde, yani aynı veri anından okur.
+
+    Ayrı işlemlerle okunsaydı aradaki bir tur kapanışı ürünleri farklı
+    turlardan karşılaştırırdı. Bilinmeyen anahtarın yerinde None döner.
+    """
+    if not 1 <= len(product_keys) <= 4:
+        raise ValueError("product_keys 1–4 ürün içermeli")
+    _validate_days(history_days, cimri_days)
+    with _read_transaction(conn):
+        return tuple(
+            _product_snapshot(conn, key, history_days, cimri_days)
+            for key in product_keys
+        )
+
+
+def read_overview(conn: psycopg.Connection) -> OverviewSnapshot:
+    """Ana sayfa özetini ve son turu tek okuma işleminde, aynı veri anından okur."""
+    with _read_transaction(conn):
+        summary = _summary_rows(conn)
+        last_runs = _recent_runs(conn, 1)
+        return OverviewSnapshot(summary, last_runs[0] if last_runs else None)
+
+
+def _validate_days(history_days: int, cimri_days: int) -> None:
     for name, value in (("history_days", history_days), ("cimri_days", cimri_days)):
         if type(value) is not int or not 1 <= value <= 366:
             raise ValueError(f"{name}, 1–366 arasında bir tam sayı olmalı")
-    with _read_transaction(conn):
-        rows = _rows(conn, _PRODUCT_QUERY + " WHERE product_key = %s", (product_key,))
-        if not rows:
-            return None
-        product = Product(**rows[0])
-        rows = _rows(conn, _HISTORY_QUERY, (product.product_id, product.product_id))
-        for row in rows:
-            row["planned_listing_ids"] = tuple(row["planned_listing_ids"])
-        all_history = tuple(ProductRun(**row) for row in rows)
-        current = all_history[-1] if all_history else None
-        checks = _checks(conn, product.product_id, current.run_id) if current else ()
-        best_offer = next(
-            (check for check in checks if check.listing_id == current.best_listing_id),
-            None,
+
+
+def _product_snapshot(
+    conn, product_key: str, history_days: int, cimri_days: int
+) -> ProductSnapshot | None:
+    rows = _rows(conn, _PRODUCT_QUERY + " WHERE product_key = %s", (product_key,))
+    if not rows:
+        return None
+    product = Product(**rows[0])
+    rows = _rows(conn, _HISTORY_QUERY, (product.product_id, product.product_id))
+    for row in rows:
+        row["planned_listing_ids"] = tuple(row["planned_listing_ids"])
+    all_history = tuple(ProductRun(**row) for row in rows)
+    current = all_history[-1] if all_history else None
+    checks = _checks(conn, product.product_id, current.run_id) if current else ()
+    best_offer = next(
+        (check for check in checks if check.listing_id == current.best_listing_id),
+        None,
+    )
+    successful = next(
+        (run for run in reversed(all_history) if run.best_price is not None), None
+    )
+    if successful is None:
+        last_successful_offer = None
+    elif successful == current:
+        last_successful_offer = best_offer
+    else:
+        last_successful_offer = _checks(
+            conn, product.product_id, successful.run_id, successful.best_listing_id
+        )[0]
+    history = ()
+    if current:
+        start = current.run_started_at - timedelta(days=history_days)
+        history = tuple(
+            run
+            for run in all_history
+            if start <= run.run_started_at <= current.run_started_at
         )
-        successful = next(
-            (run for run in reversed(all_history) if run.best_price is not None), None
+    cimri_history = tuple(
+        MarketPoint(**row)
+        for row in _rows(
+            conn,
+            _MARKET_QUERY,
+            (product.product_id, product.product_id, cimri_days),
         )
-        if successful is None:
-            last_successful_offer = None
-        elif successful == current:
-            last_successful_offer = best_offer
-        else:
-            last_successful_offer = _checks(
-                conn, product.product_id, successful.run_id, successful.best_listing_id
-            )[0]
-        history = ()
-        if current:
-            start = current.run_started_at - timedelta(days=history_days)
-            history = tuple(
-                run
-                for run in all_history
-                if start <= run.run_started_at <= current.run_started_at
-            )
-        cimri_history = tuple(
-            MarketPoint(**row)
-            for row in _rows(
-                conn,
-                _MARKET_QUERY,
-                (product.product_id, product.product_id, cimri_days),
-            )
-        )
-        return ProductSnapshot(
-            product,
-            current,
-            checks,
-            best_offer,
-            last_successful_offer,
-            history,
-            all_history,
-            cimri_history,
-        )
+    )
+    return ProductSnapshot(
+        product,
+        current,
+        checks,
+        best_offer,
+        last_successful_offer,
+        history,
+        all_history,
+        cimri_history,
+    )

@@ -334,6 +334,39 @@ def test_invalid_days_are_rejected_before_using_connection(name, value):
         read.read_product(None, KEY, **{name: value})
 
 
+@pytest.mark.parametrize("keys", [(), ("a", "b", "c", "d", "e")])
+def test_multi_product_read_limits_count_before_using_connection(keys):
+    with pytest.raises(ValueError, match="1–4"):
+        read.read_products(None, keys)
+
+
+@pytest.mark.parametrize("name", ["history_days", "cimri_days"])
+def test_multi_product_read_rejects_invalid_days_before_using_connection(name):
+    with pytest.raises(ValueError, match="1–366"):
+        read.read_products(None, (KEY,), **{name: 0})
+
+
+def test_multi_product_read_matches_single_reads_and_marks_unknown(world, api_db):
+    add_run(world, START, {"a": ("offer", 10000), "d": ("offer", 30000)})
+    together = read.read_products(api_db, (KEY, "missing_key", "samsung_s24_256gb"))
+    assert together[0] == read.read_product(api_db, KEY, cimri_days=90)
+    assert together[1] is None
+    assert together[2] == read.read_product(api_db, "samsung_s24_256gb", cimri_days=90)
+    assert api_db.info.transaction_status == TransactionStatus.IDLE
+
+
+def test_overview_reads_summary_and_latest_run_including_running(world, api_db):
+    add_run(world, START, {"a": ("offer", 10000)})
+    running = add_run(
+        world, START + timedelta(hours=12), {"a": "planned"}, status="running"
+    )
+    snapshot = read.read_overview(api_db)
+    assert snapshot.summary == read.read_products_summary(api_db)
+    assert snapshot.last_run.run_id == running
+    assert snapshot.last_run.status == "running"
+    assert api_db.info.transaction_status == TransactionStatus.IDLE
+
+
 def test_product_snapshot_is_consistent_while_run_and_catalog_change(
     world, api_db, monkeypatch
 ):
