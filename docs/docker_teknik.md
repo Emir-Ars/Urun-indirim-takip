@@ -317,8 +317,12 @@ okunur açar. UI API ağını paylaşır ve `http://127.0.0.1:8000`
 `http://127.0.0.1:8503` üzerindedir. UI yalnız salt okunur ayar
 alanı alır, DB adresi veya parolası almaz.
 
-`DELIVERY_MANIFEST_PATH=/app/config/.delivery_ready.json` ile UI
-`DeliveryState` kaydını okur. Aktarım bildirimi şöyledir.
+`DELIVERY_MANIFEST_PATH=/app/config/.delivery_ready.json` UI ve API
+servislerine verilir; ikisi de `DeliveryState` kaydını aynı
+`load_configured_state` fonksiyonuyla okur. API bunu veritabanına gitmeden
+`GET /api/v1/delivery` ile sunar; yapay Docker kabulü bu ucun konteyner
+içinde `mode=delivery`, `verified=true` ve `_test` veritabanı döndürdüğünü
+denetler. Aktarım bildirimi şöyledir.
 
 > Teslim kopyası · Veri aktarımı: … · İstanbul · Otomatik veri toplama yapılmaz.
 

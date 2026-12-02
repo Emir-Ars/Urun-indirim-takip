@@ -362,3 +362,36 @@ class CompareResponse(APIModel):
         if len(set(keys)) != len(keys):
             raise ValueError("Karşılaştırmada aynı ürün iki kez olamaz")
         return self
+
+
+class DeliveryResponse(APIModel):
+    mode: Literal["local", "delivery"] = Field(
+        description="local: normal kurulum; delivery: Docker teslim kopyası"
+    )
+    verified: bool = Field(
+        description="Teslim kaydı okunup doğrulandıysa true; local modda false"
+    )
+    database: str | None
+    captured_at: UTCDateTime | None = Field(description="Veri aktarım zamanı")
+    prepared_at: UTCDateTime | None = Field(description="Kopyanın hazırlanma zamanı")
+    code_commit: str | None = Field(default=None, pattern=r"^[0-9a-f]{40}$")
+    bundle_sha256_short: str | None = Field(default=None, pattern=r"^[0-9a-f]{12}$")
+    generated_at: UTCDateTime
+
+    @model_validator(mode="after")
+    def consistent_state(self):
+        details = (
+            self.database,
+            self.captured_at,
+            self.prepared_at,
+            self.code_commit,
+            self.bundle_sha256_short,
+        )
+        complete = self.mode == "delivery" and self.verified
+        if (self.mode == "local" and self.verified) or (
+            any(value is None for value in details)
+            if complete
+            else any(value is not None for value in details)
+        ):
+            raise ValueError("Teslim durumu ve ayrıntıları tutarsız")
+        return self

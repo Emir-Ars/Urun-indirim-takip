@@ -1,6 +1,7 @@
 """Yapay Docker kopyasının gerçek HTTP, yetki, çevrimdışı ve ML kabulü."""
 
 import argparse
+import http.client
 import json
 import os
 import pickle
@@ -18,6 +19,19 @@ from app.ml import shadow_display, shadow_records
 from app.ui.api_client import ApiClient, ApiClientError
 
 
+def delivery_info():
+    # ApiClient yalnız ekranın kullandığı uçlara izin verir; teslim ucu bu
+    # yüzden compose sağlık kontrolündeki gibi yerel http.client ile okunur.
+    connection = http.client.HTTPConnection("127.0.0.1", 8000, timeout=5)
+    try:
+        connection.request("GET", "/api/v1/delivery")
+        response = connection.getresponse()
+        assert response.status == 200
+        return json.loads(response.read())
+    finally:
+        connection.close()
+
+
 def runtime():
     from streamlit.testing.v1 import AppTest
 
@@ -32,6 +46,10 @@ def runtime():
     assert data.best_offer.current_price == 5299900
     assert len(data.history) == len(data.cimri_history) == 2
     assert prediction.state == "closed" and prediction.forecast is None
+    info = delivery_info()
+    assert info["mode"] == "delivery" and info["verified"] is True
+    assert info["database"].endswith("_test")
+    assert len(info["bundle_sha256_short"]) == 12
     app = AppTest.from_file("/app/app/ui/main.py", default_timeout=60).run()
     assert not app.exception and not app.error
     assert len(app.get("vega_lite_chart")) == 2
@@ -39,7 +57,7 @@ def runtime():
     assert any("Test verisi" in item.value for item in app.warning)
     app.selectbox(key="_history_days").set_value(7).run()
     assert not app.exception and not app.error
-    return dict(http=True, charts=True, metadata=True, closed=True)
+    return dict(http=True, charts=True, metadata=True, closed=True, delivery=True)
 
 
 def offline():

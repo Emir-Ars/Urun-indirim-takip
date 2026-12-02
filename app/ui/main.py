@@ -2,7 +2,6 @@
 
 from collections import Counter
 from collections.abc import Callable
-import os
 
 import streamlit as st
 
@@ -12,7 +11,7 @@ from app.api.schemas import (
     ProductResponse,
     StatusResponse,
 )
-from app.delivery.state import DeliveryState, load_state
+from app.delivery.state import DeliveryState, load_configured_state
 from app.ui.api_client import ApiClient, ApiClientError
 from app.ui.presentation import (
     PREDICTION_REASONS,
@@ -54,18 +53,8 @@ VIEW_SYSTEM = "🛠️ Sistem Durumu"
 VIEWS = (VIEW_DETAIL, VIEW_OVERVIEW, VIEW_COMPARE, VIEW_SYSTEM)
 
 
-def _load_delivery_state() -> tuple[bool, DeliveryState | None]:
-    path = os.getenv("DELIVERY_MANIFEST_PATH")
-    if not path:
-        return False, None
-    try:
-        return True, load_state(path)
-    except (OSError, ValueError):
-        return True, None
-
-
 def _delivery_notice() -> tuple[bool, DeliveryState | None]:
-    configured, state = _load_delivery_state()
+    configured, state = load_configured_state()
     if not configured:
         return False, None
     if state is None:

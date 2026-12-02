@@ -1398,6 +1398,7 @@ toplama/keşif başlatmaz; tarama/tur kilidi almaz.
 | `/api/v1/products/summary` | Etkin ürünlerin tek sorguda güncel fiyat, karşılaştırılabilir fark, 30g tam kapsamlı dip ve durum özeti; isteğe bağlı arama/filtre/sıralama/sayfalama, `total_count` ve `filtered_count` |
 | `/api/v1/overview` | Ana sayfa özeti: durum sayıları (`stale` dahil), marka dağılımı, en ucuz teklif platformu liderliği, en çok düşen 5 ve 30g dibe en yakın 5 ürün, son tur (çalışan tur dahil); tek salt okunur işlem |
 | `/api/v1/compare` | `keys` ile 2–4 farklı ürünün istenen sırayla ürün cevabı; tek salt okunur işlem; bilinmeyen ürün 404 (mesajda anahtar) |
+| `/api/v1/delivery` | Veritabanına gitmeden teslim kaydı: `mode` (`local`/`delivery`), `verified`, veritabanı adı, aktarım/hazırlama zamanı, kod commit'i ve paket SHA-256'sının ilk 12 karakteri; kayıt okunamazsa `verified=false` (503 değil), dosya yolu ve kod parmak izi verilmez |
 | `/api/v1/runs` | Son `limit` (1–100, varsayılan 20) turun sayfa sonuç özetleri ve hata kodu dağılımı (`note` ve `error_message` hariç) |
 | `/api/v1/products/{product_key}` | Ürün cevabı; pasif ürün doğrudan okunabilir, bilinmeyen ürün 404 |
 | `/api/v1/products/{product_key}/prediction` | Ayrı kayıtlı tahmin cevabı; bilinmeyen ürün 404, doğrulanamayan dosya 503 |

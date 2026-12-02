@@ -1,6 +1,7 @@
 """Hazırlanmış teslim kopyasının değişmeyen yerel durum sözleşmesi."""
 
 from datetime import timedelta
+import os
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -9,6 +10,7 @@ from pydantic import AwareDatetime, Field, field_validator, model_validator
 from app.contracts import Contract
 
 READY_FILE = ".delivery_ready.json"
+MANIFEST_ENV = "DELIVERY_MANIFEST_PATH"
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
@@ -40,3 +42,19 @@ class DeliveryState(Contract):
 
 def load_state(path):
     return DeliveryState.model_validate_json(Path(path).read_bytes())
+
+
+def load_configured_state() -> tuple[bool, DeliveryState | None]:
+    """Ortam değişkeninin gösterdiği teslim kaydını okur: (teslim mi, kayıt).
+
+    Değişken yoksa normal Windows kurulumudur ve dosyaya hiç dokunulmaz.
+    Değişken varken okunamayan veya geçersiz kayıt (True, None) döner; ekran
+    ve API bunu hata yerine "doğrulanamıyor" olarak gösterir, fiyatlar çalışır.
+    """
+    path = os.getenv(MANIFEST_ENV)
+    if not path:
+        return False, None
+    try:
+        return True, load_state(path)
+    except (OSError, ValueError):
+        return True, None

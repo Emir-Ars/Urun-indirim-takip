@@ -7,6 +7,7 @@ import unicodedata
 
 from app.api.schemas import (
     CompareResponse,
+    DeliveryResponse,
     OverviewResponse,
     ProductResponse,
     ProductSummaryResponse,
@@ -14,6 +15,7 @@ from app.api.schemas import (
     SummarySort,
     SummaryState,
 )
+from app.delivery.state import DeliveryState
 from app.database.read import (
     OverviewSnapshot,
     ProductSnapshot,
@@ -320,5 +322,35 @@ def compare_response(
             ),
             "generated_at": generated_at,
             "currency": "TRY",
+        }
+    )
+
+
+def delivery_response(
+    configured: bool, state: DeliveryState | None, generated_at: datetime
+) -> DeliveryResponse:
+    # Parola, dosya yolu ve kodun tam parmak izi dışarı verilmez; ekranın
+    # gösterdiği kısa paket özeti ve zaman bilgisi yeterlidir.
+    details = {
+        "database": None,
+        "captured_at": None,
+        "prepared_at": None,
+        "code_commit": None,
+        "bundle_sha256_short": None,
+    }
+    if state is not None:
+        details = {
+            "database": state.database,
+            "captured_at": state.captured_at,
+            "prepared_at": state.prepared_at,
+            "code_commit": state.code_commit,
+            "bundle_sha256_short": state.bundle_sha256[:12],
+        }
+    return DeliveryResponse.model_validate(
+        {
+            "mode": "delivery" if configured else "local",
+            "verified": configured and state is not None,
+            **details,
+            "generated_at": generated_at,
         }
     )

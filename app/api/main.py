@@ -20,6 +20,7 @@ from app.api import database
 from app.api.models import (
     SummaryQuery,
     compare_response,
+    delivery_response,
     overview_response,
     product_response,
     products_summary_response,
@@ -27,6 +28,7 @@ from app.api.models import (
 )
 from app.api.schemas import (
     CompareResponse,
+    DeliveryResponse,
     ErrorDetail,
     ErrorResponse,
     HealthResponse,
@@ -42,6 +44,7 @@ from app.api.schemas import (
 )
 from app.contracts import Product, utc_now
 from app.database import read
+from app.delivery.state import load_configured_state
 from app.ml import shadow_display
 
 logger = logging.getLogger("app.api")
@@ -349,6 +352,21 @@ def create_app() -> FastAPI:
     def health(request: Request) -> HealthResponse:
         with ready_connection(request):
             return HealthResponse()
+
+    @app.get(
+        "/api/v1/delivery",
+        response_model=DeliveryResponse,
+        tags=["Sağlık ve Sistem"],
+        summary="Docker teslim kopyası bilgisi",
+        description=(
+            "Veritabanına gitmeden, ayarlanmışsa teslim kaydını okur: veri aktarım "
+            "ve hazırlama zamanı, kod commit'i ve kısa paket özeti. Normal "
+            "kurulumda mode=local; kayıt okunamazsa verified=false döner."
+        ),
+    )
+    def delivery() -> DeliveryResponse:
+        configured, state = load_configured_state()
+        return delivery_response(configured, state, utc_now())
 
     @app.get(
         "/api/v1/status",
