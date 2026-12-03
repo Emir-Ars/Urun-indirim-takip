@@ -118,6 +118,12 @@ Sabit yerel HTTPX istemcisi, Streamlit ekranı ve biçimleme.
 Görüntü, etiket, girdi, eğitim ve gölge komutları.
 [ML kanıt zinciri ve komutlar](ml_teknik.md#ml-hazırlığı)
 
+### Web sözleşmesi: `web/`
+
+Şimdilik yalnız `openapi.json`: API'nin OpenAPI şemasının web arayüzü için
+sözleşme kopyası. Elle düzenlenmez; [`tools/export_openapi.py`](#openapi-sözleşmesi-webopenapijson)
+üretir. Docker imajına girmez.
+
 ### Kurulum ve zamanlayıcı: `scripts/`
 
 `*_kur.ps1` görevleri kurar (`-Kaldir` siler), `api_okuma_rolu.sql`
@@ -130,7 +136,7 @@ fixture ve örnekler `tests/support/` ve `tests/fixtures/` altındadır.
 Testler birbirini içe aktarmaz. [Test DB kuralları](#test-ortamı-ve-sınırı)
 
 `ci.yml` PostgreSQL 17.11 `C.UTF-8` testleri, `doc_check.py` belge/BOM
-denetimi, bilgi amaçlı `pip-audit`/`ruff`/`mypy` statik taraması ve yapay
+denetimi, `export_openapi.py --check` OpenAPI sözleşme denetimi, bilgi amaçlı `pip-audit`/`ruff`/`mypy` statik taraması ve yapay
 Docker kabulünü (`report.json` + hata anında maskeli `failure.log`) yürütür.
 Tur dışı elle `bulut-deneme.yml` girişi `tools/live_scraper_check.py
 samsung_galaxy_a55_128gb` kullanır. Yerel commit öncesi denetimler için
@@ -151,6 +157,7 @@ Kullanıcı proje kökünde `.venv\Scripts\python.exe tools\<araç>.py`
 | `ml_data_check.py`, `ml_label_check.py` | Sıkı sayım (`--snapshot` ağsız tekrar) ve etiket doğrulama |
 | `docker_check.py`, `docker_entrypoint.py`, `docker_lock.py` | Yapay kabul, imaj girişi ve wheel kilidi (`input`, `lock`) |
 | `doc_check.py` | Belge boyut bütçesi, aktif yerel Markdown bağlantıları ve `.ps1` UTF-8 BOM denetimi |
+| `export_openapi.py` | API şemasını `web/openapi.json` sözleşmesine yazar; `--check` dosyaya dokunmadan karşılaştırır (eksik/farklıysa çıkış 1). [Kurallar](#openapi-sözleşmesi-webopenapijson) |
 
 ### Haftalık sağlık raporlarını okuma
 
@@ -1467,6 +1474,19 @@ her uç için son 500 istekle sınırlı halka tamponda tutulur; `p95` en yakın
 sıra yöntemiyle hesaplanır. Ölçüm ucunun kendi istekleri sayılmaz. Sayaçlar
 süreç belleğindedir, API yeniden başlayınca sıfırlanır; Compose API'yi tek
 işçiyle çalıştırdığı için sayım tek süreçlidir.
+
+#### OpenAPI sözleşmesi (`web/openapi.json`)
+
+`python tools/export_openapi.py` `create_app().openapi()` şemasını
+veritabanına bağlanmadan üretir ve `web/openapi.json` dosyasına UTF-8
+(Türkçe harfler kaçışsız), LF ve sonda tek satır sonuyla yazar; aynı koddan
+her zaman aynı baytlar çıkar. `--check` dosyayı değiştirmez: dosya yoksa
+veya baytları farklıysa ne yapılacağını yazıp 1 ile çıkar, güncelse 0.
+CI `test` işi ve `tests/test_export_openapi.py` bu denetimi yapar. API
+şeması değiştiren her commit, yeniden üretilmiş dosyayı da içermelidir.
+Şema metni FastAPI/pydantic sürümüne bağlıdır; 3 Aralık'ta yerel
+pydantic 2.13.5 ile CI'ın kurduğu 2.14.4 aynı baytları üretti. İleride
+sürüm farkı denetimi kırarsa dosya CI'daki sürümle yeniden üretilir.
 Sunucu tarafı 500/503 hataları parola veya SQL içermeden yapılandırılmış
 (`request_id`, durum, hata kodu, istisna türü) olarak loglanır.
 `product_key` yolu desen (`^[a-z][a-z0-9_]*$`, en çok 128 karakter) ile

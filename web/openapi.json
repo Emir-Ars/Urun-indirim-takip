@@ -1,0 +1,3164 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Telefon Fiyat Takibi",
+    "description": "Trendyol ve Hepsiburada'dan toplanmış akıllı telefon fiyat geçmişini, istatistikleri ve onaylı tahmin kayıtlarını sunan yerel, salt okunur API. Bütün parasal değerler TRY kuruş cinsinden tam sayıdır (ör. 5724900 = 57.249,00 TL); zaman damgaları UTC'dir. Başarılı `GET /api/v1/*` cevapları zayıf `ETag` ve `Cache-Control: no-cache` taşır; aynı değer `If-None-Match` ile gönderilirse veri değişmediyse gövdesiz `304` döner.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/livez": {
+      "get": {
+        "tags": [
+          "Sağlık ve Sistem"
+        ],
+        "summary": "Süreç canlılığı (liveness)",
+        "description": "Veritabanına gitmeden API sürecinin ayakta olduğunu doğrular.",
+        "operationId": "livez_livez_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivenessResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "Sağlık ve Sistem"
+        ],
+        "summary": "Veritabanı ve şema hazırlığı (readiness)",
+        "description": "Salt okunur rol, 8 zorunlu nesne ve migration durumunu denetler.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/delivery": {
+      "get": {
+        "tags": [
+          "Sağlık ve Sistem"
+        ],
+        "summary": "Docker teslim kopyası bilgisi",
+        "description": "Veritabanına gitmeden, ayarlanmışsa teslim kaydını okur: veri aktarım ve hazırlama zamanı, kod commit'i ve kısa paket özeti. Normal kurulumda mode=local; kayıt okunamazsa verified=false döner.",
+        "operationId": "delivery_api_v1_delivery_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/metrics": {
+      "get": {
+        "tags": [
+          "Sağlık ve Sistem"
+        ],
+        "summary": "API istek ölçümleri",
+        "description": "Veritabanına gitmeden, bu API süreci açıldığından beri istek sayısı, durum sınıfları, 304 oranı ve uç şablonu bazında son istekler için ortalama/p95 süre (ms). Bellekte tutulur; süreç yeniden başlayınca sıfırlanır. IP, sorgu parametresi veya ürün anahtarı tutulmaz; bu ucun kendi istekleri sayılmaz.",
+        "operationId": "metrics_api_v1_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/status": {
+      "get": {
+        "tags": [
+          "Sağlık ve Sistem"
+        ],
+        "summary": "Küresel tur durumu",
+        "description": "Çalışan ve son tamamlanan küresel toplama turunu döndürür.",
+        "operationId": "status_api_v1_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/products": {
+      "get": {
+        "tags": [
+          "Ürünler"
+        ],
+        "summary": "Etkin telefon listesi",
+        "description": "Katalogdaki etkin telefonları kimlik sırasıyla döndürür.",
+        "operationId": "products_api_v1_products_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Product"
+                  },
+                  "type": "array",
+                  "title": "Response Products Api V1 Products Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/products/summary": {
+      "get": {
+        "tags": [
+          "Ürünler"
+        ],
+        "summary": "Katalog fiyat ve durum özeti",
+        "description": "Tüm etkin telefonların güncel fiyat, karşılaştırılabilir değişim, 30 günlük tam kapsamlı dip ve durum özetini tek sorguda döndürür. İsteğe bağlı arama, filtre, sıralama ve sayfalama uygulanabilir; parametresiz istek bütün etkin ürünleri katalog sırasıyla verir.",
+        "operationId": "products_summary_api_v1_products_summary_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Marka, model ve kapasitede arama; boşlukla ayrılan her kelime bulunmalı (büyük/küçük harf ve Türkçe I/İ/ı farkı yok sayılır)",
+              "title": "Q"
+            },
+            "description": "Marka, model ve kapasitede arama; boşlukla ayrılan her kelime bulunmalı (büyük/küçük harf ve Türkçe I/İ/ı farkı yok sayılır)"
+          },
+          {
+            "name": "brand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Marka (büyük/küçük harf duyarsız)",
+              "title": "Brand"
+            },
+            "description": "Marka (büyük/küçük harf duyarsız)"
+          },
+          {
+            "name": "storage_gb",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 65536,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Depolama kapasitesi (GB)",
+              "title": "Storage Gb"
+            },
+            "description": "Depolama kapasitesi (GB)"
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "offer",
+                    "sold_out",
+                    "unverified",
+                    "no_history"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ürünün son tur durumu",
+              "title": "State"
+            },
+            "description": "Ürünün son tur durumu"
+          },
+          {
+            "name": "platform",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32,
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "En ucuz teklifin platform anahtarı (ör. trendyol, hepsiburada)",
+              "title": "Platform"
+            },
+            "description": "En ucuz teklifin platform anahtarı (ör. trendyol, hepsiburada)"
+          },
+          {
+            "name": "min_price",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "En ucuz fiyat sınırı, TRY kuruş (fiyatı olmayan ürün dışlanır)",
+              "title": "Min Price"
+            },
+            "description": "En ucuz fiyat sınırı, TRY kuruş (fiyatı olmayan ürün dışlanır)"
+          },
+          {
+            "name": "max_price",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "En ucuz fiyat sınırı, TRY kuruş (fiyatı olmayan ürün dışlanır)",
+              "title": "Max Price"
+            },
+            "description": "En ucuz fiyat sınırı, TRY kuruş (fiyatı olmayan ürün dışlanır)"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "price_asc",
+                    "price_desc",
+                    "drop_pct",
+                    "near_low_30d",
+                    "name"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sıralama: price_asc/price_desc (en ucuz fiyat), drop_pct (karşılaştırılabilir değişim, en çok düşen önce), near_low_30d (30 günlük dibe oranla en yakın önce), name (marka, model, kapasite). Verilmezse katalog sırası; değeri olmayanlar sona gider.",
+              "title": "Sort"
+            },
+            "description": "Sıralama: price_asc/price_desc (en ucuz fiyat), drop_pct (karşılaştırılabilir değişim, en çok düşen önce), near_low_30d (30 günlük dibe oranla en yakın önce), name (marka, model, kapasite). Verilmezse katalog sırası; değeri olmayanlar sona gider."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sayfadaki en çok ürün (1–100); verilmezse tümü",
+              "title": "Limit"
+            },
+            "description": "Sayfadaki en çok ürün (1–100); verilmezse tümü"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 0,
+              "description": "Atlanacak ürün sayısı (sayfalama)",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Atlanacak ürün sayısı (sayfalama)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductSummaryResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/overview": {
+      "get": {
+        "tags": [
+          "Ürünler"
+        ],
+        "summary": "Ana sayfa özeti: durumlar, markalar, fırsatlar ve son tur",
+        "description": "Durum sayıları, marka dağılımı, platform fiyat liderliği, karşılaştırılabilir en çok düşen 5 ürün, 30 günlük dibe en yakın 5 ürün ve son toplama turunu tek salt okunur işlemde döndürür.",
+        "operationId": "overview_api_v1_overview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compare": {
+      "get": {
+        "tags": [
+          "Ürünler"
+        ],
+        "summary": "2–4 telefonun aynı veri anından karşılaştırması",
+        "description": "İstenen sırayla her telefonun ürün detayı cevabını döndürür; bütün ürünler tek salt okunur işlemde okunur. Bilinmeyen ürün 404.",
+        "operationId": "compare_api_v1_compare_get",
+        "parameters": [
+          {
+            "name": "keys",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 515,
+              "description": "Virgülle ayrılmış 2–4 farklı ürün anahtarı (ör. apple_iphone_15_128gb,samsung_galaxy_s24_256gb)",
+              "title": "Keys"
+            },
+            "description": "Virgülle ayrılmış 2–4 farklı ürün anahtarı (ör. apple_iphone_15_128gb,samsung_galaxy_s24_256gb)"
+          },
+          {
+            "name": "history_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 366,
+              "minimum": 1,
+              "description": "Son kayıtlı veriden geriye gün aralığı (1–366)",
+              "default": 30,
+              "title": "History Days"
+            },
+            "description": "Son kayıtlı veriden geriye gün aralığı (1–366)"
+          },
+          {
+            "name": "cimri_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 366,
+              "minimum": 1,
+              "description": "Son kayıtlı veriden geriye gün aralığı (1–366)",
+              "default": 90,
+              "title": "Cimri Days"
+            },
+            "description": "Son kayıtlı veriden geriye gün aralığı (1–366)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/runs": {
+      "get": {
+        "tags": [
+          "Sağlık ve Sistem"
+        ],
+        "summary": "Son toplama turları özeti",
+        "description": "Son turların teklif/tükendi/hata sayıları ve hata kodu dağılımını döndürür; iç notlar ve ham hata metinleri dahil edilmez.",
+        "operationId": "recent_runs_api_v1_runs_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Listelenecek en son toplama turu sayısı (1–100)",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Listelenecek en son toplama turu sayısı (1–100)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/products/{product_key}": {
+      "get": {
+        "tags": [
+          "Ürünler"
+        ],
+        "summary": "Tek telefon detayı, istatistikler ve geçmiş",
+        "description": "Seçili telefonun son tur sonuçlarını, kendi fiyat geçmişini, ayrı Cimri geçmişini ve fiyat istatistiklerini döndürür.",
+        "operationId": "product_api_v1_products__product_key__get",
+        "parameters": [
+          {
+            "name": "product_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "description": "Ürün anahtarı (ör. apple_iphone_15_128gb)",
+              "title": "Product Key"
+            },
+            "description": "Ürün anahtarı (ör. apple_iphone_15_128gb)"
+          },
+          {
+            "name": "history_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 366,
+              "minimum": 1,
+              "description": "Son kayıtlı veriden geriye gün aralığı (1–366)",
+              "default": 30,
+              "title": "History Days"
+            },
+            "description": "Son kayıtlı veriden geriye gün aralığı (1–366)"
+          },
+          {
+            "name": "cimri_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 366,
+              "minimum": 1,
+              "description": "Son kayıtlı veriden geriye gün aralığı (1–366)",
+              "default": 366,
+              "title": "Cimri Days"
+            },
+            "description": "Son kayıtlı veriden geriye gün aralığı (1–366)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/products/{product_key}/prediction": {
+      "get": {
+        "tags": [
+          "Tahmin"
+        ],
+        "summary": "Kayıtlı ve onaylı indirim tahmini",
+        "description": "Seçili telefonun onaylı güncel gölge tahmin durumunu döndürür; istek sırasında model yüklenmez veya eğitim yapılmaz.",
+        "operationId": "prediction_api_v1_products__product_key__prediction_get",
+        "parameters": [
+          {
+            "name": "product_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "description": "Ürün anahtarı (ör. apple_iphone_15_128gb)",
+              "title": "Product Key"
+            },
+            "description": "Ürün anahtarı (ör. apple_iphone_15_128gb)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BrandCount": {
+        "properties": {
+          "brand": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Brand"
+          },
+          "products": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Products"
+          },
+          "offers": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offers",
+            "description": "Bu markada güncel teklifi olan ürün sayısı"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "brand",
+          "products",
+          "offers"
+        ],
+        "title": "BrandCount"
+      },
+      "CompareResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProductResponse"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Items"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "currency": {
+            "type": "string",
+            "const": "TRY",
+            "title": "Currency",
+            "default": "TRY"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "generated_at"
+        ],
+        "title": "CompareResponse"
+      },
+      "DeliveryResponse": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "local",
+              "delivery"
+            ],
+            "title": "Mode",
+            "description": "local: normal kurulum; delivery: Docker teslim kopyası"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified",
+            "description": "Teslim kaydı okunup doğrulandıysa true; local modda false"
+          },
+          "database": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Database"
+          },
+          "captured_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured At",
+            "description": "Veri aktarım zamanı"
+          },
+          "prepared_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prepared At",
+            "description": "Kopyanın hazırlanma zamanı"
+          },
+          "code_commit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Commit"
+          },
+          "bundle_sha256_short": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bundle Sha256 Short"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode",
+          "verified",
+          "database",
+          "captured_at",
+          "prepared_at",
+          "generated_at"
+        ],
+        "title": "DeliveryResponse"
+      },
+      "EndpointMetrics": {
+        "properties": {
+          "route": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Route",
+            "description": "Uç şablonu (ör. /api/v1/products/{product_key})"
+          },
+          "method": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Method"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Count",
+            "description": "Süreç açılışından beri istek sayısı"
+          },
+          "window_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Window Count",
+            "description": "Süre ölçümüne giren son istek sayısı"
+          },
+          "avg_ms": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Avg Ms"
+          },
+          "p95_ms": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "P95 Ms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "route",
+          "method",
+          "count",
+          "window_count",
+          "avg_ms",
+          "p95_ms"
+        ],
+        "title": "EndpointMetrics"
+      },
+      "ErrorCodeCount": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Code"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "count"
+        ],
+        "title": "ErrorCodeCount"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Makinece okunabilir kısa hata kodu"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Kullanıcıya güvenli Türkçe hata açıklaması"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetail"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse"
+      },
+      "ForecastResponse": {
+        "properties": {
+          "probability": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability"
+          },
+          "model_name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Model Name"
+          },
+          "anchor_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Anchor Day"
+          },
+          "anchor_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Anchor At"
+          },
+          "reference_price_kurus": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Reference Price Kurus",
+            "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+          },
+          "target_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Target Start"
+          },
+          "target_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Target End"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At"
+          },
+          "listing_count": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Listing Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "probability",
+          "model_name",
+          "anchor_day",
+          "anchor_at",
+          "reference_price_kurus",
+          "target_start",
+          "target_end",
+          "recorded_at",
+          "listing_count"
+        ],
+        "title": "ForecastResponse"
+      },
+      "HealthResponse": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "const": true,
+            "title": "Ready",
+            "description": "Veritabanı, okuma rolü ve şema hazır olduğunda true döner",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "HealthResponse"
+      },
+      "HistoryResponse": {
+        "properties": {
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "product_id": {
+            "type": "integer",
+            "title": "Product Id"
+          },
+          "run_started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Run Started At"
+          },
+          "run_finished_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Run Finished At"
+          },
+          "planned_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Planned Pages"
+          },
+          "answered_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Answered Pages"
+          },
+          "offer_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offer Pages"
+          },
+          "sold_out_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sold Out Pages"
+          },
+          "error_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Error Pages"
+          },
+          "best_price": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Price"
+          },
+          "best_listing_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Listing Id"
+          },
+          "best_checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Checked At"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "previous_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Run Id"
+          },
+          "previous_best_price": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Best Price"
+          },
+          "hours_since_previous": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours Since Previous"
+          },
+          "comparable_with_previous": {
+            "type": "boolean",
+            "title": "Comparable With Previous"
+          },
+          "planned_listing_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Planned Listing Ids"
+          },
+          "partial": {
+            "type": "boolean",
+            "title": "Partial"
+          },
+          "unchecked_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Unchecked Pages"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "product_id",
+          "run_started_at",
+          "run_finished_at",
+          "planned_pages",
+          "answered_pages",
+          "offer_pages",
+          "sold_out_pages",
+          "error_pages",
+          "best_price",
+          "best_listing_id",
+          "best_checked_at",
+          "last_checked_at",
+          "previous_run_id",
+          "previous_best_price",
+          "hours_since_previous",
+          "comparable_with_previous",
+          "planned_listing_ids",
+          "partial",
+          "unchecked_pages"
+        ],
+        "title": "HistoryResponse"
+      },
+      "IndicatorResponse_Annotated_int__FieldInfo_annotation_NoneType__required_True_249_00_TL____metadata__Gt_gt_0_____": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "no_history",
+                "incomplete_scope",
+                "insufficient_period",
+                "no_prices",
+                "insufficient_transitions",
+                "insufficient_days"
+              ]
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "period_started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Started At"
+          },
+          "period_ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Ended At"
+          },
+          "observations": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Observations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "reasons",
+          "period_started_at",
+          "period_ended_at",
+          "observations"
+        ],
+        "title": "IndicatorResponse[Annotated[int, FieldInfo(annotation=NoneType, required=True, description='TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)', metadata=[Gt(gt=0)])]]"
+      },
+      "ListingResponse": {
+        "properties": {
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "title": "Listing Id"
+          },
+          "product_id": {
+            "type": "integer",
+            "title": "Product Id"
+          },
+          "platform": {
+            "type": "string",
+            "title": "Platform"
+          },
+          "platform_name": {
+            "type": "string",
+            "title": "Platform Name"
+          },
+          "platform_active": {
+            "type": "boolean",
+            "title": "Platform Active"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "offer_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Url"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color"
+          },
+          "listing_active": {
+            "type": "boolean",
+            "title": "Listing Active"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "offer",
+                  "sold_out",
+                  "error"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "current_price": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Price"
+          },
+          "original_price": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Price"
+          },
+          "seller_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Name"
+          },
+          "seller_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Rating"
+          },
+          "seller_rating_scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Rating Scale"
+          },
+          "stock_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Stokta Var",
+                  "Kritik Stok",
+                  "Tükendi"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Status"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "listing_id",
+          "product_id",
+          "platform",
+          "platform_name",
+          "platform_active",
+          "url",
+          "offer_url",
+          "color",
+          "listing_active",
+          "checked_at",
+          "outcome",
+          "current_price",
+          "original_price",
+          "seller_name",
+          "seller_rating",
+          "seller_rating_scale",
+          "stock_status",
+          "error_code"
+        ],
+        "title": "ListingResponse"
+      },
+      "LivenessResponse": {
+        "properties": {
+          "alive": {
+            "type": "boolean",
+            "const": true,
+            "title": "Alive",
+            "description": "API süreci ayakta olduğunda veritabanına gitmeden true döner",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LivenessResponse"
+      },
+      "MarketResponse": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "price_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Kurus"
+          },
+          "source": {
+            "type": "string",
+            "const": "cimri",
+            "title": "Source"
+          },
+          "source_product_id": {
+            "type": "string",
+            "title": "Source Product Id"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Captured At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "price_kurus",
+          "source",
+          "source_product_id",
+          "source_url",
+          "captured_at"
+        ],
+        "title": "MarketResponse"
+      },
+      "MetricsResponse": {
+        "properties": {
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "uptime_seconds": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Uptime Seconds"
+          },
+          "total_requests": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Requests"
+          },
+          "status_2xx": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Status 2Xx"
+          },
+          "status_3xx": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Status 3Xx"
+          },
+          "status_4xx": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Status 4Xx"
+          },
+          "status_5xx": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Status 5Xx"
+          },
+          "etag_responses": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Etag Responses",
+            "description": "ETag taşıyan 200 ve 304 cevapları"
+          },
+          "not_modified": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Not Modified",
+            "description": "Gövdesiz 304 cevapları"
+          },
+          "not_modified_ratio": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Modified Ratio"
+          },
+          "window_size": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Window Size"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/EndpointMetrics"
+            },
+            "type": "array",
+            "title": "Endpoints"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "started_at",
+          "uptime_seconds",
+          "total_requests",
+          "status_2xx",
+          "status_3xx",
+          "status_4xx",
+          "status_5xx",
+          "etag_responses",
+          "not_modified",
+          "not_modified_ratio",
+          "window_size",
+          "endpoints",
+          "generated_at"
+        ],
+        "title": "MetricsResponse"
+      },
+      "OverviewCounts": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total",
+            "description": "Etkin ürün sayısı"
+          },
+          "offer": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offer"
+          },
+          "sold_out": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sold Out"
+          },
+          "unverified": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Unverified"
+          },
+          "no_history": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "No History"
+          },
+          "stale": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Stale",
+            "description": "En ucuz fiyatı 18 saatten eski ürün sayısı"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total",
+          "offer",
+          "sold_out",
+          "unverified",
+          "no_history",
+          "stale"
+        ],
+        "title": "OverviewCounts"
+      },
+      "OverviewResponse": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/OverviewCounts"
+          },
+          "brands": {
+            "items": {
+              "$ref": "#/components/schemas/BrandCount"
+            },
+            "type": "array",
+            "title": "Brands"
+          },
+          "platform_leaders": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformLeader"
+            },
+            "type": "array",
+            "title": "Platform Leaders"
+          },
+          "top_drops": {
+            "items": {
+              "$ref": "#/components/schemas/ProductSummaryItem"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Top Drops",
+            "description": "Önceki turla karşılaştırılabilir ve fiyatı düşen en çok 5 ürün (en büyük yüzde düşüş önce)"
+          },
+          "near_low": {
+            "items": {
+              "$ref": "#/components/schemas/ProductSummaryItem"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Near Low",
+            "description": "En ucuz fiyatı 30 günlük dibine oranla en yakın en çok 5 ürün"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunSummaryItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "currency": {
+            "type": "string",
+            "const": "TRY",
+            "title": "Currency",
+            "default": "TRY"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "counts",
+          "brands",
+          "platform_leaders",
+          "top_drops",
+          "near_low",
+          "last_run",
+          "generated_at"
+        ],
+        "title": "OverviewResponse"
+      },
+      "PlatformLeader": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Platform"
+          },
+          "platform_name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Platform Name"
+          },
+          "products": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Products",
+            "description": "En ucuz teklifin bu platformda olduğu ürün sayısı"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "platform",
+          "platform_name",
+          "products"
+        ],
+        "title": "PlatformLeader"
+      },
+      "PredictionResponse": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "closed",
+              "unavailable",
+              "insufficient_data",
+              "available"
+            ],
+            "title": "State"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "display_closed",
+                "display_not_approved",
+                "expected_daily_record_missing",
+                "history_below_30",
+                "recent_missing_over_30_percent",
+                "family_not_in_training"
+              ]
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state",
+          "reasons",
+          "forecast",
+          "generated_at"
+        ],
+        "title": "PredictionResponse"
+      },
+      "Product": {
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "exclusiveMaximum": 2147483648.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Product Id"
+          },
+          "product_key": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Product Key"
+          },
+          "brand": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Brand"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Model"
+          },
+          "storage_gb": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Storage Gb"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "product_id",
+          "product_key",
+          "brand",
+          "model",
+          "storage_gb"
+        ],
+        "title": "Product"
+      },
+      "ProductResponse": {
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "offer",
+              "sold_out",
+              "unverified",
+              "no_history"
+            ],
+            "title": "State"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ListingResponse"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "best_offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListingResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_successful_offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListingResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryResponse"
+            },
+            "type": "array",
+            "title": "History"
+          },
+          "cimri_history": {
+            "items": {
+              "$ref": "#/components/schemas/MarketResponse"
+            },
+            "type": "array",
+            "title": "Cimri History"
+          },
+          "statistics": {
+            "$ref": "#/components/schemas/StatisticsResponse"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "currency": {
+            "type": "string",
+            "const": "TRY",
+            "title": "Currency",
+            "default": "TRY"
+          },
+          "price_age_seconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Age Seconds"
+          },
+          "is_stale": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Stale"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "product",
+          "state",
+          "current",
+          "checks",
+          "best_offer",
+          "last_successful_offer",
+          "history",
+          "cimri_history",
+          "statistics",
+          "generated_at",
+          "price_age_seconds",
+          "is_stale"
+        ],
+        "title": "ProductResponse"
+      },
+      "ProductSummaryItem": {
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "offer",
+              "sold_out",
+              "unverified",
+              "no_history"
+            ],
+            "title": "State"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "best_price": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Price"
+          },
+          "previous_best_price": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Best Price"
+          },
+          "price_change_kurus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Change Kurus"
+          },
+          "price_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Change Pct"
+          },
+          "comparable_with_previous": {
+            "type": "boolean",
+            "title": "Comparable With Previous"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "platform_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Name"
+          },
+          "seller_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Name"
+          },
+          "stock_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Stokta Var",
+                  "Kritik Stok",
+                  "Tükendi"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Status"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "planned_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Planned Pages"
+          },
+          "answered_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Answered Pages"
+          },
+          "error_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Error Pages"
+          },
+          "partial": {
+            "type": "boolean",
+            "title": "Partial"
+          },
+          "is_stale": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Stale"
+          },
+          "low_30d_price": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low 30D Price"
+          },
+          "offer_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Url"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "product",
+          "state",
+          "run_id",
+          "best_price",
+          "previous_best_price",
+          "price_change_kurus",
+          "price_change_pct",
+          "comparable_with_previous",
+          "platform",
+          "platform_name",
+          "seller_name",
+          "stock_status",
+          "checked_at",
+          "planned_pages",
+          "answered_pages",
+          "error_pages",
+          "partial",
+          "is_stale",
+          "low_30d_price",
+          "offer_url",
+          "url"
+        ],
+        "title": "ProductSummaryItem"
+      },
+      "ProductSummaryResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProductSummaryItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Count",
+            "description": "Filtreden önce bütün etkin ürün sayısı"
+          },
+          "filtered_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Filtered Count",
+            "description": "Filtreden geçen ürün sayısı (sayfalamadan önce)"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "currency": {
+            "type": "string",
+            "const": "TRY",
+            "title": "Currency",
+            "default": "TRY"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total_count",
+          "filtered_count",
+          "generated_at"
+        ],
+        "title": "ProductSummaryResponse"
+      },
+      "RunResponse": {
+        "properties": {
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "scheduled"
+            ],
+            "title": "Trigger"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "interrupted"
+            ],
+            "title": "Status"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "planned_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Planned Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "trigger",
+          "status",
+          "started_at",
+          "finished_at",
+          "planned_count"
+        ],
+        "title": "RunResponse"
+      },
+      "RunSummaryItem": {
+        "properties": {
+          "run_id": {
+            "type": "integer",
+            "title": "Run Id"
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "scheduled"
+            ],
+            "title": "Trigger"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "interrupted"
+            ],
+            "title": "Status"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "planned_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Planned Count"
+          },
+          "offer_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offer Count"
+          },
+          "sold_out_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sold Out Count"
+          },
+          "error_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Error Count"
+          },
+          "unchecked_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Unchecked Count"
+          },
+          "error_codes": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorCodeCount"
+            },
+            "type": "array",
+            "title": "Error Codes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "trigger",
+          "status",
+          "started_at",
+          "finished_at",
+          "duration_seconds",
+          "planned_count",
+          "offer_count",
+          "sold_out_count",
+          "error_count",
+          "unchecked_count",
+          "error_codes"
+        ],
+        "title": "RunSummaryItem"
+      },
+      "RunsResponse": {
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunSummaryItem"
+            },
+            "type": "array",
+            "title": "Runs"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "runs",
+          "generated_at"
+        ],
+        "title": "RunsResponse"
+      },
+      "StatisticsResponse": {
+        "properties": {
+          "source_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Run Id"
+          },
+          "scope_started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Started At"
+          },
+          "scope_ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Ended At"
+          },
+          "scope_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Scope Runs"
+          },
+          "planned_listing_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Planned Listing Ids"
+          },
+          "low_30d": {
+            "$ref": "#/components/schemas/IndicatorResponse_Annotated_int__FieldInfo_annotation_NoneType__required_True_249_00_TL____metadata__Gt_gt_0_____"
+          },
+          "high_in_scope": {
+            "$ref": "#/components/schemas/IndicatorResponse_Annotated_int__FieldInfo_annotation_NoneType__required_True_249_00_TL____metadata__Gt_gt_0_____"
+          },
+          "volatility_30d": {
+            "$ref": "#/components/schemas/VolatilityResponse"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_run_id",
+          "scope_started_at",
+          "scope_ended_at",
+          "scope_runs",
+          "planned_listing_ids",
+          "low_30d",
+          "high_in_scope",
+          "volatility_30d"
+        ],
+        "title": "StatisticsResponse"
+      },
+      "StatusResponse": {
+        "properties": {
+          "running": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "running",
+          "completed"
+        ],
+        "title": "StatusResponse"
+      },
+      "VolatilityResponse": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "no_history",
+                "incomplete_scope",
+                "insufficient_period",
+                "no_prices",
+                "insufficient_transitions",
+                "insufficient_days"
+              ]
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "period_started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Started At"
+          },
+          "period_ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Ended At"
+          },
+          "observations": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Observations"
+          },
+          "transitions": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Transitions"
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Days"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "reasons",
+          "period_started_at",
+          "period_ended_at",
+          "observations",
+          "transitions",
+          "days"
+        ],
+        "title": "VolatilityResponse"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Sağlık ve Sistem",
+      "description": "Süreç canlılığı, veritabanı hazırlığı ve toplama turu durumu."
+    },
+    {
+      "name": "Ürünler",
+      "description": "Etkin akıllı telefonlar, katalog özeti, fiyat geçmişi ve istatistikler. Bütün fiyat alanları TRY kuruş cinsinden tam sayıdır."
+    },
+    {
+      "name": "Tahmin",
+      "description": "Kayıtlı ve onaylı gölge tahmin durumu; istek sırasında model eğitimi veya yeniden tahmin yapılmaz."
+    }
+  ]
+}

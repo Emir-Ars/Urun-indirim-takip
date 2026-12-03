@@ -153,7 +153,7 @@ Her alt adım bağımsız uygulanacak; her adım öncesi kapsam açıklanacak, s
 #### Adım C.3 — GitHub Actions CI (`frontend` + Sözleşme Denetimi)
 - **Yapılacaklar (`.github/workflows/ci.yml`):**
   - Yeni `frontend` işi (SHA sabitli `actions/setup-node`, Node 22): `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`,
-  - `test` işinde `tools/export_openapi.py --check` ile backend OpenAPI şeması ↔ frontend `web/openapi.json` eşleşmesinin otomatik denetimi,
+  - Backend OpenAPI şeması ↔ `web/openapi.json` denetimi (`tools/export_openapi.py --check`) A.2.3'te `test` işine eklendi; burada frontend `types.ts` üretiminin bu dosyayla eşleşmesi denetlenir,
   - Mevcut `Docker teslim kabulü (yapay veri)` işi yeni multi-stage web imajını uçtan uca sınar.
 
 ---
