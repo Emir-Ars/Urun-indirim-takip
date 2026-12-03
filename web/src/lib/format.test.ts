@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   computeRangePosition,
   EMPTY_VALUE,
+  formatDuration,
   formatInteger,
   formatIstanbulDate,
   formatIstanbulTime,
+  formatMilliseconds,
   formatMoney,
   formatNumber,
   formatPercent,
@@ -128,5 +130,18 @@ describe("alan yardımcıları", () => {
     expect(formatPredictionReasons(["display_closed"])).toContain(
       "5 Ocak 2027",
     );
+  });
+
+  it("süre ve milisaniye değerlerini Türkçe biçimler", () => {
+    expect(formatDuration(42)).toBe("42 sn");
+    expect(formatDuration(1874)).toBe("31 dk 14 sn");
+    expect(formatDuration(3600)).toBe("1 sa");
+    expect(formatDuration(7500)).toBe("2 sa 5 dk");
+    expect(formatDuration(93600)).toBe("1 gün 2 sa");
+    expect(formatDuration(null)).toBe(EMPTY_VALUE);
+
+    expect(formatMilliseconds(12.34)).toBe("12,3 ms");
+    expect(formatMilliseconds(145.6)).toBe("146 ms");
+    expect(formatMilliseconds(-1)).toBe(EMPTY_VALUE);
   });
 });

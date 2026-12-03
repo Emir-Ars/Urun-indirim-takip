@@ -7,6 +7,7 @@ import type {
   HistoryResponse,
   ListingResponse,
   MarketResponse,
+  ProductResponse,
   ProductSummaryItem,
 } from "../api/types";
 import {
@@ -111,6 +112,17 @@ export const CHECKS_CSV_HEADERS = [
   "urun_adresi",
 ] as const;
 
+export const COMPARISON_CSV_HEADERS = [
+  "product_key",
+  "telefon",
+  "durum",
+  "en_ucuz_tl",
+  "platform",
+  "dip_30g_tl",
+  "zirve_tl",
+  "degiskenlik",
+] as const;
+
 export function buildSummaryCsv(
   items: readonly ProductSummaryItem[],
   now: Date | number = Date.now(),
@@ -186,6 +198,30 @@ export function buildChecksCsv(checks: readonly ListingResponse[]): string {
     check.url,
   ]);
   return buildCsv(CHECKS_CSV_HEADERS, rows);
+}
+
+export function buildComparisonCsv(
+  snapshots: readonly ProductResponse[],
+): string {
+  const rows: CsvCellValue[][] = snapshots.map((snap) => [
+    snap.product.product_key,
+    formatProductName(snap.product),
+    STATE_LABELS[snap.state],
+    snap.best_offer?.current_price != null
+      ? (snap.best_offer.current_price / 100).toFixed(2)
+      : "",
+    snap.best_offer?.platform_name ?? "",
+    snap.statistics.low_30d.value != null
+      ? (snap.statistics.low_30d.value / 100).toFixed(2)
+      : "",
+    snap.statistics.high_in_scope.value != null
+      ? (snap.statistics.high_in_scope.value / 100).toFixed(2)
+      : "",
+    snap.statistics.volatility_30d.value != null
+      ? snap.statistics.volatility_30d.value.toFixed(2)
+      : "",
+  ]);
+  return buildCsv(COMPARISON_CSV_HEADERS, rows);
 }
 
 export function downloadCsv(filename: string, csvContent: string): void {

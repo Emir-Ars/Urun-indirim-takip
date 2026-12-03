@@ -338,6 +338,34 @@ export function getFreshness(
   };
 }
 
+export function formatDuration(seconds: number | null | undefined): string {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) {
+    return EMPTY_VALUE;
+  }
+  const total = Math.round(seconds);
+  if (total < 60) {
+    return `${total} sn`;
+  }
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  if (days > 0) {
+    return hours > 0 ? `${days} gün ${hours} sa` : `${days} gün`;
+  }
+  if (hours > 0) {
+    return minutes > 0 ? `${hours} sa ${minutes} dk` : `${hours} sa`;
+  }
+  return secs > 0 ? `${minutes} dk ${secs} sn` : `${minutes} dk`;
+}
+
+export function formatMilliseconds(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms) || ms < 0) {
+    return EMPTY_VALUE;
+  }
+  return `${formatNumber(ms, ms >= 100 ? 0 : 1)} ms`;
+}
+
 /**
  * Güncel fiyatın [dip, zirve] aralığındaki 0..1 konumunu ve dipten % farkını
  * hesaplar. Geçersiz veya sabit aralıkta null döner.

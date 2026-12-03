@@ -217,7 +217,10 @@ describe("AppRoutes ve üst gezinme kabuğu", () => {
 
     const compare = renderRoute("/karsilastir");
     expect(
-      screen.getByRole("heading", { level: 1, name: "Karşılaştırma Stüdyosu" }),
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Telefonları Yan Yana Karşılaştır",
+      }),
     ).toBeInTheDocument();
     compare.unmount();
 

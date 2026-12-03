@@ -4,15 +4,18 @@ import type {
   HistoryResponse,
   ListingResponse,
   MarketResponse,
+  ProductResponse,
   ProductSummaryItem,
 } from "../api/types";
 import {
   buildChecksCsv,
+  buildComparisonCsv,
   buildCsv,
   buildHistoryCsv,
   buildMarketCsv,
   buildSummaryCsv,
   CHECKS_CSV_HEADERS,
+  COMPARISON_CSV_HEADERS,
   escapeCsvCell,
   HISTORY_CSV_HEADERS,
   MARKET_CSV_HEADERS,
@@ -163,5 +166,86 @@ describe("CSV yardımcıları", () => {
       CHECKS_CSV_HEADERS.join(","),
     );
     expect(checksCsv).toContain("Trendyol,ty-1,Siyah,Teklif,57249.00,59000.00");
+  });
+
+  it("karşılaştırma CSV çıktısını Streamlit başlıklarıyla üretir", () => {
+    const snap: ProductResponse = {
+      product: {
+        product_id: 1,
+        product_key: "apple_iphone_16_128",
+        brand: "Apple",
+        model: "iPhone 16",
+        storage_gb: 128,
+        active: true,
+      },
+      state: "offer",
+      current: null,
+      checks: [],
+      best_offer: {
+        run_id: 10,
+        listing_id: "ty-1",
+        product_id: 1,
+        platform: "trendyol",
+        platform_name: "Trendyol",
+        platform_active: true,
+        url: "https://www.trendyol.com/p-1",
+        offer_url: "https://www.trendyol.com/p-1",
+        color: "Siyah",
+        listing_active: true,
+        checked_at: "2026-12-03T07:05:00Z",
+        outcome: "offer",
+        current_price: 5724900,
+        original_price: null,
+        seller_name: "Resmi",
+        seller_rating: 9.8,
+        seller_rating_scale: 10,
+        stock_status: "Stokta Var",
+        error_code: null,
+      },
+      last_successful_offer: null,
+      history: [],
+      cimri_history: [],
+      statistics: {
+        source_run_id: 10,
+        scope_started_at: null,
+        scope_ended_at: null,
+        scope_runs: 10,
+        planned_listing_ids: ["ty-1"],
+        low_30d: {
+          value: 5600000,
+          reasons: [],
+          period_started_at: null,
+          period_ended_at: null,
+          observations: 10,
+        },
+        high_in_scope: {
+          value: 5900000,
+          reasons: [],
+          period_started_at: null,
+          period_ended_at: null,
+          observations: 10,
+        },
+        volatility_30d: {
+          value: 2.45,
+          reasons: [],
+          period_started_at: null,
+          period_ended_at: null,
+          observations: 10,
+          transitions: 15,
+          days: 10,
+        },
+      },
+      generated_at: "2026-12-03T08:00:00Z",
+      currency: "TRY",
+      price_age_seconds: 120,
+      is_stale: false,
+    };
+
+    const csv = buildComparisonCsv([snap]);
+    const lines = csv.slice(UTF8_BOM.length).trim().split("\n");
+    expect(lines[0]).toBe(COMPARISON_CSV_HEADERS.join(","));
+    expect(lines[1]).toBe(
+      "apple_iphone_16_128,Apple iPhone 16 128 GB,Teklif,57249.00,Trendyol,56000.00,59000.00,2.45",
+    );
   });
 });

@@ -70,6 +70,23 @@ export interface ApiFetchOptions {
   timeoutMs?: number;
 }
 
+export interface RequestTrace {
+  requestId: string;
+  path: string;
+  status: number;
+  receivedAt: string;
+}
+
+let lastRequestTrace: RequestTrace | null = null;
+
+export function getLastRequestTrace(): RequestTrace | null {
+  return lastRequestTrace;
+}
+
+export function resetLastRequestTrace(): void {
+  lastRequestTrace = null;
+}
+
 function readRequestId(headers: Headers): string | null {
   const value = headers.get("X-Request-ID")?.trim();
   return value ? value : null;
@@ -175,6 +192,14 @@ export async function apiFetch<T>(
   }
 
   const requestId = readRequestId(response.headers);
+  if (requestId) {
+    lastRequestTrace = {
+      requestId,
+      path,
+      status: response.status,
+      receivedAt: new Date().toISOString(),
+    };
+  }
 
   if (
     response.type === "opaqueredirect" ||

@@ -145,6 +145,10 @@ export function useOverview(
   });
 }
 
+function sameKeyOrder(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((key, index) => key === b[index]);
+}
+
 export function useCompare(
   query: CompareQuery,
   options?: QueryToggleOptions,
@@ -153,6 +157,14 @@ export function useCompare(
   return useQuery<CompareResponse, ApiError>({
     queryKey: queryKeys.compare(query),
     queryFn: ({ signal }) => getCompare(query, { signal }),
+    // Aynı telefon kümesinde gün aralığı değişirken ekran sıçramaz; telefon
+    // listesi değiştiğinde eski karşılaştırma sonucu gösterilmez.
+    placeholderData: (previousData, previousQuery) => {
+      const prevQuery = previousQuery?.queryKey[2] as CompareQuery | undefined;
+      return prevQuery && sameKeyOrder(prevQuery.keys, query.keys)
+        ? previousData
+        : undefined;
+    },
     enabled: (options?.enabled ?? true) && validCount,
   });
 }

@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, apiFetch, isApiError } from "./client";
+import {
+  ApiError,
+  apiFetch,
+  getLastRequestTrace,
+  isApiError,
+  resetLastRequestTrace,
+} from "./client";
 import {
   getCompare,
   getDelivery,
@@ -30,18 +36,31 @@ function jsonResponse(
 }
 
 afterEach(() => {
+  resetLastRequestTrace();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe("apiFetch", () => {
-  it("başarılı 200 JSON cevabını same-origin GET ayarlarıyla okur", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: "ok" }));
+  it("başarılı 200 JSON cevabını same-origin GET ayarlarıyla okur ve X-Request-ID izini kaydeder", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(
+          { status: "ok" },
+          { headers: { "X-Request-ID": "trace-200" } },
+        ),
+      );
     vi.stubGlobal("fetch", fetchMock);
 
     const data = await apiFetch<{ status: string }>("/livez");
 
     expect(data).toEqual({ status: "ok" });
+    expect(getLastRequestTrace()).toMatchObject({
+      requestId: "trace-200",
+      path: "/livez",
+      status: 200,
+    });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/livez");
