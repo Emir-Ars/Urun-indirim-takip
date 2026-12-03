@@ -5,6 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="referrer" content="no-referrer" />
     <title>Telefon Fiyat Takibi</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("fiyat-takip-theme");
+          var prefersDark =
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches;
+          if (saved === "dark" || (!saved && prefersDark)) {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (e) {
+          /* Depolama erişimi kapalıysa açık tema ile devam edilir. */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

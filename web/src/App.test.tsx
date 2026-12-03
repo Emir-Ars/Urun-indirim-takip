@@ -1,13 +1,177 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import App from "./App";
+import type {
+  DeliveryResponse,
+  HealthResponse,
+  LivenessResponse,
+} from "./api/types";
+import { AppRoutes } from "./App";
+import { ThemeProvider } from "./theme/ThemeProvider";
 
-describe("App", () => {
-  it("Türkçe başlığı gösterir", () => {
-    render(<App />);
+function requestUrl(input: string | URL | Request): string {
+  if (typeof input === "string") {
+    return input;
+  }
+  return input instanceof URL ? input.toString() : input.url;
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function renderRoute(initialEntry: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+        refetchInterval: false,
+        refetchOnWindowFocus: false,
+      },
+    },
+  });
+
+  return render(
+    <ThemeProvider initialTheme="light">
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>,
+  );
+}
+
+describe("AppRoutes ve üst gezinme kabuğu", () => {
+  const fetchMock =
+    vi.fn<(input: string | URL | Request) => Promise<Response>>();
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    document.documentElement.classList.remove("dark");
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("ana sayfada canlı API ve doğrulanmış teslim rozetini gösterir", async () => {
+    fetchMock.mockImplementation((input) => {
+      const url = requestUrl(input);
+      if (url === "/health") {
+        const body = { ready: true } satisfies HealthResponse;
+        return Promise.resolve(jsonResponse(body));
+      }
+      if (url === "/livez") {
+        const body = { alive: true } satisfies LivenessResponse;
+        return Promise.resolve(jsonResponse(body));
+      }
+      if (url === "/api/v1/delivery") {
+        const body = {
+          mode: "delivery",
+          verified: true,
+          database: "fiyat_takip_delivery",
+          captured_at: "2026-12-03T07:05:00Z",
+          prepared_at: "2026-12-03T07:10:00Z",
+          code_commit: "13bbe79a5b6b2d05367da32a7f2efb00bcecd9ee",
+          bundle_sha256_short: "abcdef123456",
+          generated_at: "2026-12-03T08:00:00Z",
+        } satisfies DeliveryResponse;
+        return Promise.resolve(jsonResponse(body));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    renderRoute("/");
+
     expect(
-      screen.getByRole("heading", { level: 1, name: "Telefon Fiyat Takibi" }),
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Piyasa Nabzı ve Katalog",
+      }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("API Canlı")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Teslim · 03.12.2026 10:05"),
+    ).toBeInTheDocument();
+  });
+
+  it("süreç ayakta ama veritabanı hazır değilken Hazırlanıyor durumunu gösterir", async () => {
+    fetchMock.mockImplementation((input) => {
+      const url = requestUrl(input);
+      if (url === "/health") {
+        return Promise.resolve(
+          jsonResponse(
+            { detail: { code: "api_not_ready", message: "DB bekleniyor." } },
+            503,
+          ),
+        );
+      }
+      if (url === "/livez") {
+        const body = { alive: true } satisfies LivenessResponse;
+        return Promise.resolve(jsonResponse(body));
+      }
+      if (url === "/api/v1/delivery") {
+        const body = {
+          mode: "local",
+          verified: false,
+          database: null,
+          captured_at: null,
+          prepared_at: null,
+          code_commit: null,
+          bundle_sha256_short: null,
+          generated_at: "2026-12-03T08:00:00Z",
+        } satisfies DeliveryResponse;
+        return Promise.resolve(jsonResponse(body));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    renderRoute("/sistem");
+
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Sistem ve API Sağlığı",
+      }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Hazırlanıyor")).toBeInTheDocument();
+    expect(await screen.findByText("Yerel Kurulum")).toBeInTheDocument();
+  });
+
+  it("telefon detay, karşılaştırma ve 404 rotalarını doğru açar", () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse(
+          { detail: { code: "api_not_ready", message: "Kapalı." } },
+          503,
+        ),
+      ),
+    );
+
+    const detail = renderRoute("/telefon/apple_iphone_16_128");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Telefon Detayı" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("apple_iphone_16_128")).toBeInTheDocument();
+    detail.unmount();
+
+    const compare = renderRoute("/karsilastir");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Karşılaştırma Stüdyosu" }),
+    ).toBeInTheDocument();
+    compare.unmount();
+
+    renderRoute("/tanimsiz-yol");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Sayfa bulunamadı" }),
     ).toBeInTheDocument();
   });
 });

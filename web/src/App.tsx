@@ -1,13 +1,30 @@
+import { BrowserRouter, Route, Routes } from "react-router";
+
+import { AppShell } from "./components/layout/AppShell";
+import { ComparePage } from "./pages/ComparePage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import { OverviewPage } from "./pages/OverviewPage";
+import { ProductDetailPage } from "./pages/ProductDetailPage";
+import { SystemPage } from "./pages/SystemPage";
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route index element={<OverviewPage />} />
+        <Route path="telefon/:productKey" element={<ProductDetailPage />} />
+        <Route path="karsilastir" element={<ComparePage />} />
+        <Route path="sistem" element={<SystemPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}
+
 export default function App() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-3 px-6">
-      <h1 className="text-3xl font-semibold tracking-tight">
-        Telefon Fiyat Takibi
-      </h1>
-      <p className="text-slate-600">
-        Web arayüzü hazırlanıyor. Fiyatlar şimdilik Streamlit ekranında
-        gösteriliyor.
-      </p>
-    </main>
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
   );
 }
