@@ -7,6 +7,8 @@ import type {
   DeliveryResponse,
   HealthResponse,
   LivenessResponse,
+  OverviewResponse,
+  ProductSummaryResponse,
 } from "./api/types";
 import { AppRoutes } from "./App";
 import { ThemeProvider } from "./theme/ThemeProvider";
@@ -53,6 +55,7 @@ describe("AppRoutes ve üst gezinme kabuğu", () => {
 
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     document.documentElement.classList.remove("dark");
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
@@ -84,6 +87,38 @@ describe("AppRoutes ve üst gezinme kabuğu", () => {
           bundle_sha256_short: "abcdef123456",
           generated_at: "2026-12-03T08:00:00Z",
         } satisfies DeliveryResponse;
+        return Promise.resolve(jsonResponse(body));
+      }
+      if (url === "/api/v1/overview") {
+        const body = {
+          counts: {
+            total: 1,
+            offer: 1,
+            sold_out: 0,
+            unverified: 0,
+            no_history: 0,
+            stale: 0,
+          },
+          brands: [{ brand: "Apple", products: 1, offers: 1 }],
+          platform_leaders: [
+            { platform: "trendyol", platform_name: "Trendyol", products: 1 },
+          ],
+          top_drops: [],
+          near_low: [],
+          last_run: null,
+          generated_at: "2026-12-03T08:00:00Z",
+          currency: "TRY",
+        } satisfies OverviewResponse;
+        return Promise.resolve(jsonResponse(body));
+      }
+      if (url.startsWith("/api/v1/products/summary")) {
+        const body = {
+          items: [],
+          total_count: 1,
+          filtered_count: 0,
+          generated_at: "2026-12-03T08:00:00Z",
+          currency: "TRY",
+        } satisfies ProductSummaryResponse;
         return Promise.resolve(jsonResponse(body));
       }
       return Promise.resolve(jsonResponse({}, 404));
