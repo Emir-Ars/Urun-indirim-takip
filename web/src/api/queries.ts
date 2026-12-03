@@ -176,6 +176,10 @@ export function useProduct(
   return useQuery<ProductResponse, ApiError>({
     queryKey: queryKeys.product(productKey, query),
     queryFn: ({ signal }) => getProduct(productKey, query, { signal }),
+    // Aynı telefonda gün aralığı değişirken ekran sıçramaz; başka telefona
+    // geçildiğinde önceki telefonun verisi gösterilmez.
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[2] === productKey ? previousData : undefined,
     enabled: (options?.enabled ?? true) && productKey.length > 0,
   });
 }

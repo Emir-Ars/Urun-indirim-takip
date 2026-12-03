@@ -11,61 +11,19 @@ import {
   toSummaryQuery,
   type CatalogFilterState,
 } from "../features/overview/catalogParams";
-import {
-  CatalogView,
-  MAX_COMPARE_ITEMS,
-} from "../features/overview/CatalogView";
-import {
-  CompareTray,
-  type CompareTrayItem,
-} from "../features/overview/CompareTray";
+import { CatalogView } from "../features/overview/CatalogView";
+import { CompareTray } from "../features/overview/CompareTray";
 import { DealsShowcase } from "../features/overview/DealsShowcase";
 import { KpiStrip } from "../features/overview/KpiStrip";
 import { ErrorNotice } from "../features/overview/ProductBadges";
+import {
+  loadCompareItems,
+  saveCompareItems,
+  toggleCompareItem,
+  type CompareTrayItem,
+} from "../lib/compareStorage";
 import { buildSummaryCsv, downloadCsv } from "../lib/csv";
 import { formatProductName } from "../lib/format";
-
-const COMPARE_STORAGE_KEY = "fiyat-takip-compare-keys";
-const PRODUCT_KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
-
-function loadCompareItems(): CompareTrayItem[] {
-  try {
-    const raw = window.sessionStorage.getItem(COMPARE_STORAGE_KEY);
-    if (!raw) {
-      return [];
-    }
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-    const valid: CompareTrayItem[] = [];
-    const seen = new Set<string>();
-    for (const entry of parsed as unknown[]) {
-      let key: string | null = null;
-      let label: string | null = null;
-      if (typeof entry === "string") {
-        key = entry;
-        label = entry;
-      } else if (typeof entry === "object" && entry !== null) {
-        const record = entry as Record<string, unknown>;
-        if (typeof record.key === "string") {
-          key = record.key;
-          label = typeof record.label === "string" ? record.label : record.key;
-        }
-      }
-      if (key && PRODUCT_KEY_PATTERN.test(key) && !seen.has(key)) {
-        seen.add(key);
-        valid.push({ key, label: label ?? key });
-      }
-      if (valid.length >= MAX_COMPARE_ITEMS) {
-        break;
-      }
-    }
-    return valid;
-  } catch {
-    return [];
-  }
-}
 
 export function OverviewPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -86,14 +44,7 @@ export function OverviewPage() {
   });
 
   useEffect(() => {
-    try {
-      window.sessionStorage.setItem(
-        COMPARE_STORAGE_KEY,
-        JSON.stringify(compareItems),
-      );
-    } catch {
-      // Depolama kısıtlıysa yalnızca bellek içi seçim korunur.
-    }
+    saveCompareItems(compareItems);
   }, [compareItems]);
 
   const liveLabels = useMemo(() => {
@@ -122,18 +73,13 @@ export function OverviewPage() {
 
   const handleToggleCompare = useCallback(
     (productKey: string) => {
-      setCompareItems((prev) => {
-        if (prev.some((item) => item.key === productKey)) {
-          return prev.filter((item) => item.key !== productKey);
-        }
-        if (prev.length >= MAX_COMPARE_ITEMS) {
-          return prev;
-        }
-        return [
-          ...prev,
-          { key: productKey, label: liveLabels[productKey] ?? productKey },
-        ];
-      });
+      setCompareItems((prev) =>
+        toggleCompareItem(
+          prev,
+          productKey,
+          liveLabels[productKey] ?? productKey,
+        ),
+      );
     },
     [liveLabels],
   );

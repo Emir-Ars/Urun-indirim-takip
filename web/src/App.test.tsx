@@ -181,19 +181,36 @@ describe("AppRoutes ve üst gezinme kabuğu", () => {
     expect(await screen.findByText("Yerel Kurulum")).toBeInTheDocument();
   });
 
-  it("telefon detay, karşılaştırma ve 404 rotalarını doğru açar", () => {
-    fetchMock.mockImplementation(() =>
-      Promise.resolve(
+  it("telefon detay, karşılaştırma ve 404 rotalarını doğru açar", async () => {
+    fetchMock.mockImplementation((input) => {
+      const url = requestUrl(input);
+      if (url.startsWith("/api/v1/products/apple_iphone_16_128")) {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              detail: {
+                code: "product_not_found",
+                message: "Telefon bulunamadı.",
+              },
+            },
+            404,
+          ),
+        );
+      }
+      return Promise.resolve(
         jsonResponse(
           { detail: { code: "api_not_ready", message: "Kapalı." } },
           503,
         ),
-      ),
-    );
+      );
+    });
 
     const detail = renderRoute("/telefon/apple_iphone_16_128");
     expect(
-      screen.getByRole("heading", { level: 1, name: "Telefon Detayı" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Telefon bulunamadı",
+      }),
     ).toBeInTheDocument();
     expect(screen.getByText("apple_iphone_16_128")).toBeInTheDocument();
     detail.unmount();

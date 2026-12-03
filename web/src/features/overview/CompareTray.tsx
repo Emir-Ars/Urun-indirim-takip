@@ -1,12 +1,12 @@
 import { GitCompareArrows, X } from "lucide-react";
 import { Link } from "react-router";
 
-import { MAX_COMPARE_ITEMS } from "./CatalogView";
+import {
+  MAX_COMPARE_ITEMS,
+  type CompareTrayItem,
+} from "../../lib/compareStorage";
 
-export interface CompareTrayItem {
-  key: string;
-  label: string;
-}
+export type { CompareTrayItem };
 
 export interface CompareTrayProps {
   items: readonly CompareTrayItem[];

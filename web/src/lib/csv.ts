@@ -1,13 +1,20 @@
 /**
  * Excel uyumlu UTF-8 BOM'lu CSV oluşturucu ve tarayıcı indirme yardımcısı.
- * Katalog özeti sütunları app/ui/presentation.py summary_csv ile uyumludur.
+ * Katalog, geçmiş, Cimri ve sayfa sütunları app/ui/presentation.py ile uyumludur.
  */
 
-import type { ProductSummaryItem } from "../api/types";
+import type {
+  HistoryResponse,
+  ListingResponse,
+  MarketResponse,
+  ProductSummaryItem,
+} from "../api/types";
 import {
   formatIstanbulTime,
   formatProductName,
+  formatRating,
   getFreshness,
+  getOutcomeLabel,
   STATE_LABELS,
 } from "./format";
 
@@ -68,6 +75,42 @@ export const SUMMARY_CSV_HEADERS = [
   "son_kontrol_istanbul",
 ] as const;
 
+export const HISTORY_CSV_HEADERS = [
+  "tur_id",
+  "tur_baslangic_istanbul",
+  "en_ucuz_fiyat_tl",
+  "en_ucuz_fiyat_kurus",
+  "cevaplanan_sayfa",
+  "planlanan_sayfa",
+  "kapsam",
+  "onceki_fiyat_kurus",
+  "karsilastirilabilir",
+] as const;
+
+export const MARKET_CSV_HEADERS = [
+  "gun",
+  "fiyat_tl",
+  "fiyat_kurus",
+  "kaynak",
+  "kaynak_urun_id",
+] as const;
+
+export const CHECKS_CSV_HEADERS = [
+  "platform",
+  "listing_id",
+  "renk",
+  "sonuc",
+  "fiyat_tl",
+  "eski_fiyat_tl",
+  "satici",
+  "satici_puani",
+  "stok",
+  "kontrol_istanbul",
+  "hata_kodu",
+  "teklif_adresi",
+  "urun_adresi",
+] as const;
+
 export function buildSummaryCsv(
   items: readonly ProductSummaryItem[],
   now: Date | number = Date.now(),
@@ -96,6 +139,53 @@ export function buildSummaryCsv(
     ];
   });
   return buildCsv(SUMMARY_CSV_HEADERS, rows);
+}
+
+export function buildHistoryCsv(points: readonly HistoryResponse[]): string {
+  const rows: CsvCellValue[][] = points.map((point) => [
+    point.run_id,
+    formatIstanbulTime(point.run_started_at),
+    point.best_price != null ? (point.best_price / 100).toFixed(2) : "",
+    point.best_price ?? "",
+    point.answered_pages,
+    point.planned_pages,
+    point.partial ? "Kısmi kapsam" : "Tam kapsam",
+    point.previous_best_price ?? "",
+    point.comparable_with_previous ? "Evet" : "Hayır",
+  ]);
+  return buildCsv(HISTORY_CSV_HEADERS, rows);
+}
+
+export function buildMarketCsv(points: readonly MarketResponse[]): string {
+  const rows: CsvCellValue[][] = points.map((point) => [
+    point.day,
+    point.price_kurus != null ? (point.price_kurus / 100).toFixed(2) : "",
+    point.price_kurus ?? "",
+    point.source,
+    point.source_product_id,
+  ]);
+  return buildCsv(MARKET_CSV_HEADERS, rows);
+}
+
+export function buildChecksCsv(checks: readonly ListingResponse[]): string {
+  const rows: CsvCellValue[][] = checks.map((check) => [
+    check.platform_name,
+    check.listing_id,
+    check.color,
+    getOutcomeLabel(check.outcome),
+    check.current_price != null ? (check.current_price / 100).toFixed(2) : "",
+    check.original_price != null ? (check.original_price / 100).toFixed(2) : "",
+    check.seller_name ?? "",
+    check.seller_rating != null
+      ? formatRating(check.seller_rating, check.seller_rating_scale)
+      : "",
+    check.stock_status ?? "",
+    check.checked_at != null ? formatIstanbulTime(check.checked_at) : "",
+    check.error_code ?? "",
+    check.offer_url ?? "",
+    check.url,
+  ]);
+  return buildCsv(CHECKS_CSV_HEADERS, rows);
 }
 
 export function downloadCsv(filename: string, csvContent: string): void {

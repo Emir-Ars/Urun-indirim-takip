@@ -2,12 +2,15 @@ import {
   Activity,
   GitCompareArrows,
   LayoutDashboard,
+  Search,
   Smartphone,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router";
 
 import { ApiStatusIndicator } from "./ApiStatusIndicator";
 import { DeliveryBadge } from "./DeliveryBadge";
+import { QuickSearchModal } from "./QuickSearchModal";
 import { ThemeToggle } from "./ThemeToggle";
 
 const NAV_ITEMS = [
@@ -25,6 +28,19 @@ function navLinkClass({ isActive }: { isActive: boolean }): string {
 }
 
 export function AppShell() {
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    function handleGlobalKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    }
+    window.addEventListener("keydown", handleGlobalKeyDown);
+    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
+  }, []);
+
   return (
     <div className="flex min-h-screen flex-col bg-surface text-ink">
       <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface-elevated/90 backdrop-blur-md">
@@ -59,6 +75,18 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Hızlı telefon ara (Ctrl+K)"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+            >
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Telefon ara</span>
+              <kbd className="hidden rounded border border-border-subtle bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-ink-muted lg:inline">
+                Ctrl+K
+              </kbd>
+            </button>
             <DeliveryBadge />
             <ApiStatusIndicator />
             <ThemeToggle />
@@ -97,6 +125,11 @@ export function AppShell() {
           </span>
         </div>
       </footer>
+
+      <QuickSearchModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+      />
     </div>
   );
 }

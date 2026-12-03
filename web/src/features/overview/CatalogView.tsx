@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import type { ProductSummaryItem } from "../../api/types";
 import { Badge } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
+import { MAX_COMPARE_ITEMS } from "../../lib/compareStorage";
 import {
   EMPTY_VALUE,
   formatIstanbulTime,
@@ -19,7 +20,7 @@ import {
   StateBadge,
 } from "./ProductBadges";
 
-export const MAX_COMPARE_ITEMS = 4;
+export { MAX_COMPARE_ITEMS };
 
 export interface CatalogViewProps {
   items: readonly ProductSummaryItem[];
