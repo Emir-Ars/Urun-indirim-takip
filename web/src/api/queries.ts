@@ -1,0 +1,194 @@
+/**
+ * Merkezi query key fabrikası ve 12 salt okunur API ucu için TanStack Query
+ * hook'ları.
+ */
+
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+
+import type { ApiError } from "./client";
+import {
+  getCompare,
+  getDelivery,
+  getHealth,
+  getLivez,
+  getMetrics,
+  getOverview,
+  getPrediction,
+  getProduct,
+  getProducts,
+  getProductsSummary,
+  getRuns,
+  getStatus,
+} from "./endpoints";
+import type {
+  CompareQuery,
+  CompareResponse,
+  DeliveryResponse,
+  HealthResponse,
+  LivenessResponse,
+  MetricsResponse,
+  OverviewResponse,
+  PredictionResponse,
+  ProductDetailQuery,
+  ProductResponse,
+  ProductsResponse,
+  ProductsSummaryQuery,
+  ProductSummaryResponse,
+  RunsResponse,
+  StatusResponse,
+} from "./types";
+
+export const queryKeys = {
+  livez: () => ["api", "livez"] as const,
+  health: () => ["api", "health"] as const,
+  delivery: () => ["api", "delivery"] as const,
+  metrics: () => ["api", "metrics"] as const,
+  status: () => ["api", "status"] as const,
+  products: () => ["api", "products"] as const,
+  productsSummary: (query: ProductsSummaryQuery = {}) =>
+    ["api", "products", "summary", query] as const,
+  overview: () => ["api", "overview"] as const,
+  compare: (query: CompareQuery) => ["api", "compare", query] as const,
+  runs: (limit?: number) => ["api", "runs", { limit: limit ?? 20 }] as const,
+  product: (productKey: string, query: ProductDetailQuery = {}) =>
+    ["api", "product", productKey, query] as const,
+  prediction: (productKey: string) =>
+    ["api", "prediction", productKey] as const,
+};
+
+export interface QueryToggleOptions {
+  enabled?: boolean;
+}
+
+export function useLivez(
+  options?: QueryToggleOptions,
+): UseQueryResult<LivenessResponse, ApiError> {
+  return useQuery<LivenessResponse, ApiError>({
+    queryKey: queryKeys.livez(),
+    queryFn: ({ signal }) => getLivez({ signal }),
+    enabled: options?.enabled,
+  });
+}
+
+export function useHealth(
+  options?: QueryToggleOptions,
+): UseQueryResult<HealthResponse, ApiError> {
+  return useQuery<HealthResponse, ApiError>({
+    queryKey: queryKeys.health(),
+    queryFn: ({ signal }) => getHealth({ signal }),
+    enabled: options?.enabled,
+  });
+}
+
+export function useDelivery(
+  options?: QueryToggleOptions,
+): UseQueryResult<DeliveryResponse, ApiError> {
+  return useQuery<DeliveryResponse, ApiError>({
+    queryKey: queryKeys.delivery(),
+    queryFn: ({ signal }) => getDelivery({ signal }),
+    // Teslim kaydı API süreci çalışırken değişmez; 30 sn yenileme gerekmez.
+    staleTime: Infinity,
+    refetchInterval: false,
+    refetchOnWindowFocus: false,
+    enabled: options?.enabled,
+  });
+}
+
+export function useMetrics(
+  options?: QueryToggleOptions,
+): UseQueryResult<MetricsResponse, ApiError> {
+  return useQuery<MetricsResponse, ApiError>({
+    queryKey: queryKeys.metrics(),
+    queryFn: ({ signal }) => getMetrics({ signal }),
+    enabled: options?.enabled,
+  });
+}
+
+export function useStatus(
+  options?: QueryToggleOptions,
+): UseQueryResult<StatusResponse, ApiError> {
+  return useQuery<StatusResponse, ApiError>({
+    queryKey: queryKeys.status(),
+    queryFn: ({ signal }) => getStatus({ signal }),
+    enabled: options?.enabled,
+  });
+}
+
+export function useProducts(
+  options?: QueryToggleOptions,
+): UseQueryResult<ProductsResponse, ApiError> {
+  return useQuery<ProductsResponse, ApiError>({
+    queryKey: queryKeys.products(),
+    queryFn: ({ signal }) => getProducts({ signal }),
+    enabled: options?.enabled,
+  });
+}
+
+export function useProductsSummary(
+  query: ProductsSummaryQuery = {},
+  options?: QueryToggleOptions,
+): UseQueryResult<ProductSummaryResponse, ApiError> {
+  return useQuery<ProductSummaryResponse, ApiError>({
+    queryKey: queryKeys.productsSummary(query),
+    queryFn: ({ signal }) => getProductsSummary(query, { signal }),
+    enabled: options?.enabled,
+  });
+}
+
+export function useOverview(
+  options?: QueryToggleOptions,
+): UseQueryResult<OverviewResponse, ApiError> {
+  return useQuery<OverviewResponse, ApiError>({
+    queryKey: queryKeys.overview(),
+    queryFn: ({ signal }) => getOverview({ signal }),
+    enabled: options?.enabled,
+  });
+}
+
+export function useCompare(
+  query: CompareQuery,
+  options?: QueryToggleOptions,
+): UseQueryResult<CompareResponse, ApiError> {
+  const validCount = query.keys.length >= 2 && query.keys.length <= 4;
+  return useQuery<CompareResponse, ApiError>({
+    queryKey: queryKeys.compare(query),
+    queryFn: ({ signal }) => getCompare(query, { signal }),
+    enabled: (options?.enabled ?? true) && validCount,
+  });
+}
+
+export function useRuns(
+  limit?: number,
+  options?: QueryToggleOptions,
+): UseQueryResult<RunsResponse, ApiError> {
+  return useQuery<RunsResponse, ApiError>({
+    queryKey: queryKeys.runs(limit),
+    queryFn: ({ signal }) => getRuns(limit, { signal }),
+    enabled: options?.enabled,
+  });
+}
+
+export function useProduct(
+  productKey: string,
+  query: ProductDetailQuery = {},
+  options?: QueryToggleOptions,
+): UseQueryResult<ProductResponse, ApiError> {
+  return useQuery<ProductResponse, ApiError>({
+    queryKey: queryKeys.product(productKey, query),
+    queryFn: ({ signal }) => getProduct(productKey, query, { signal }),
+    enabled: (options?.enabled ?? true) && productKey.length > 0,
+  });
+}
+
+export function usePrediction(
+  productKey: string,
+  options?: QueryToggleOptions,
+): UseQueryResult<PredictionResponse, ApiError> {
+  return useQuery<PredictionResponse, ApiError>({
+    queryKey: queryKeys.prediction(productKey),
+    queryFn: ({ signal }) => getPrediction(productKey, { signal }),
+    // Tahmin kartı ürün detayından bağımsızdır; hata durumunda hemen raporlanır.
+    retry: false,
+    enabled: (options?.enabled ?? true) && productKey.length > 0,
+  });
+}

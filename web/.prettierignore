@@ -3,3 +3,5 @@ node_modules
 package-lock.json
 # Python aracının ürettiği sözleşme; elle veya Prettier ile biçimlenmez.
 openapi.json
+# openapi-typescript tarafından üretilen şema tipleri; elle biçimlenmez.
+src/api/schema.ts

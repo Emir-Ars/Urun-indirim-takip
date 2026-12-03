@@ -1,0 +1,59 @@
+/**
+ * OpenAPI şemasından (src/api/schema.ts) doğrudan türetilen okunaklı tip
+ * kısayolları. Backend sözleşmesi değiştiğinde TypeScript derlemesi bozulur.
+ */
+
+import type { components, paths } from "./schema";
+
+type JsonGet200<P extends keyof paths> =
+  paths[P]["get"]["responses"][200]["content"]["application/json"];
+
+export type LivenessResponse = JsonGet200<"/livez">;
+export type HealthResponse = JsonGet200<"/health">;
+export type DeliveryResponse = JsonGet200<"/api/v1/delivery">;
+export type MetricsResponse = JsonGet200<"/api/v1/metrics">;
+export type StatusResponse = JsonGet200<"/api/v1/status">;
+export type ProductsResponse = JsonGet200<"/api/v1/products">;
+export type ProductSummaryResponse = JsonGet200<"/api/v1/products/summary">;
+export type OverviewResponse = JsonGet200<"/api/v1/overview">;
+export type CompareResponse = JsonGet200<"/api/v1/compare">;
+export type RunsResponse = JsonGet200<"/api/v1/runs">;
+export type ProductResponse = JsonGet200<"/api/v1/products/{product_key}">;
+export type PredictionResponse =
+  JsonGet200<"/api/v1/products/{product_key}/prediction">;
+
+export type ProductsSummaryQuery = NonNullable<
+  paths["/api/v1/products/summary"]["get"]["parameters"]["query"]
+>;
+export type SummaryState = NonNullable<ProductsSummaryQuery["state"]>;
+export type SummarySort = NonNullable<ProductsSummaryQuery["sort"]>;
+
+export type ProductDetailQuery = NonNullable<
+  paths["/api/v1/products/{product_key}"]["get"]["parameters"]["query"]
+>;
+
+export interface CompareQuery {
+  keys: readonly string[];
+  history_days?: number;
+  cimri_days?: number;
+}
+
+export type RunsQuery = NonNullable<
+  paths["/api/v1/runs"]["get"]["parameters"]["query"]
+>;
+
+export type ErrorResponse = components["schemas"]["ErrorResponse"];
+export type ErrorDetail = components["schemas"]["ErrorDetail"];
+export type Product = components["schemas"]["Product"];
+export type ProductSummaryItem = components["schemas"]["ProductSummaryItem"];
+export type ListingResponse = components["schemas"]["ListingResponse"];
+export type HistoryResponse = components["schemas"]["HistoryResponse"];
+export type MarketResponse = components["schemas"]["MarketResponse"];
+export type StatisticsResponse = components["schemas"]["StatisticsResponse"];
+export type RunResponse = components["schemas"]["RunResponse"];
+export type RunSummaryItem = components["schemas"]["RunSummaryItem"];
+export type BrandCount = components["schemas"]["BrandCount"];
+export type PlatformLeader = components["schemas"]["PlatformLeader"];
+export type OverviewCounts = components["schemas"]["OverviewCounts"];
+export type EndpointMetrics = components["schemas"]["EndpointMetrics"];
+export type ForecastResponse = components["schemas"]["ForecastResponse"];
