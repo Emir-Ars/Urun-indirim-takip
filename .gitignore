@@ -9,6 +9,8 @@ pytest-cache-files-*/
 *.log
 build/
 dist/
+# Web arayüzünün npm paketleri; package-lock.json'dan `npm ci` ile kurulur.
+web/node_modules/
 # Program çıktıları: loglar, kilit, keşif raporu, canlı kontrol çıktıları.
 data/*
 !data/.gitkeep

@@ -120,9 +120,20 @@ Görüntü, etiket, girdi, eğitim ve gölge komutları.
 
 ### Web sözleşmesi: `web/`
 
-Şimdilik yalnız `openapi.json`: API'nin OpenAPI şemasının web arayüzü için
-sözleşme kopyası. Elle düzenlenmez; [`tools/export_openapi.py`](#openapi-sözleşmesi-webopenapijson)
-üretir. Docker imajına girmez.
+React 19 + TypeScript 5.9 + Vite 8 + Tailwind CSS 4 web arayüzü (Faz B'de
+yapım aşamasında; ana ekran hâlâ Streamlit). Node.js 26 gerekir; `package.json`
+`engines` ve `.npmrc` `engine-strict` başka ana sürümde kurulumu reddeder.
+Paketler tam sürümle `package-lock.json`'da sabittir; kurulum `npm ci`,
+`node_modules/` ve `dist/` Git dışıdır. `openapi.json` API şemasının sözleşme
+kopyasıdır; elle düzenlenmez, [`tools/export_openapi.py`](#openapi-sözleşmesi-webopenapijson)
+üretir. Klasör Docker imajına girmez.
+
+`web` klasöründe: `npm run dev` (`127.0.0.1:5173`; `/api`, `/health`,
+`/livez`, `/docs`, `/openapi.json` istekleri `127.0.0.1:8000`'deki API'ye
+iletilir, API'de CORS yoktur), `npm run typecheck`, `npm run lint`
+(ESLint, tip bilgili, uyarı da hata sayılır), `npm run format:check`
+(Prettier, LF), `npm test` (Vitest + jsdom) ve `npm run build`
+(tip denetimi + `dist/`). Web kaynakları `.gitattributes` ile LF saklanır.
 
 ### Kurulum ve zamanlayıcı: `scripts/`
 

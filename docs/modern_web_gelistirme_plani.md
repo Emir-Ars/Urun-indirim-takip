@@ -32,14 +32,14 @@ flowchart LR
 
 ## 2. Başlangıç Öncesi Ortam Kontrolü ve Onaylanan Kararlar
 
-Yerel kontrol sonucunda bilgisayarda şu an `node` / `npm` PATH'te kurulu değil. Faz B'ye geçmeden önce kullanıcının makinesine **Node.js 22 LTS** kurulması (ör. `winget install OpenJS.NodeJS.LTS`) gerekecek. Faz A saf Python/FastAPI olduğu için Node.js olmadan hemen uygulanabilir.
+Kullanıcı 3 Aralık'ta `winget install OpenJS.NodeJS.LTS` ile güncel LTS olan **Node.js 26** (`v26.14.0`, npm `11.21.3`) kurdu; plandaki Node 22 yerine 26 kullanılır (3 Aralık kararı). `web/package.json` `engines` alanı ve `.npmrc` `engine-strict` ayarı Node 26'yı zorunlu kılar; Faz C'deki CI ve Docker derleme aşaması da Node 26'ya sabitlenir.
 
 ### Onaylanan 4 Karar (2 Aralık 2026)
 
 | # | Konu | Onaylanan Seçim |
 |---|---|---|
 | **K1** | Repo düzeni | **Tek repo (`web/` klasörü)** — tek CI, tek Docker teslimi, sıfır şema kayması |
-| **K2** | Frontend yığını | **React 19 + TypeScript (strict) + Vite + Tailwind CSS + TanStack Query + Apache ECharts** |
+| **K2** | Frontend yığını | **React 19 + TypeScript (strict) + Vite + Tailwind CSS + TanStack Query + Apache ECharts** (3 Aralık: TypeScript 5.9.3 — 7.x'i `typescript-eslint` ve `openapi-typescript` henüz desteklemiyor; React Router v8) |
 | **K3** | Streamlit'in durumu | **Ana ekran yeni Web (`8503`), Streamlit yedek komut olarak kalır** (sunum sonrası kaldırılabilir) |
 | **K4** | DB indeks migration'ı (`006`) | **Sunum öncesi ertelendi** (canlı DB'ye dokunmadan sıfır risk) |
 
@@ -78,18 +78,19 @@ Her alt adım bağımsız uygulanacak; her adım öncesi kapsam açıklanacak, s
 ---
 
 ### Faz B — Modern Web Frontend (`web/`: React + TypeScript + Tailwind + ECharts)
-*(Ön koşul: Bilgisayarda Node.js 22 LTS kurulumu.)*
+*(Ön koşul: Node.js 26 LTS — kuruldu, 3 Aralık.)*
 
 #### Adım B.1 — `web/` Proje İskeleti, Tasarım Sistemi ve Tip Güvenli API Katmanı
+- **Alt adımlar (3 Aralık kararı):** B.1.1 iskelet ve araçlar (Vite, React, TypeScript, Tailwind, ESLint, Prettier, Vitest; tam sürümlü `package-lock.json`, Vite `server.proxy`), B.1.2 tip güvenli API katmanı, B.1.3 biçimleme, tasarım sistemi ve sayfa düzeni (yer tutucu yollar). `Ctrl+K` hızlı arama B.3'e (detay sayfası o zaman var), CSV indirme B.2'ye (ilk kullanan katalog tablosu) taşındı. Para biçimi Streamlit ile aynı, kuruşlu (`57.249,00 TL`).
 - **Yapılacaklar (`web/`):**
-  - Vite + React 19 + TypeScript (`strict: true`), Tailwind CSS v4, React Router v7, TanStack Query v5, Lucide ikon seti, Vitest + Testing Library.
+  - Vite 8 + React 19 + TypeScript 5.9 (`strict: true`), Tailwind CSS v4, React Router v8, TanStack Query v5, Lucide ikon seti, Vitest + Testing Library.
   - **Sözleşme güvenceli API istemcisi (`web/src/api/`):** OpenAPI şemasından üretilen `types.ts` + merkezi `apiFetch` (hata kodu ayrıştırma, `X-Request-ID` yakalama, zaman aşımı, otomatik 30 sn arka plan yenileme). Geliştirmede API'ye Vite `server.proxy` ile aynı kaynaktan gidilir (CORS yok).
   - **Tazelik:** `304` cevabında tarayıcı ilk gövdeyi yeniden kullandığından fiyat yaşı `price_age_seconds` alanından değil, `checked_at` zamanı ile istemci saatinden hesaplanır.
-  - **Türkçe biçimleme ve alan yardımcıları (`web/src/lib/format.ts`):** Kuruş → `57.249 TL`, `%` fark rozeti, İstanbul zaman dilimi, göreli zaman ("3 saat önce"), UTF-8 BOM CSV dışa aktarma.
+  - **Türkçe biçimleme ve alan yardımcıları (`web/src/lib/format.ts`):** Kuruş → `57.249,00 TL` (Streamlit ile aynı), `%` fark rozeti, İstanbul zaman dilimi, göreli zaman ("3 saat önce"). UTF-8 BOM CSV dışa aktarma B.2'de.
   - **Modern tasarım sistemi & layout:**
     - Temiz fintech/fiyat-analitiği estetiği (`tabular-nums` sayısal hizalama, yumuşak kart sınırları, yüksek kontrast),
     - **Açık / Koyu (Light / Dark) tema** anahtarı (`localStorage` kalıcılığı),
-    - Üst navigasyon çubuğu + **Global Hızlı Arama (`Ctrl+K` Command Palette)**,
+    - Üst navigasyon çubuğu (**Global Hızlı Arama `Ctrl+K`** B.3'te),
     - Canlı API bağlantı noktası göstergesi (`/livez` / `/health`) ve veri aktarım rozeti.
 - **Doğrulama:** `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build` + yerel `uvicorn` + `vite dev` ile canlı önizleme.
 
@@ -152,7 +153,7 @@ Her alt adım bağımsız uygulanacak; her adım öncesi kapsam açıklanacak, s
 
 #### Adım C.3 — GitHub Actions CI (`frontend` + Sözleşme Denetimi)
 - **Yapılacaklar (`.github/workflows/ci.yml`):**
-  - Yeni `frontend` işi (SHA sabitli `actions/setup-node`, Node 22): `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`,
+  - Yeni `frontend` işi (SHA sabitli `actions/setup-node`, Node 26): `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`,
   - Backend OpenAPI şeması ↔ `web/openapi.json` denetimi (`tools/export_openapi.py --check`) A.2.3'te `test` işine eklendi; burada frontend `types.ts` üretiminin bu dosyayla eşleşmesi denetlenir,
   - Mevcut `Docker teslim kabulü (yapay veri)` işi yeni multi-stage web imajını uçtan uca sınar.
 
@@ -173,7 +174,7 @@ Her alt adım bağımsız uygulanacak; her adım öncesi kapsam açıklanacak, s
 
 | Dönem | Hedef |
 |---|---|
-| **2–4 Aralık** | **Faz A** (Backend API v2: A.1, A.2) + Node.js 22 LTS kurulumu + İş 8 sunum tarihini öğrenme |
+| **2–4 Aralık** | **Faz A** (Backend API v2: A.1, A.2) + Node.js LTS kurulumu (26 kuruldu) + İş 8 sunum tarihini öğrenme |
 | **5–10 Aralık** | **Faz B** (Modern React Web: B.1 iskelet → B.2 ana sayfa → B.3 detay/grafikler → B.4 karşılaştırma/sistem) + 6 Aralık haftalık kontrol & 404 temizliği |
 | **11–14 Aralık** | **Faz C** (Web Gateway, Multi-Stage Docker, CI `frontend` işi ve yapay upgrade/rollback kabulü) |
 | **15–20 Aralık** | **Faz D** (Gerçek veriyle Docker provası, görsel ince cila, belge güncellemesi, ML + mimari soru-cevap hakimiyeti) |
