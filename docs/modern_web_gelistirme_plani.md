@@ -136,7 +136,7 @@ Her alt adım bağımsız uygulanacak; her adım öncesi kapsam açıklanacak, s
 
 #### Adım C.1 — Güvenli Web Gateway (`app/web_gateway.py`) ve Sözleşme Testleri
 - **Yapılacaklar:**
-  - `app/web_gateway.py` (`8501` portunda Uvicorn ile çalışır):
+  - `app/web_gateway.py` (Docker'da konteyner içi `8501`, bu bilgisayardaki yerel denemede `127.0.0.1:8504` portunda Uvicorn ile çalışır; 4 Aralık kararı):
     - `/api/v1/*`, `/health`, `/livez`, `/docs`, `/redoc`, `/openapi.json` yollarını iç ağdaki sabit `http://127.0.0.1:8000` adresine `httpx.AsyncClient` ile iletir (yönlendirme kapalı, ortam proxy'leri kapalı, zaman aşımı ve güvenlik başlıkları korunur; `ETag` / `If-None-Match` / `X-Request-ID` başlıklarını geçirir),
     - Diğer tüm `GET` yollarında `web/dist` altındaki statik dosyayı sunar; dosya yoksa SPA yönlendirmesi için `index.html` döner (path traversal korumalı, salt okunur),
     - `/_web/health` hafif sağlık ucu (`200 ok`).

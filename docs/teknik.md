@@ -28,6 +28,7 @@ API ve ekran sözleşmeleri, hata kodları ve bilinen sınırlar. Yalnız sistem
 - [Fiyat istatistikleri](#fiyat-istatistikleri)
 - [Salt okunur FastAPI](#salt-okunur-fastapi)
 - [Yerel API istemcisi](#yerel-api-istemcisi)
+- [Web ağ geçidi](#web-ağ-geçidi)
 - [Streamlit ekranı](#streamlit-ekranı)
 - [SQL–API–Streamlit bağımsız denetimi](#sqlapistreamlit-bağımsız-denetimi)
 - [ML veri denetimi](ml_teknik.md#ml-veri-denetimi)
@@ -73,6 +74,8 @@ API ve ekran sözleşmeleri, hata kodları ve bilinen sınırlar. Yalnız sistem
 
 `contracts.py` veri, `settings.py` ayar, `scrape_lock.py` kilit,
 `console.py` log, `price_statistics.py` istatistik katmanıdır.
+`web_gateway.py` web arayüzünü ve yerel API'yi tek adresten sunar
+([Web ağ geçidi](#web-ağ-geçidi)).
 Yol ayarları `CATALOG_PATH`, `DISCOVERY_PATH`, `RUNTIME_PATH`,
 `SCRAPE_LOCK_PATH`, `LOG_DIR`, `DISCOVERY_REPORT_DIR` ile seçilebilir.
 
@@ -1136,11 +1139,12 @@ denetler. Temel toplama bağımlılıkları ve yazıcı bağlantı kodu değişm
 Sürümler sabittir; yükseltme ayrı karar ve tam test ister. [FastAPI](https://pypi.org/project/fastapi/),
 [Streamlit](https://pypi.org/project/streamlit/).
 
-AGENTS/mimari testine işlenen tek HTTPX istisnası
-`app/ui/api_client.py` içindir: yalnız yerel API, yönlendirme izlemeden,
-ortam proxy'si kullanmadan ve zaman aşımıyla. İstemci sabit
-`http://127.0.0.1:8000` adresine gider; hedef/yönlendirme/zaman aşımı
-`tests/test_api_client.py` içinde sınanır; diğer `app/` modüllerinin HTTPX izni yok.
+AGENTS/mimari testine işlenen HTTPX istisnası iki modül içindir:
+`app/ui/api_client.py` ve `app/web_gateway.py` (4 Aralık). İkisi de yalnız
+sabit `http://127.0.0.1:8000` yerel API'sine, yönlendirme izlemeden, ortam
+proxy'si kullanmadan ve zaman aşımıyla gider; hedef/yönlendirme/zaman aşımı
+`tests/test_api_client.py` ve `tests/test_web_gateway.py` içinde sınanır.
+Diğer `app/` modüllerinin HTTPX izni yok.
 Pazaryeri erişimi yalnız `app/scraper/http.py` ve curl_cffi üzerinden sürer.
 
 ### Okuma hesabının bir kerelik kurulumu
@@ -1687,6 +1691,85 @@ Bilinen API kodu ancak beklenen HTTP durumuyla eşleşiyorsa korunur.
 
 Hata boş liste veya önceki veriye çevrilmez. Beklenmeyen programlama hatası
 da bağlantı hatası gibi gizlenmez.
+
+## Web ağ geçidi
+
+`app/web_gateway.py`, tarayıcının tek adresle konuştuğu Starlette
+uygulamasıdır. API'ye CORS izni gerekmez; geliştirmede aynı işi Vite'ın
+`server.proxy` ayarı yapar. Veritabanına ve proje modüllerine bağlanmaz;
+yalnız iletir ve dosya sunar.
+
+### Başlatma
+
+API ayrı terminalde [açıkken](#yerel-başlatma), `web` klasöründe
+`npm run build` ile `dist/` üretildikten sonra:
+
+```powershell
+.venv\Scripts\python.exe -m uvicorn app.web_gateway:create_gateway --factory --host 127.0.0.1 --port 8504 --workers 1
+```
+
+Adres `http://127.0.0.1:8504`'tür (8501 Streamlit, 8502 önizleme, 8503
+Docker teslimi). Derlenmiş klasör `WEB_DIST_DIR` ile seçilir; varsayılanı
+proje kökündeki `web/dist`'tir.
+
+### API iletimi
+
+- İletilen yollar: `/health`, `/livez`, `/openapi.json`, `/docs`, `/redoc`
+  ve bölümleri yalnız harf/rakam/`_`/`-` olan `/api/v1/...`. `..`, ters
+  bölü, boş bölüm veya başka karakter içeren yol API'ye gitmez, 404
+  `not_found` alır. `/api` altındaki başka her yol da 404'tür;
+  `index.html`'e düşmez.
+- Yalnız `GET` iletilir; diğer yöntemler 405 `method_not_allowed`
+  (`Allow: GET`). 1024 bayttan uzun sorgu 422 `invalid_request`.
+- Hedef her zaman `http://127.0.0.1:8000`'dir; `Host` başlığı ve yol hedefi
+  değiştiremez. HTTPX `trust_env=False`, `follow_redirects=False`, zaman
+  aşımı 3 sn bağlantı / 15 sn okuma, en çok 8 bağlantı.
+- Sorgu dizesi değiştirilmeden gider. İstekten yalnız `Accept` ve
+  `If-None-Match` (en çok 512 karakter) iletilir; çerez, yetki ve vekil
+  başlıkları gitmez. Cevaptan yalnız `Content-Type`, `ETag`,
+  `Cache-Control`, `X-Request-ID`, güvenlik başlıkları ve `Allow`
+  döner. Böylece [ETag/304](#adresler-ve-cevaplar) ağ geçidinden de çalışır.
+  `X-Request-ID` API'de üretilir; istemcinin gönderdiği değer iletilmez.
+- API cevabının durum kodu ve gövdesi aynen döner (404/422/503 dahil).
+
+| Durum | Kod | Ne zaman |
+|---|---|---|
+| 502 | `api_unavailable` | API'ye bağlanılamadı veya aktarım koptu |
+| 504 | `api_timeout` | Bağlantı/okuma zaman aşımı |
+| 502 | `redirect_rejected` | API 3xx döndürdü (304 hariç); yönlendirme izlenmez, `Location` iletilmez |
+| 502 | `invalid_response` | API cevabı 8 MB'ı aştı |
+
+Hata gövdesi API'ninkiyle aynı biçimdedir (`{"detail": {"code", "message"}}`)
+ve `Cache-Control: no-store` taşır. Web arayüzü bu dört kodu tanımadığı için
+genel "Yerel API isteği tamamlanamadı." mesajını gösterir.
+
+### Arayüz dosyaları
+
+- Var olan dosya sabit içerik türüyle verilir (Windows'ta `mimetypes`
+  kayıt defterinden yanlış tür okuyabildiği için `.js`, `.css`, `.html`,
+  `.svg` vb. tablodan). Bilinmeyen uzantı `application/octet-stream`.
+- Uzantısız ve dosyası olmayan yol (ör. `/telefon/...`, `/karsilastir`)
+  `index.html` alır; sayfayı React Router açar. Uzantılı eksik dosya
+  (`/assets/yok.js`) 404'tür; JS isteyene HTML verilmez.
+- Nokta ile başlayan bölüm (`..`, gizli dosya), ters bölü, `:` veya NUL
+  içeren yol ve çözüldüğünde (sembolik bağlantı dahil) `dist` dışına çıkan
+  yol 404'tür. Yalnız `GET`/`HEAD` kabul edilir; diğerleri 405.
+- `/assets/*` (adında içerik özeti olan dosyalar)
+  `public, max-age=31536000, immutable`, diğer dosyalar ve `index.html`
+  `no-cache` alır. Bütün cevaplarda `nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: no-referrer` vardır.
+- HTML cevapları `Content-Security-Policy` taşır: script yalnız aynı
+  kaynaktan ve sayfadaki satır içi blokların (tema betiği) o anda
+  hesaplanan SHA-256 özetleriyle çalışır; bağlantılar yalnız aynı kaynağa,
+  çerçeve içine alınma kapalı. Grafik ipuçları satır içi stil ürettiği
+  için `style-src 'unsafe-inline'` açıktır. `/docs` ve `/redoc` API'den
+  geldiği için bu CSP'yi almaz.
+- `/_web/health` `index.html` varsa `200 ok`, yoksa 503 döner; `index.html`
+  yoksa arayüz sayfaları da 503'tür, API iletimi sürer. `/_web/` altındaki
+  diğer yollar 404'tür.
+
+**Sınır:** FastAPI'nin `/docs` ve `/redoc` sayfaları Swagger UI ve ReDoc
+dosyalarını internetteki CDN'den yükler; internetsiz ortamda boş görünür.
 
 ## Streamlit ekranı
 

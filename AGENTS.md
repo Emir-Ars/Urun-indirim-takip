@@ -139,13 +139,15 @@ Belge kuralları (20 Ekim kullanıcı kararı):
 - Sözleşmeleri koru:
   - Scraper'ın sözleşmesi `fetch(listing) -> PriceObservation`'dır.
   - Pazaryeri HTTP'si yalnız `app/scraper/http.py` ve `curl_cffi` ile yapılır.
-    Tek istisna `app/ui/api_client.py`: HTTPX ile yalnız sabit
-    `http://127.0.0.1:8000` FastAPI adresine erişir; yönlendirme izlemez,
-    ortam proxy'lerini kullanmaz ve zaman aşımı uygular. Diğer `app/`
-    modülleri HTTPX veya başka HTTP kütüphanesi kullanamaz. Arayüz doğrudan
-    veritabanına bağlanmaz. Bunu `tests/test_http.py` denetler; sabit hedef,
-    yönlendirme, zaman aşımı ve cevap doğrulaması `tests/test_api_client.py`
-    içinde ayrıca sınanır.
+    İki istisna vardır: `app/ui/api_client.py` (Streamlit istemcisi) ve
+    `app/web_gateway.py` (web ağ geçidi, 4 Aralık kararı). İkisi de HTTPX ile
+    yalnız sabit `http://127.0.0.1:8000` FastAPI adresine erişir; yönlendirme
+    izlemez, ortam proxy'lerini kullanmaz ve zaman aşımı uygular. Diğer `app/`
+    modülleri HTTPX veya başka HTTP kütüphanesi kullanamaz. Arayüz ve ağ
+    geçidi doğrudan veritabanına bağlanmaz. Bunu `tests/test_http.py`
+    denetler; sabit hedef, yönlendirme, zaman aşımı ve cevap/yol sınırları
+    `tests/test_api_client.py` ile `tests/test_web_gateway.py` içinde ayrıca
+    sınanır.
   - Yeni telefon veriyle, `config/discovery.json` üzerinden eklenir.
 - Scraper ve keşfin kimlik kuralları yalnız canlıda görülen gerçek bir örnekle
   değiştirilir ve her değişikliğe regresyon testi eklenir.

@@ -774,6 +774,10 @@ def is_within(module, package):
     return module == package or module.startswith(package + ".")
 
 
+# Yalnız sabit http://127.0.0.1:8000 yerel API'sine giden iki modül (AGENTS.md).
+LOCAL_API_HTTPX_MODULES = frozenset({"app/ui/api_client.py", "app/web_gateway.py"})
+
+
 def test_app_does_not_import_other_http_libraries():
     # Yerel .venv'de eski taslaklardan kalan requests/httpx/playwright kurulu;
     # yanlışlıkla eklenen bir import testleri yine de geçirmesin.
@@ -781,7 +785,7 @@ def test_app_does_not_import_other_http_libraries():
         f"{path}: {module}"
         for path, module in app_imports()
         if any(is_within(module, forbidden) for forbidden in FORBIDDEN_HTTP)
-        and not (path == "app/ui/api_client.py" and is_within(module, "httpx"))
+        and not (path in LOCAL_API_HTTPX_MODULES and is_within(module, "httpx"))
     ]
     assert offenders == []
 
@@ -854,9 +858,16 @@ def test_ui_import_boundary_rejects_direct_and_relative_access(
         ("ui/sub/api_client.py", "import httpx", False),
         ("ui/api_client.py", "import requests", False),
         ("ui/api_client.py", "from urllib import request", False),
+        ("web_gateway.py", "import httpx", True),
+        ("web_gateway.py", "from httpx import AsyncClient", True),
+        ("web_gateway.py", "import requests", False),
+        ("web_gateway.py", "import aiohttp", False),
+        ("web/gateway.py", "import httpx", False),
+        ("ui/web_gateway.py", "import httpx", False),
+        ("api/web_gateway.py", "import httpx", False),
     ],
 )
-def test_local_api_http_exception_is_limited_to_one_module(
+def test_local_api_http_exception_is_limited_to_two_modules(
     tmp_path, monkeypatch, relative, source, allowed
 ):
     root = tmp_path / "app"

@@ -1,6 +1,6 @@
 # Akıllı Telefon İndirim Takip ve Tahmin Sistemi — Proje Planı
 
-Son güncelleme: 2 Aralık 2026.
+Son güncelleme: 4 Aralık 2026.
 
 Bu belge **kararların, aşama durumunun ve sıradaki işin** tek kaynağıdır ve
 kısa tutulur. Diğer bilgiler şuralardadır:
@@ -143,12 +143,17 @@ Ayrıntılı kurallar: [teknik rehber, Kimlik kuralları](docs/teknik.md#kimlik-
   sorumluluklardır; dosya sınırı tek sorumluluğa göre belirlenir.
 - Pazaryeri HTTP istekleri yalnız `app/scraper/http.py` üzerinden, `curl_cffi`
   ve `impersonate="chrome120"` ile yapılır. Playwright, Selenium, `requests` veya
-  pazaryeri için `httpx` kullanılmaz. Tek istisna: `app/ui/api_client.py`,
-  HTTPX ile yalnız sabit `http://127.0.0.1:8000` yerel API adresine gider.
+  pazaryeri için `httpx` kullanılmaz. İki istisna, `app/ui/api_client.py` ve
+  `app/web_gateway.py`, HTTPX ile yalnız sabit `http://127.0.0.1:8000` yerel
+  API adresine gider.
 - HTTP katmanı: izinli alan adları, zaman aşımı, sınırlı tekrar, 3 sn istek
   aralığı, yönlendirme kontrolü, 8 MB yanıt sınırı, istek bütçesi;
   401/403/418/429 `blocked` sayılır, veri uydurulmaz, engel aşılmaz (vekil
   sunucu, adres döndürme, tarayıcı otomasyonu yok).
+- Web ağ geçidi (`app/web_gateway.py`): tarayıcı tek adresle konuşur; izinli
+  API yolları HTTPX ile sabit `127.0.0.1:8000`'e iletilir, gerisi derlenmiş
+  `web/dist`'ten sunulur. Bu bilgisayarda `127.0.0.1:8504`'te, Docker'da
+  konteyner içi 8501'de çalışır (4 Aralık).
 - Scraper sözleşmesi `fetch(listing) -> PriceObservation`; platforma özgü işler
   `get_product_data` içindedir. Yeni site mevcut scraper'a koşul eklenerek değil
   kendi modülüyle eklenir.
@@ -312,6 +317,7 @@ açık işler [güncel takip tablosundadır](#güncel-takip-tablosu).
 | 2 Aralık | Sunum öncesi Modern Web Arayüzü ve Backend v2 planı ([docs/modern_web_gelistirme_plani.md](docs/modern_web_gelistirme_plani.md)) onaylandı: tek repo (`web/`), React 19 + TypeScript + Vite + Tailwind + TanStack Query + Apache ECharts, ana ekran yeni Web (`8503`), Streamlit yedek komut olarak kalır; `006_query_indexes.sql` sunum sonrasına ertelendi; 30 Kasım'dan beri 404 veren 48 Hepsiburada sayfası 6 Aralık Pazar haftalık kontrolüne kadar izlenir. | Kullanıcı seçimi: teknik ekip sunumunda Streamlit yerine modern web uygulaması ve güçlü FastAPI–frontend iletişimi sunmak; mevcut veri toplama, ML dondurması (5 Ocak 2027) ve canlı DB şeması korunur. |
 | 2 Aralık | Faz A Adım A.2 planı onaylandı: başarılı `GET /api/v1/*` cevapları `no-store` yerine zayıf `ETag` + `Cache-Control: no-cache` alır (ETag `generated_at` ve `price_age_seconds` dışındaki içerikten); hata ve sağlık cevapları `no-store` kalır. API'ye geliştirme CORS'u eklenmez, Faz B'de Vite `server.proxy` kullanılır. OpenAPI sözleşme denetimi A.2.3'te CI'a eklenir. 9 Ekim kararındaki "önbellek yok" sunucu tarafı için sürer. | Tarayıcı her kullanımda tazeliği sorar, bayat veri gösterilmez; bu iki alan her istekte değiştiği için güçlü ETag hiç `304` vermezdi. Proxy, geliştirmeyi Faz C gateway'i gibi tek kaynaklı yapar ve API'ye ek ayar/saldırı yüzeyi eklemez. Kullanıcı seçimi. |
 | 3 Aralık | Web arayüzü Node.js 26 LTS ile geliştirilir (plandaki 22 yerine); TypeScript 5.9.3 ve React Router v8 seçildi; paketler tam sürümle `package-lock.json`'da sabitlenir. Faz B Adım B.1 üç alt adıma bölündü (iskelet, API katmanı, biçimleme/tasarım); `Ctrl+K` hızlı arama B.3'e, CSV indirme B.2'ye taşındı; para Streamlit ile aynı kuruşlu biçimde (`57.249,00 TL`) gösterilir. | `winget` LTS paketi Ekim'de LTS olan 26'yı kurdu; 22 yalnız bakım alıyor. TypeScript 7'yi `typescript-eslint` ve `openapi-typescript` henüz desteklemiyor. Kullanılmayan kod önceden eklenmez; iki ekran aynı sayıyı aynı biçimde göstermeli. Kullanıcı seçimi. |
+| 4 Aralık | Faz C Adım C.1 planı onaylandı: HTTPX istisnası aynı kısıtlarla (sabit `127.0.0.1:8000`, yönlendirme ve ortam proxy'si yok, zaman aşımı) `app/web_gateway.py`'ye genişletildi; ağ geçidi bu bilgisayarda `127.0.0.1:8504`'te çalışır. API'ye yalnız izinli yollar ve `GET` gider; arayüz dosyaları klasör dışına çıkma korumalı, sabit içerik türü ve CSP ile sunulur. | Teslimde Node.js olmayacak; tarayıcının tek adresle konuşması CORS'u gereksiz kılar (2 Aralık kararı). 8501 Streamlit, 8502 önizleme, 8503 Docker teslimi tarafından kullanılıyor. Standart kütüphaneyle iletim eşzamansız çalışmayı ve testi zorlaştırırdı. Kullanıcı seçimi. |
 
 **ML kararlarının güncelliği:** 28 Ekim ve 2 Kasım satırlarındaki yeniden
 kalibrasyon seçeneği, mevcut dondurulan model için 4 Kasım kararıyla
