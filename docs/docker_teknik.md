@@ -15,6 +15,7 @@ sözleşmelerini tutar.
 
 - [Docker: imaj ve Compose temeli](#docker-imaj-ve-compose-temeli)
   - [İmaj ve servis tanımları](#i̇maj-ve-servis-tanımları)
+  - [Web arayüzü derlemesi](#web-arayüzü-derlemesi)
   - [Gizli dosyalar](#gizli-dosyalar)
   - [Temel doğrulama ve kilit yenileme](#temel-doğrulama-ve-kilit-yenileme)
 - [Docker: paket ve veritabanı aktarımı](#docker-paket-ve-veritabanı-aktarımı)
@@ -65,6 +66,28 @@ kayıtlıdır. Windows görevleri ve canlı veritabanı kaynak sistemde kalır.
   altındadır. API, `/app/config` ve `/app/data/ml/golge` alanlarını salt
   okunur bağlar.
 
+### Web arayüzü derlemesi
+
+- `Dockerfile` üç aşamalıdır. `web-builder` (`node:26.14.0-bookworm-slim`,
+  SHA-256 ile sabit) `package-lock.json`'dan `npm ci --ignore-scripts`
+  ile kurar ve `npm run build` ile derler. `web-fingerprint` aynı Python
+  taban imajında `app/delivery/web_source.py` betiğini çalıştırır. Son
+  aşama yalnız derlenmiş `dist/`'i `/app/web_dist` (sahip `10001`) ve
+  parmak izini `/opt/delivery/web_source.sha256` olarak alır. Son imajda
+  Node.js, npm, `node_modules` ve web kaynağı yoktur.
+- `.dockerignore` web klasöründen yalnız derleme girdilerine izin verir;
+  liste `web_source.py`'deki `BUILD_FILES`/`BUILD_DIRS` ile aynıdır ve
+  `tests/test_docker_check.py` bunu denetler. Yereldeki `node_modules/` ve
+  `dist/` bağlama girmez.
+- Kod parmak izi (`code_sha256`) web derleme girdilerini de kapsar.
+  Kaynak bilgisayarda `web/` dosyalarından, imajda kayıtlı değerden okunur;
+  satır sonu ve BOM farkı sonucu değiştirmez. Yalnız web değişse de
+  Prepare imajı yeniden derler. Yapay kabul, imajdaki değerin kaynakla
+  aynı olduğunu, `index.html` ve JS dosyalarının varlığını ve Node'un
+  bulunmadığını ayrıca denetler.
+- Web derlemesi ilk hazırlıkta npm paketlerini internetten indirir;
+  sonraki açılışlar imajı yeniden derlemez.
+
 ### Gizli dosyalar
 
 `DELIVERY_STATE_DIR` varsayılan `data/teslim` konumunu değiştirir.
@@ -102,7 +125,7 @@ Windows `pip freeze` kilit girdisi olarak kullanılmaz.
 ```powershell
 New-Item -ItemType Directory -Force artifacts/docker93 | Out-Null
 .venv\Scripts\python.exe -m tools.docker_lock input --output artifacts/docker93/requirements.in
-$dockerPythonImage = (Get-Content Dockerfile -First 1).Substring(5)
+$dockerPythonImage = ((Select-String -Path Dockerfile -Pattern '^FROM python:' | Select-Object -Last 1).Line -split ' ')[1]
 $dockerResolveMount = "type=bind,source=$((Resolve-Path artifacts/docker93).Path),target=/work"
 docker run --rm --platform linux/amd64 --mount $dockerResolveMount --workdir /work $dockerPythonImage python -m pip install --dry-run --ignore-installed --only-binary=:all: --disable-pip-version-check --report report.json -r requirements.in
 .venv\Scripts\python.exe -m tools.docker_lock lock --report artifacts/docker93/report.json --output requirements-linux.lock

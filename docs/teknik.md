@@ -129,7 +129,10 @@ yapım aşamasında; ana ekran hâlâ Streamlit). Node.js 26 gerekir; `package.j
 Paketler tam sürümle `package-lock.json`'da sabittir; kurulum `npm ci`,
 `node_modules/` ve `dist/` Git dışıdır. `openapi.json` API şemasının sözleşme
 kopyasıdır; elle düzenlenmez, [`tools/export_openapi.py`](#openapi-sözleşmesi-webopenapijson)
-üretir. Klasör Docker imajına girmez.
+üretir. Docker derlemesi yalnız derleme girdilerini (`package.json`,
+`package-lock.json`, `.npmrc`, `index.html`, `tsconfig.json`,
+`vite.config.ts`, `src/`, `public/`) kullanır; teslim imajına yalnız
+derlenmiş `dist/` girer ([Docker web derlemesi](docker_teknik.md#web-arayüzü-derlemesi)).
 
 `web` klasöründe: `npm run dev` (`127.0.0.1:5173`; `/api`, `/health`,
 `/livez`, `/docs`, `/openapi.json` istekleri `127.0.0.1:8000`'deki API'ye

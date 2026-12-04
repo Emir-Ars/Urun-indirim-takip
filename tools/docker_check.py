@@ -208,6 +208,7 @@ class DockerCheck:
             listener.bind(("127.0.0.1", 8503))
         print("Kabul imajı oluşturuluyor.", flush=True)
         self.docker("build", "--file", ROOT / "Dockerfile", "--tag", self.image, ROOT)
+        self.image_contents()
         postgres = re.search(
             r"postgres:17\.11-bookworm@sha256:[0-9a-f]{64}",
             self.compose_file.read_text(),
@@ -260,6 +261,49 @@ class DockerCheck:
         )
         self.compose(source, "stop", "db")
         self.checked("Yapay kaynak ve tutarlı PostgreSQL 17 arşivi")
+
+    def local_web_fingerprint(self):
+        # Docker derlemesiyle aynı yol: betik tek başına, kaynak klasörden.
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                str(ROOT / "app/delivery/web_source.py"),
+                str(ROOT / "web"),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        )
+        return result.stdout.strip()
+
+    def image_contents(self):
+        script = (
+            "import pathlib, shutil; "
+            "dist = pathlib.Path('/app/web_dist'); "
+            "assert (dist / 'index.html').is_file(); "
+            "assert any((dist / 'assets').glob('*.js')); "
+            "assert shutil.which('node') is None and shutil.which('npm') is None; "
+            "print(pathlib.Path('/opt/delivery/web_source.sha256')"
+            ".read_text().strip())"
+        )
+        image_value = self.docker(
+            "run",
+            "--rm",
+            "--pull",
+            "never",
+            "--network",
+            "none",
+            "--read-only",
+            self.image,
+            "python",
+            "-c",
+            script,
+        )
+        if image_value != self.local_web_fingerprint():
+            raise AssertionError("İmajdaki web parmak izi kaynakla eşleşmiyor.")
+        self.checked("Derlenmiş web arayüzü imajda, Node.js yok, parmak izi eşleşiyor")
 
     def compose_dump(self, project):
         saved = self.environment.copy()

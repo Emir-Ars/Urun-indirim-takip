@@ -19,6 +19,20 @@ config/**
 !.streamlit/
 .streamlit/**
 !.streamlit/config.toml
+# Web arayüzü yalnız derleme aşamasında kullanılır; liste
+# app/delivery/web_source.py içindeki derleme girdileriyle aynıdır.
+!web/
+web/**
+!web/.npmrc
+!web/index.html
+!web/package-lock.json
+!web/package.json
+!web/tsconfig.json
+!web/vite.config.ts
+!web/public/
+!web/public/**
+!web/src/
+!web/src/**
 
 # Windows'ta erişimi kısıtlı eski çıktı klasörleri de dolaşılmamalı.
 .git/
@@ -30,5 +44,7 @@ data/
 docs/
 tests/
 _eski_taslaklar/
+web/node_modules/
+web/dist/
 **/__pycache__/
 **/*.py[cod]

@@ -116,6 +116,97 @@ def test_compose_and_dockerfile_hardening_contract():
     assert "org.opencontainers.image.source=" in dockerfile
 
 
+def test_web_is_built_in_separate_stage_without_node_in_final_image():
+    root = docker_check.ROOT
+    dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+    stages = [line for line in dockerfile.splitlines() if line.startswith("FROM ")]
+    assert len(stages) == 3
+    # Node ve Python taban imajları sürüm ve özetle sabittir.
+    assert all("@sha256:" in line for line in stages)
+    major = (
+        json.loads((root / "web/package.json").read_text(encoding="utf-8"))["engines"][
+            "node"
+        ]
+        .split()[0]
+        .removeprefix(">=")
+    )
+    assert stages[0].startswith(f"FROM node:{major}.")
+    assert stages[0].endswith(" AS web-builder")
+    assert stages[1].endswith(" AS web-fingerprint")
+    assert stages[2].startswith("FROM python:") and " AS " not in stages[2]
+    final = dockerfile.split(stages[2], 1)[1]
+    # Node'un son imajda olmadığı, kabul aracında çalışan imajda ayrıca denetlenir.
+    assert "npm" not in final and "node:" not in final
+    assert (
+        "COPY --from=web-builder --chown=10001:10001 /src/web/dist /app/web_dist"
+        in (final)
+    )
+    assert (
+        "COPY --from=web-fingerprint /opt/web_source.sha256 "
+        "/opt/delivery/web_source.sha256"
+    ) in final
+    assert "npm ci --ignore-scripts" in dockerfile
+
+
+def test_docker_context_allows_exactly_web_build_inputs():
+    from app.delivery.web_source import BUILD_DIRS, BUILD_FILES
+
+    rules = (docker_check.ROOT / ".dockerignore").read_text(encoding="utf-8")
+    lines = rules.splitlines()
+    allowed = {
+        line.removeprefix("!web/")
+        for line in lines
+        if line.startswith("!web/") and line != "!web/"
+    }
+    expected = set(BUILD_FILES)
+    for name in BUILD_DIRS:
+        expected |= {name + "/", name + "/**"}
+    assert allowed == expected
+    assert "web/**" in lines
+    # Yereldeki derleme çıktısı ve paketler imaj bağlamına hiç girmez.
+    assert lines.index("web/node_modules/") > lines.index("!web/src/**")
+    assert lines.index("web/dist/") > lines.index("!web/src/**")
+
+
+@pytest.mark.parametrize("image_value, passes", [("a" * 64, True), ("b" * 64, False)])
+def test_image_web_fingerprint_must_match_source(
+    check, monkeypatch, image_value, passes
+):
+    calls = []
+
+    def docker(*args, **kwargs):
+        calls.append(args)
+        return image_value
+
+    monkeypatch.setattr(check, "docker", docker)
+    monkeypatch.setattr(check, "local_web_fingerprint", lambda: "a" * 64)
+    if passes:
+        check.image_contents()
+        assert check.checks
+    else:
+        with pytest.raises(AssertionError):
+            check.image_contents()
+        assert check.checks == []
+    [args] = calls
+    assert args[:7] == (
+        "run",
+        "--rm",
+        "--pull",
+        "never",
+        "--network",
+        "none",
+        "--read-only",
+    )
+    assert args[7] == check.image
+
+
+def test_local_web_fingerprint_runs_standalone_script():
+    from app.delivery.web_source import web_source_sha256
+
+    check = object.__new__(docker_check.DockerCheck)
+    assert check.local_web_fingerprint() == web_source_sha256(docker_check.ROOT / "web")
+
+
 def test_project_accepts_custom_bundle_dir(check, tmp_path):
     custom = tmp_path / "custom_bundle"
     project = check.project("v2", "img:v2", bundle_dir=custom)

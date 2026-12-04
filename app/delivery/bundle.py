@@ -12,6 +12,7 @@ from pydantic import Field
 
 from app.contracts import Contract
 from app.database.migrate import load as load_migrations
+from app.delivery.web_source import web_source_sha256
 from app.ml import shadow_records as records
 from app.ml.dataset import UtcDatetime, read_snapshot
 from app.ml.reporting import json_bytes
@@ -25,6 +26,8 @@ CONFIG_FILES = (
     "shadow.json",
 )
 SHADOW = "data/ml/golge"
+# İmajda web kaynakları yoktur; derleme sırasında hesaplanan değer buradadır.
+WEB_FINGERPRINT = Path("/opt/delivery/web_source.sha256")
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
@@ -73,6 +76,19 @@ def reference_path():
     return image if image.is_file() else ROOT / "config/shadow.json"
 
 
+def web_fingerprint():
+    """Web kaynaklarının parmak izi: imajda kayıtlı değer, yoksa kaynaklardan."""
+    if WEB_FINGERPRINT.is_file():
+        value = WEB_FINGERPRINT.read_text(encoding="ascii").strip()
+        if not re.fullmatch(r"[0-9a-f]{64}", value):
+            raise DeliveryError("İmajdaki web parmak izi geçersiz.")
+        return value
+    try:
+        return web_source_sha256(ROOT / "web")
+    except FileNotFoundError:
+        raise DeliveryError("Web arayüzü kaynakları bulunamadı.") from None
+
+
 def code_sha256(reference=None):
     paths = [
         p
@@ -96,6 +112,7 @@ def code_sha256(reference=None):
         .replace("\r\n", "\n")
     )
     values["config/shadow.json"] = hashlib.sha256(content.encode()).hexdigest()
+    values["web"] = web_fingerprint()
     return hashlib.sha256(json_bytes(values)).hexdigest()
 
 

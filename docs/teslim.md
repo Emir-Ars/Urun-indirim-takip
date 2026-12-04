@@ -40,6 +40,8 @@ kendiniz açmak için komuttaki `-Open` seçeneğini kaldırın ve hazır mesaj�
 **http://127.0.0.1:8503** adresini kullanın.
 Ekranın üstündeki **Veri aktarımı** tarihini kontrol edin. Python ve
 PostgreSQL uygulama imajında çalışır; teslim bilgisayarına ayrıca kurulmaz.
+Web arayüzü imaj oluşturulurken Docker içinde derlenir; Node.js kurulumu
+gerekmez.
 `Bypass` yalnız bu PowerShell sürecine aittir; kalıcı çalışma ilkesi değişmez.
 
 Proje sürümü ile paket eşleşmelidir. Uyumsuzlukta manifest veya model
