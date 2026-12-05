@@ -7,6 +7,7 @@ import { formatMoney, formatPercent, formatRating } from "../../lib/format";
 import { PlatformBadge } from "../overview/ProductBadges";
 import {
   buildPlatformSummaries,
+  describeOfferLink,
   getSafeMarketplaceUrl,
 } from "./productHelpers";
 
@@ -85,11 +86,12 @@ export function PlatformComparisonCard({
                   <span className="tabular-nums text-2xl font-semibold tracking-tight text-ink">
                     {best ? formatMoney(best.current_price) : "—"}
                   </span>
-                  {bestUrl ? (
+                  {bestUrl && best ? (
                     <a
                       href={bestUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      title={describeOfferLink(best)}
                       className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
                     >
                       <span>Teklife git</span>

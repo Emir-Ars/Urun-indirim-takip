@@ -61,7 +61,19 @@ class DockerCheck:
             encoding="utf-8",
         )
 
-    def docker(self, *arguments, expected=0, binary=False, input_data=None):
+    def mask(self, text):
+        for value in self.private_values:
+            text = text.replace(value, "[gizli]")
+        return text
+
+    def docker(
+        self,
+        *arguments,
+        expected=0,
+        binary=False,
+        input_data=None,
+        record_failure=True,
+    ):
         result = subprocess.run(
             ["docker", "--context", self.context, *map(str, arguments)],
             capture_output=True,
@@ -70,18 +82,20 @@ class DockerCheck:
             input=input_data,
         )
         if result.returncode != expected:
-            diagnostic = (result.stdout + result.stderr).decode(
-                "utf-8", errors="replace"
-            )
-            for value in self.private_values:
-                diagnostic = diagnostic.replace(value, "[gizli]")
-            (self.output / "failure.log").write_text(diagnostic, encoding="utf-8")
+            # Kapanış komutları asıl hatanın kaydını ezmemek için yazmaz.
+            if record_failure:
+                diagnostic = (result.stdout + result.stderr).decode(
+                    "utf-8", errors="replace"
+                )
+                (self.output / "failure.log").write_text(
+                    self.mask(diagnostic), encoding="utf-8"
+                )
             raise RuntimeError(
                 "Docker kabul adımı başarısız; gizli çıktı gösterilmedi."
             )
         return result.stdout if binary else result.stdout.decode("utf-8-sig").strip()
 
-    def compose(self, project, *arguments, expected=0):
+    def compose(self, project, *arguments, expected=0, record_failure=True):
         saved = self.environment.copy()
         self.environment.update(project["environment"])
         try:
@@ -95,9 +109,44 @@ class DockerCheck:
                 project["name"],
                 *arguments,
                 expected=expected,
+                record_failure=record_failure,
             )
         finally:
             self.environment = saved
+
+    def cleanup(self, failed):
+        """Kabul projelerini kaldırır; veri birimleri (volume) korunur.
+
+        `stop` konteyner ve ağları yerinde bırakıyordu; her çalıştırma ağ
+        biriktirip Docker'ın adres havuzunu dolduruyordu. `down` ağları da
+        kaldırır, `-v` verilmediği için birimlere dokunmaz. Başarısızlıkta
+        konteyner kayıtları kaldırılmadan önce maskelenerek saklanır.
+        """
+        clean = True
+        for project in reversed(self.projects):
+            if failed:
+                try:
+                    logs = self.compose(
+                        project,
+                        "logs",
+                        "--no-color",
+                        "--timestamps",
+                        record_failure=False,
+                    )
+                except (RuntimeError, subprocess.TimeoutExpired):
+                    logs = "(compose logs alınamadı)"
+                with (self.output / "compose_logs.txt").open(
+                    "a", encoding="utf-8"
+                ) as handle:
+                    handle.write(f"===== {project['name']} =====\n")
+                    handle.write(self.mask(logs) + "\n")
+            try:
+                self.compose(
+                    project, "down", "--timeout", "30", record_failure=not failed
+                )
+            except (RuntimeError, subprocess.TimeoutExpired):
+                clean = False
+        return clean
 
     def project(self, suffix, image, bundle_dir=None):
         state = self.output / suffix
@@ -189,7 +238,7 @@ class DockerCheck:
 
     def health(self):
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with opener.open("http://127.0.0.1:8503/_stcore/health", timeout=5) as response:
+        with opener.open("http://127.0.0.1:8503/_web/health", timeout=5) as response:
             assert response.status == 200 and response.read() == b"ok"
 
     def source(self):
@@ -430,7 +479,7 @@ class DockerCheck:
         self.install_probes(target)
         self.probe(target, "api", "reader")
         self.probe(target, "ui", "runtime")
-        self.checked("Host HTTP, grafikler, bildirim ve SELECT sınırı")
+        self.checked("Host HTTP, web ağ geçidi, teslim bilgisi ve SELECT sınırı")
         before = self.compose(target, "ps", "-q", "db", "api", "ui")
         self.compose(target, *transfer, "check", "--bundle", "/bundle")
         self.open(target)
@@ -491,7 +540,7 @@ class DockerCheck:
         self.open(target, host=False)
         self.install_probes(target)
         self.probe(target, "ui", "offline")
-        self.checked("Dışa kapalı ağda yeniden açılış, gerçek HTTP ve grafikler")
+        self.checked("Dışa kapalı ağda yeniden açılış ve web ağ geçidi HTTP denetimi")
 
     def open(self, project, host=True):
         self.compose(
@@ -519,11 +568,8 @@ class DockerCheck:
             self.target()
             status = "passed"
         finally:
-            for project in reversed(self.projects):
-                try:
-                    self.compose(project, "stop")
-                except (RuntimeError, subprocess.TimeoutExpired):
-                    status = "failed"
+            if not self.cleanup(failed=status != "passed"):
+                status = "failed"
             report = dict(
                 status=status,
                 synthetic=True,

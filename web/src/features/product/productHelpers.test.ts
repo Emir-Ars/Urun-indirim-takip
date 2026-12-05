@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { ListingResponse, Product } from "../../api/types";
 import {
   buildPlatformSummaries,
+  describeOfferLink,
   filterProductsByQuery,
   getSafeMarketplaceUrl,
+  OFFER_LINK_NOTE,
   sortListingChecks,
 } from "./productHelpers";
 
@@ -34,6 +36,33 @@ function makeListing(
     ...overrides,
   };
 }
+
+describe("describeOfferLink", () => {
+  it("satıcıya özel adreste ölçülen satıcıyı ve İstanbul saatini söyler", () => {
+    const text = describeOfferLink(
+      makeListing({
+        seller_name: "CEP FIRSAT",
+        checked_at: "2026-12-04T07:01:03Z",
+        offer_url:
+          "https://www.hepsiburada.com/x-p-HBCV00004X9ZCH?magaza=CEP+FIRSAT",
+      }),
+    );
+    expect(text).toBe(
+      `Ölçülen satıcı: CEP FIRSAT · 04.12.2026 10:01 (İstanbul). ${OFFER_LINK_NOTE}`,
+    );
+  });
+
+  it("satıcı adresi yoksa ürün sayfasının varsayılan satıcıyı açtığını söyler", () => {
+    for (const overrides of [
+      { offer_url: null },
+      { seller_name: null, outcome: "sold_out" as const },
+    ]) {
+      expect(describeOfferLink(makeListing(overrides))).toBe(
+        "Pazaryeri ürün sayfası açılır; o anki varsayılan satıcı görünür.",
+      );
+    }
+  });
+});
 
 describe("productHelpers", () => {
   it("yalnız güvenilir Trendyol ve Hepsiburada HTTPS adreslerine izin verir", () => {

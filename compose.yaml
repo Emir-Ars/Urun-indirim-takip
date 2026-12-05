@@ -66,18 +66,16 @@ services:
 
   ui:
     <<: *app
-    command: [python, -m, streamlit, run, app/ui/main.py, --server.address, 0.0.0.0, --server.port, "8501", --server.headless, "true", --browser.gatherUsageStats, "false"]
+    command: [python, -m, uvicorn, "app.web_gateway:create_gateway", --factory, --host, 0.0.0.0, --port, "8501", --workers, "1"]
     network_mode: service:api
     environment:
-      DELIVERY_MANIFEST_PATH: /app/config/.delivery_ready.json
-    volumes:
-      - configuration:/app/config:ro
+      WEB_DIST_DIR: /app/web_dist
     depends_on:
       api:
         condition: service_healthy
         restart: true
     healthcheck:
-      test: [CMD, python, -c, "import http.client; c = http.client.HTTPConnection('127.0.0.1', 8501, timeout=3); c.request('GET', '/_stcore/health'); r = c.getresponse(); raise SystemExit(0 if r.status == 200 and r.read() == b'ok' else 1)"]
+      test: [CMD, python, -c, "import http.client; c = http.client.HTTPConnection('127.0.0.1', 8501, timeout=3); c.request('GET', '/_web/health'); r = c.getresponse(); raise SystemExit(0 if r.status == 200 and r.read() == b'ok' else 1)"]
       interval: 10s
       timeout: 5s
       retries: 6

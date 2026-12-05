@@ -145,13 +145,14 @@ Her alt adım bağımsız uygulanacak; her adım öncesi kapsam açıklanacak, s
 #### Adım C.2 — Multi-Stage `Dockerfile`, `compose.yaml`, `app/delivery` ve Yapay Docker Kabulü
 - **Yapılacaklar:**
   - `Dockerfile`:
-    - Stage 1 (`FROM node:22-bookworm-slim@sha256:...`): `web/package.json` + `web/package-lock.json` ile `npm ci --ignore-scripts` → `npm run build` → `dist/`.
+    - Stage 1 (`FROM node:26.14.0-bookworm-slim@sha256:...`; 3 Aralık kararıyla Node 26): `web/package.json` + `web/package-lock.json` ile `npm ci --ignore-scripts` → `npm run build` → `dist/`.
     - Stage 2 (mevcut `python:3.13.15-slim-bookworm@sha256:...`): `COPY --from=web-builder --chown=10001:10001 /src/web/dist /app/web_dist`.
   - `compose.yaml`: `ui` servisi `uvicorn app.web_gateway:create_gateway --factory --host 0.0.0.0 --port 8501` komutuyla ve `/_web/health` healthcheck'iyle çalışır (`network_mode: service:api`, `127.0.0.1:8503:8501`, non-root, read-only rootfs, bellek/PID sınırları korunur). Mevcut Streamlit kodu yedek komut olarak kalır.
   - `app/delivery/bundle.py`: `code_sha256` hesabına `web/` kaynak dosyaları ve `package-lock.json` eklenir.
   - `tools/docker_check.py` & `tests/support/docker_probe.py`: Gerçek konteynerde hem SPA HTML (`/`), hem proxy üzerinden `/api/v1/overview`, `/api/v1/products/summary`, `/api/v1/compare`, `/api/v1/delivery`, hem de ikinci paket **upgrade + Rollback** doğrulanır.
 
 #### Adım C.3 — GitHub Actions CI (`frontend` + Sözleşme Denetimi)
+- **Durum (4 Aralık kararı):** C.2.2'ye katıldı; ayrı adım olarak yapılmaz.
 - **Yapılacaklar (`.github/workflows/ci.yml`):**
   - Yeni `frontend` işi (SHA sabitli `actions/setup-node`, Node 26): `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`,
   - Backend OpenAPI şeması ↔ `web/openapi.json` denetimi (`tools/export_openapi.py --check`) A.2.3'te `test` işine eklendi; burada frontend `types.ts` üretiminin bu dosyayla eşleşmesi denetlenir,
@@ -165,7 +166,7 @@ Her alt adım bağımsız uygulanacak; her adım öncesi kapsam açıklanacak, s
 - Kod değişikliği yok: ML boru hattı (`Cimri` eğitimi, zaman bölmesi + purge, `R2 + Platt` seçimi, saklı test, `y_sabit`, gölge mod ve 5 Ocak 2027 kapısı) ile yeni Full-Stack mimarinin (React ↔ Gateway ↔ FastAPI ↔ PostgreSQL `SELECT` rolü) teknik ekip sorularına karşı net anlatım pratiği.
 
 #### Adım D.2 — Belge Güncellemesi ve Gerçek Veri Canlı Docker Provası
-- `docs/mimari.md`, `docs/adr/0007-modern-web-spa-ve-gateway-mimarisi.md`, `docs/docker_teknik.md`, `docs/sunum_demo_rehberi.md` ve `README.md` (`≤ 15 KB`) güncellenir; `tools/doc_check.py` ile doğrulanır.
+- `docs/mimari.md`, `docs/adr/0007-modern-web-spa-ve-gateway-mimarisi.md`, `docs/docker_teknik.md`, `docs/sunum_demo_rehberi.md` ve `README.md` (`≤ 15 KB`) güncellenir; `tools/doc_check.py` ile doğrulanır. (4 Aralık: ilk sürümleri C.2.2'de yazıldı; D.2'de görsel cila ve gerçek veri provasına göre yalnız gözden geçirilir.)
 - Kullanıcının terminalinde taze `Export` → `Prepare` → `Start -Open` ile yeni modern web sitesi gerçek verilerle `http://127.0.0.1:8503` üzerinde uçtan uca prova edilir.
 
 ---

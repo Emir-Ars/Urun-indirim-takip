@@ -5,6 +5,7 @@ import http.client
 import json
 import os
 import pickle
+import re
 import shutil
 import socket
 import stat
@@ -32,9 +33,81 @@ def delivery_info():
         connection.close()
 
 
-def runtime():
-    from streamlit.testing.v1 import AppTest
+def gateway_get(path, headers=None):
+    # Tarayıcı yalnız ağ geçidiyle konuşur; kabul de aynı kapıdan girer.
+    connection = http.client.HTTPConnection("127.0.0.1", 8501, timeout=10)
+    try:
+        connection.request("GET", path, headers=headers or {})
+        response = connection.getresponse()
+        headers = {name.lower(): value for name, value in response.getheaders()}
+        return response.status, headers, response.read()
+    finally:
+        connection.close()
 
+
+def gateway_json(path):
+    status, headers, body = gateway_get(path)
+    assert status == 200, (path, status)
+    assert headers["content-type"].startswith("application/json")
+    return json.loads(body)
+
+
+def web(product_key):
+    status, _, body = gateway_get("/_web/health")
+    assert status == 200 and body == b"ok"
+    status, headers, page = gateway_get("/")
+    assert status == 200
+    assert headers["content-type"] == "text/html; charset=utf-8"
+    assert headers["cache-control"] == "no-cache"
+    policy = headers["content-security-policy"]
+    # Tema betiği satır içidir; özeti yoksa tarayıcı onu engeller.
+    assert "script-src 'self' 'sha256-" in policy
+    assert "frame-ancestors 'none'" in policy
+    html = page.decode("utf-8")
+    assert '<div id="root"></div>' in html
+    assets = re.findall(r'(?:src|href)="(/assets/[^"]+)"', html)
+    assert {Path(asset).suffix for asset in assets} >= {".js", ".css"}
+    for asset in assets:
+        status, headers, body = gateway_get(asset)
+        assert status == 200 and body
+        assert "immutable" in headers["cache-control"]
+        if asset.endswith(".js"):
+            assert headers["content-type"] == "text/javascript; charset=utf-8"
+    status, headers, body = gateway_get(f"/telefon/{product_key}")
+    assert status == 200 and body == page
+    status, _, _ = gateway_get("/assets/olmayan-dosya.js")
+    assert status == 404
+    detail_path = f"/api/v1/products/{product_key}"
+    status, headers, body = gateway_get(detail_path)
+    assert status == 200
+    detail = json.loads(body)
+    assert detail["best_offer"]["current_price"] == 5299900
+    assert len(detail["history"]) == len(detail["cimri_history"]) == 2
+    # Değişmeyen veri tarayıcıya yeniden gönderilmez: ETag ağ geçidinden
+    # geçmeli ve koşullu istek 304 almalı.
+    assert headers["cache-control"] == "no-cache"
+    status, _, body = gateway_get(detail_path, {"If-None-Match": headers["etag"]})
+    assert status == 304 and body == b""
+    summary = gateway_json("/api/v1/products/summary")
+    assert summary["total_count"] == 1
+    assert summary["items"][0]["product"]["product_key"] == product_key
+    assert summary["items"][0]["best_price"] == 5299900
+    overview = gateway_json("/api/v1/overview")
+    assert overview["counts"]["total"] == 1
+    assert [item["brand"] for item in overview["brands"]] == ["Apple"]
+    # Yapay paket tek ürünlüdür; karşılaştırma hata yollarıyla sınanır. Virgüllü
+    # sorgu bozulmadan iletilmeli, API hatası önbelleğe alınmadan dönmeli.
+    for keys, expected in ((product_key, 422), (f"{product_key},yok_128gb", 404)):
+        status, headers, _ = gateway_get(f"/api/v1/compare?keys={keys}")
+        assert status == expected, (keys, status)
+        assert headers["cache-control"] == "no-store"
+    info = gateway_json("/api/v1/delivery")
+    # Web rozetinin "Test verisi" uyarısı bu alana dayanır.
+    assert info["mode"] == "delivery" and info["verified"] is True
+    assert info["database"].endswith("_test")
+
+
+def runtime():
     assert "API_DATABASE_URL" not in os.environ
     assert "DATABASE_URL" not in os.environ
     assert not Path("/run/secrets").exists()
@@ -50,14 +123,8 @@ def runtime():
     assert info["mode"] == "delivery" and info["verified"] is True
     assert info["database"].endswith("_test")
     assert len(info["bundle_sha256_short"]) == 12
-    app = AppTest.from_file("/app/app/ui/main.py", default_timeout=60).run()
-    assert not app.exception and not app.error
-    assert len(app.get("vega_lite_chart")) == 2
-    assert any("Teslim kopyası" in item.value for item in app.info)
-    assert any("Test verisi" in item.value for item in app.warning)
-    app.selectbox(key="_history_days").set_value(7).run()
-    assert not app.exception and not app.error
-    return dict(http=True, charts=True, metadata=True, closed=True, delivery=True)
+    web(product.product_key)
+    return dict(http=True, web=True, metadata=True, closed=True, delivery=True)
 
 
 def offline():
@@ -102,7 +169,14 @@ def unavailable():
         pass
     else:
         raise AssertionError("Kesintide başarılı fiyat beklenmez.")
-    return dict(unavailable=True)
+    # Sayfa açılmaya devam eder; API hatası tarayıcıya önbelleğe alınmayan
+    # 502 (API kapalı) veya 503 (veritabanı kapalı) olarak iletilir.
+    status, _, _ = gateway_get("/_web/health")
+    assert status == 200
+    status, headers, _ = gateway_get("/api/v1/products/apple_iphone_15_128gb")
+    assert status in (502, 503), status
+    assert headers["cache-control"] == "no-store"
+    return dict(unavailable=True, gateway_error=status)
 
 
 def gate():

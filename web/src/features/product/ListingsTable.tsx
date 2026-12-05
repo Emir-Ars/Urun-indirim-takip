@@ -13,7 +13,12 @@ import {
   getOutcomeLabel,
 } from "../../lib/format";
 import { PlatformBadge } from "../overview/ProductBadges";
-import { getSafeMarketplaceUrl, sortListingChecks } from "./productHelpers";
+import {
+  describeOfferLink,
+  getSafeMarketplaceUrl,
+  OFFER_LINK_NOTE,
+  sortListingChecks,
+} from "./productHelpers";
 
 export interface ListingsTableProps {
   productKey: string;
@@ -60,6 +65,10 @@ export function ListingsTable({
           <p className="text-xs text-ink-muted tabular-nums">
             Son turdaki {ordered.length} pazaryeri sayfası (en ucuz teklif en
             üstte)
+          </p>
+          <p className="text-xs text-ink-muted">
+            Satıcı bağlantısı, Kontrol saatinde ölçülen satıcıyı açar.{" "}
+            {OFFER_LINK_NOTE}
           </p>
         </div>
 
@@ -132,6 +141,7 @@ export function ListingsTable({
                             href={linkUrl}
                             target="_blank"
                             rel="noopener noreferrer"
+                            title={describeOfferLink(check)}
                             className="inline-flex items-center gap-1 font-mono text-xs font-medium text-accent hover:underline"
                           >
                             <span>{check.listing_id}</span>

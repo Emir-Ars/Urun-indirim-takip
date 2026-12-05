@@ -78,6 +78,59 @@ def test_failure_diagnostic_masks_generated_secrets(check, monkeypatch):
     assert "[gizli]" in diagnostic
 
 
+def test_cleanup_failure_keeps_masked_logs_and_original_failure(check, monkeypatch):
+    check.private_values = ["fake-sensitive"]
+    check.projects = [dict(name="p1"), dict(name="p2")]
+    (check.output / "failure.log").write_text("asıl hata", encoding="utf-8")
+    calls = []
+
+    def compose(project, *arguments, expected=0, record_failure=True):
+        calls.append((project["name"], arguments[0], record_failure))
+        if arguments[0] == "logs":
+            return "log fake-sensitive"
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(check, "compose", compose)
+    assert check.cleanup(failed=True) is False
+    # Ağ birikmemesi için stop değil down; kapanış asıl hatayı ezmez.
+    assert calls == [
+        ("p2", "logs", False),
+        ("p2", "down", False),
+        ("p1", "logs", False),
+        ("p1", "down", False),
+    ]
+    logs = (check.output / "compose_logs.txt").read_text(encoding="utf-8")
+    assert "===== p2 =====" in logs and "[gizli]" in logs
+    assert "fake-sensitive" not in logs
+    assert (check.output / "failure.log").read_text(encoding="utf-8") == "asıl hata"
+
+
+def test_cleanup_success_runs_down_without_volume_removal(check, monkeypatch):
+    check.projects = [dict(name="p1")]
+    calls = []
+
+    def compose(project, *arguments, expected=0, record_failure=True):
+        calls.append((arguments, record_failure))
+        return ""
+
+    monkeypatch.setattr(check, "compose", compose)
+    assert check.cleanup(failed=False) is True
+    assert calls == [(("down", "--timeout", "30"), True)]
+    assert not (check.output / "compose_logs.txt").exists()
+
+
+def test_docker_failure_without_record_keeps_failure_log(check, monkeypatch):
+    (check.output / "failure.log").write_text("asıl hata", encoding="utf-8")
+    monkeypatch.setattr(
+        docker_check.subprocess,
+        "run",
+        lambda *a, **kw: SimpleNamespace(returncode=1, stdout=b"x", stderr=b"y"),
+    )
+    with pytest.raises(RuntimeError):
+        check.docker("compose", "down", record_failure=False)
+    assert (check.output / "failure.log").read_text(encoding="utf-8") == "asıl hata"
+
+
 def test_probe_uses_process_tmp_with_namespace_test_package(check, monkeypatch):
     support = docker_check.ROOT / "tests/support"
     support.mkdir(parents=True)
@@ -114,6 +167,21 @@ def test_compose_and_dockerfile_hardening_contract():
     assert "no-new-privileges:true" in db_section
     assert "org.opencontainers.image.title=" in dockerfile
     assert "org.opencontainers.image.source=" in dockerfile
+
+
+def test_delivery_ui_runs_web_gateway_not_streamlit():
+    compose = (docker_check.ROOT / "compose.yaml").read_text(encoding="utf-8")
+    ui_section = compose.split("  ui:\n", 1)[1].split("  transfer:\n", 1)[0]
+    assert '"app.web_gateway:create_gateway", --factory' in ui_section
+    assert "WEB_DIST_DIR: /app/web_dist" in ui_section
+    assert "'/_web/health'" in ui_section
+    assert "network_mode: service:api" in ui_section
+    # Ağ geçidi ayar dosyası okumaz; Streamlit'in ayar birimi verilmez.
+    assert "streamlit" not in ui_section and "/app/config" not in ui_section
+    assert '"127.0.0.1:8503:8501"' in compose
+    source = (docker_check.ROOT / "tools/docker_check.py").read_text(encoding="utf-8")
+    assert "http://127.0.0.1:8503/_web/health" in source
+    assert "_stcore" not in source
 
 
 def test_web_is_built_in_separate_stage_without_node_in_final_image():

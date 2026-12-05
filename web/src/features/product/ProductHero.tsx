@@ -23,7 +23,7 @@ import {
   getFreshness,
 } from "../../lib/format";
 import { PlatformBadge, StateBadge } from "../overview/ProductBadges";
-import { getSafeMarketplaceUrl } from "./productHelpers";
+import { describeOfferLink, getSafeMarketplaceUrl } from "./productHelpers";
 
 export interface ProductHeroProps {
   data: ProductResponse;
@@ -278,11 +278,12 @@ export function ProductHero({
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5 border-t border-border-subtle pt-4">
-        {offerUrl ? (
+        {offerUrl && bestOffer ? (
           <a
             href={offerUrl}
             target="_blank"
             rel="noopener noreferrer"
+            title={describeOfferLink(bestOffer)}
             className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
           >
             <span>Satıcıya Git</span>

@@ -4,7 +4,7 @@
  */
 
 import type { ListingResponse, Product } from "../../api/types";
-import { formatProductName } from "../../lib/format";
+import { formatIstanbulTime, formatProductName } from "../../lib/format";
 
 const ALLOWED_MARKETPLACE_HOSTS = new Set([
   "www.trendyol.com",
@@ -47,6 +47,26 @@ export function getSafeMarketplaceUrl(
   } catch {
     return null;
   }
+}
+
+export const OFFER_LINK_NOTE =
+  "Satıcı teklifini sonradan kaldırdıysa pazaryeri başka satıcı gösterebilir.";
+
+/**
+ * Bağlantının neyi açtığını söyler. Satıcıya özel adres ölçüm anındaki
+ * satıcıyı hedefler; Hepsiburada satmayan satıcıyı yok sayıp varsayılan
+ * satıcıyı açtığı için bu an kullanıcıya gösterilir.
+ */
+export function describeOfferLink(
+  check: Pick<ListingResponse, "offer_url" | "seller_name" | "checked_at">,
+): string {
+  if (check.offer_url && check.seller_name) {
+    const measured = formatIstanbulTime(check.checked_at, {
+      includeSeconds: false,
+    });
+    return `Ölçülen satıcı: ${check.seller_name} · ${measured} (İstanbul). ${OFFER_LINK_NOTE}`;
+  }
+  return "Pazaryeri ürün sayfası açılır; o anki varsayılan satıcı görünür.";
 }
 
 /**

@@ -19,8 +19,8 @@ Sistem birbirinden yalıtılmış iki çalışma ortamından oluşur:
    PostgreSQL 17 (`fiyat_takip`) veritabanını besler.
 2. **Docker Teslim Kopyası (salt okunur sunum):** Kaynak sistemden `Export`
    ile alınan SHA-256 doğrulamalı veri + model + gölge kayıt paketini ayrı bir
-   PostgreSQL + FastAPI + Streamlit yığınına yükler ve yalnız
-   `http://127.0.0.1:8503` üzerinden sunar. Dış internete çıkmaz, scraping
+   PostgreSQL + FastAPI + web ağ geçidi (React arayüzü) yığınına yükler ve
+   yalnız `http://127.0.0.1:8503` üzerinden sunar. Dış internete çıkmaz, scraping
    yapmaz ve canlı veritabanına dokunmaz.
 
 ## 2. Uçtan Uca Veri Akışı
@@ -42,7 +42,8 @@ flowchart TB
         DB -->|"Export → Prepare (şema + SHA-256)"| DDB[("Docker PostgreSQL 17")]
         SH -->|"Paket içinde salt okunur"| API["FastAPI (127.0.0.1:8000)"]
         DDB -->|"fiyat_takip_api (REPEATABLE READ READ ONLY)"| API
-        API -->|"app/ui/api_client.py (HTTPX, sabit hedef)"| UI["Streamlit (127.0.0.1:8503)"]
+        API -->|"Yalnız GET, izinli yollar (HTTPX, sabit hedef)"| GW["Web ağ geçidi · app/web_gateway.py"]
+        GW -->|"web/dist + CSP · Docker'da 127.0.0.1:8503"| UI["React web arayüzü (tarayıcı)"]
     end
 ```
 
@@ -55,7 +56,7 @@ API üzerinden okur.
 
 Her paket tek bir sorumluluğa sahiptir; katmanlar arası yasaklı geçişler
 otomatik testlerle (`tests/test_http.py`, `tests/test_api_client.py`,
-`tests/test_api.py`) korunur.
+`tests/test_web_gateway.py`, `tests/test_api.py`) korunur.
 
 | Katman | Paket / Dosya | Sorumluluk | Yasaklı / Korunan Sınır |
 |---|---|---|---|
@@ -66,7 +67,8 @@ otomatik testlerle (`tests/test_http.py`, `tests/test_api_client.py`,
 | Veritabanı | `app/database/` | Numaralı değişmez SQL migration'lar (`001..005`), `psycopg` 3 ham SQL, `CHECK` ve kısmi benzersizlik kısıtları, `read.py` / `ml_data.py` | ORM yoktur; uygulanmış migration dosyası tek bayt bile değiştirilmez |
 | Cimri geçmişi | `app/market_history/` | Bir defalık 1 yıllık Cimri geçmişi aktarımı (`market_history` tablosu) | Kendi fiyat serisiyle (`listing_checks`) birleştirilmez; düzenli çekim yoktur |
 | Salt okunur API | `app/api/` | FastAPI (`127.0.0.1:8000`), 1–4 bağlantılık havuz, `/livez`, `/health`, ürün/özet/geçmiş/tur/tahmin uçları, `X-Request-ID`, güvenlik başlıkları | Yalnız `fiyat_takip_api` (SELECT) rolü; her istekte rol + şema + `REPEATABLE READ READ ONLY` denetimi |
-| Arayüz | `app/ui/` | 4 görünümlü Streamlit uygulaması (Telefon Detayı, Genel Bakış, Karşılaştırma, Sistem Durumu), Altair grafikleri, UTF-8 BOM CSV indirme | Veritabanına doğrudan bağlanmaz; `api_client.py` yalnız sabit `http://127.0.0.1:8000` hedefine gider |
+| Web arayüzü | `web/`, `app/web_gateway.py` | React 19 + TypeScript uygulaması (Genel Bakış, telefon detayı, Karşılaştır, Sistem), ECharts grafikleri, UTF-8 BOM CSV indirme; ağ geçidi derlenmiş dosyaları CSP ile sunar ve API isteklerini iletir | Veritabanına bağlanmaz; ağ geçidi yalnız izinli yollara `GET` ile sabit `http://127.0.0.1:8000` hedefine gider, yönlendirme izlemez |
+| Yedek ekran | `app/ui/` | Streamlit uygulaması (bu bilgisayarda 8501), Altair grafikleri | Docker'da çalıştırılmaz; `api_client.py` yalnız sabit `http://127.0.0.1:8000` hedefine gider |
 | ML & Gölge Mod | `app/ml/` | Veri görüntüsü (`snapshot`), `y_sabit`/`y_izlenen` etiketleme, ortak girdiler, ileri yürüyen bölme, dondurulmuş `R2 + Platt` gölge kaydı ve değerlendirme, SVG güvenilirlik grafiği | 5 Ocak 2027 kesin değerlendirmesine kadar model, özellik ve ML paketleri dondurulmuştur; gerçek olasılık gösterimi kapalıdır |
 | Docker Teslim | `app/delivery/`, `compose.yaml`, `Dockerfile`, `scripts/teslim.ps1` | Paket `Export` / `verify` / `Prepare` / `Start` / `Stop` / `Rollback`, ayrı DB ve parola yönetimi | Canlı `pgpass.conf` ve canlı DB'ye yazma yasağı sürer |
 | İşletim Araçları | `tools/` | Salt okunur sağlık (`ops_health.py`), ML model kartı (`ml_model_card.py`), gölge sağlık (`ml_shadow_health.py`), belge (`doc_check.py`) ve yapay Docker kabulü (`docker_check.py`) | Canlı iş yürütmez (yalnız `live_scraper_check.py` kilitli hedefli okuma yapar) |
@@ -86,9 +88,10 @@ otomatik testlerle (`tests/test_http.py`, `tests/test_api_client.py`,
   kullanır. Parolalar imaja, Git'e, paket manifestine, bağlantı adresine veya
   API hata/log çıktılarına yazılmaz.
 - **Konteyner ve ağ yalıtımı:** Docker'da yalnız `127.0.0.1:8503 → 8501`
-  yayımlanır; `db` ve `api` dış porta açılmaz. `ui` servisi
-  `network_mode: service:api` ile API ağ alanını paylaşır, böylece UI istemcisinin
-  sabit `http://127.0.0.1:8000` sözleşmesi bozulmaz. `api` ve `ui`
+  yayımlanır; `db` ve `api` dış porta açılmaz. `ui` servisi (web ağ geçidi)
+  `network_mode: service:api` ile API ağ alanını paylaşır, böylece ağ geçidinin
+  sabit `http://127.0.0.1:8000` hedefi bozulmaz ve tarayıcı tek kaynakla
+  konuşur (CORS gerekmez). `api` ve `ui`
   `10001:10001` kullanıcısı, salt okunur kök dosya sistemi, `noexec,nosuid,nodev`
   `/tmp`, `cap_drop: [ALL]`, `no-new-privileges:true`, `init: true` ve bellek/PID
   sınırlarıyla çalışır.
@@ -116,6 +119,7 @@ birlikte kısa ADR kayıtlarında belgelenmiştir:
 | ADR-0004 | ML'de `y_sabit` sabit kapsam hedefi ve Cimri / kendi seri ayrımı | [0004-ml-y-sabit-kapsam-ve-cimri-ayrimi.md](adr/0004-ml-y-sabit-kapsam-ve-cimri-ayrimi.md) |
 | ADR-0005 | Gölge mod, dondurulmuş `R2 + Platt` ve 5 Ocak 2027 gösterim kapısı | [0005-golge-mod-ve-bes-ocak-gosterim-kapisi.md](adr/0005-golge-mod-ve-bes-ocak-gosterim-kapisi.md) |
 | ADR-0006 | Docker tesliminde ağ paylaşımı (`service:api`), Compose secrets ve kopya yalıtımı | [0006-docker-teslim-ag-yalitimi-ve-secrets.md](adr/0006-docker-teslim-ag-yalitimi-ve-secrets.md) |
+| ADR-0007 | React web arayüzü ve tek kaynaklı web ağ geçidi | [0007-modern-web-spa-ve-gateway-mimarisi.md](adr/0007-modern-web-spa-ve-gateway-mimarisi.md) |
 
 ## 6. Bilinen Sınırlar ve Kapsam Dışılıklar
 

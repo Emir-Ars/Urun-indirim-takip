@@ -80,6 +80,10 @@ Belge kuralları (20 Ekim kullanıcı kararı):
   toplu değişiklik kullanıcıyı kaybettirir.
 - Kararlar netleşmeden kod yazma: önce plan, sonra kullanıcının onayı. Plan veya
   açıklama istendiğinde kod üretme.
+- Önerilerini her zaman açıkça söyle. Adım sırasında bulunan eksik, tutarsızlık
+  veya eskimiş belge sonraki bir adıma sessizce bırakılmaz: kullanıcıya bildirilir
+  ve adımla ilgiliyse aynı adımda tamamlanması önerilir (4 Aralık kullanıcı
+  kuralı). Kapsamı büyüten iş yine kullanıcının onayıyla yapılır.
 - Yeni mimari seçimleri kullanıcıyla netleştir. Kullanıcının güncel kararı eski
   bir belgeyle çelişirse çelişkiyi söyle ve belgeyi karara uydur.
 - Planlanan, uygulanmış ve karar bekleyen işleri birbirine karıştırma.
@@ -163,6 +167,9 @@ Belge kuralları (20 Ekim kullanıcı kararı):
   Her ikisi de yalnız `_test` veritabanına bağlanır. Testlere gerçek
   `DATABASE_URL` ve `API_DATABASE_URL` aktarılmaz. Çıktıda `skipped` sayısı
   0 değilse "bütün testler geçti" denmez.
+- `web/` değiştiğinde `web` klasöründe ayrıca `npm run api:types:check`,
+  `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test` ve
+  `npm run build` çalıştırılır (PowerShell 5.1'de `npm.cmd`).
 - Test sonucunu canlı sonuçla karıştırma. Testler kuralları sınar; "testler
   geçti", "siteler bugün doğru okunuyor" ya da "pazaryerinin tamamı tarandı"
   anlamına gelmez.
@@ -179,7 +186,8 @@ Belge kuralları (20 Ekim kullanıcı kararı):
   2. Dosya listesi, Türkçe commit mesajı ve doğrulama sonucu kullanıcıya gösterilir.
   3. Kullanıcı **bu gönderimi** açıkça onaylarsa commit ve push yapılır.
   4. Push sonrası aynı SHA'nın CI'ı (GitHub Actions) yeşil olmalıdır; pytest,
-     Black ve Flake8 yanında ayrı yapay Docker kabul/rapor işi de doğrulanır.
+     Black ve Flake8 yanında ayrı web arayüzü (`frontend`) işi ve yapay Docker
+     kabul/rapor işi de doğrulanır.
 - Her commit/push için ayrı açık onay gerekir. Planın onaylanması veya adımın
   tamamlanması gönderim yetkisi sayılmaz; uygulama planı ve katalog kabulü de
   ayrıca onaylanır.

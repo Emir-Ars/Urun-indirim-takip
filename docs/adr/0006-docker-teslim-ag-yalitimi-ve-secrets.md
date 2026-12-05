@@ -2,6 +2,9 @@
 
 - **Durum:** Kabul edildi ve uygulanıyor
 - **Tarih:** 2026-11-09 (sertleştirme ve upgrade/rollback CI kabulü: 2026-12-01)
+- **Güncelleme (2026-12-04):** `ui` servisi artık Streamlit değil web ağ
+  geçididir; aynı ağ paylaşımı ve sabit `http://127.0.0.1:8000` hedefi
+  korunur ([ADR-0007](0007-modern-web-spa-ve-gateway-mimarisi.md)).
 - **İlgili Belgeler:** [Mimari Özeti](../mimari.md) · [Docker Teknik Rehberi](../docker_teknik.md) · [Teslim Rehberi](../teslim.md) · [Proje Planı](../../proje_plani.md#docker-ve-teslim-hedefi-92)
 
 ## Bağlam

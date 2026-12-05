@@ -69,6 +69,14 @@ try {
             Expect-Error { Assert-DeliveryPathLength ($file + 'a') } '259'
             $output = (& $entry -Action Prepare -Bundle ($file + 'a') 6>&1 | Out-String)
             Assert ($LASTEXITCODE -eq 1 -and $output.Contains('259') -and $output.Contains('C:\FiyatTakip')) "Uzun paket uyarısı: $output"
+            # Rehberdeki yer tutucunun olduğu gibi kalması ve eksik yazılan klasör adı.
+            Push-Location $Root
+            try {
+                foreach ($bad in @('.\data\teslim\paketler\<YENI_PAKET_KLASORU>', ($Root + '\<PAKET_KLASORU>'), ($package + '_yok'))) {
+                    $output = (& $entry -Action Prepare -Bundle $bad 6>&1 | Out-String -Width 4096)
+                    Assert ($LASTEXITCODE -eq 1 -and $output.Contains('Paket klasörü bulunamadı') -and $output.Contains('paket_ ile başlayan') -and -not $output.Contains('motor aşamasına') -and -not $output.Contains('Gizli ayrıntılar')) "Geçersiz paket yolu: $output"
+                }
+            } finally { Pop-Location }
             $script:DeliveryRoot = Join-Path $Root ('p' * 142)
             Expect-Error { Assert-DeliveryPreparePaths $package } '259'
         }

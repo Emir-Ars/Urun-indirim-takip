@@ -21,15 +21,16 @@ bağlıdır.
   satıcı ve stok durumu tur ve sayfa bazında kaydedilir. Fiyat düşüşü
   yalnız cevap veren sayfa kümeleri eşleştiğinde karşılaştırılır.
 - **Yerel API ve ekran.** Salt okunur API güncel teklifleri,
-  istatistikleri ve iki ayrı geçmişi sunar. Streamlit ekranı telefon
-  seçimi, satıcı bağlantısı, tahmin kartı ve iki grafik gösterir.
+  istatistikleri ve iki ayrı geçmişi sunar. React web ekranı katalog,
+  telefon detayı, grafikler, tahmin kartı ve karşılaştırma gösterir;
+  tarayıcı yalnız yerel ağ geçidiyle konuşur. Streamlit yedek ekrandır.
   Bir defalık Cimri geçmişi projenin kendi ölçümlerinden ayrı tutulur.
 - **Gölge tahmin.** Dondurulan R2 + Platt modeli, her uygun başlangıç
   için sonraki 7 günde en az %5 fiyat düşüşü olasılığını bir kez kaydeder.
   Sonraki görüntüyle gerçekleşen fiyatlar ve gösterim koşulları ölçülür.
   [Güvenilirlik grafiği](docs/ml_teknik.md#güvenilirlik-grafiği-python--m-appml-reliability-chart)
   rapor kovalarını SVG'ye çevirir (`python -m app.ml reliability-chart`).
-- **Docker teslimi.** Ayrı PostgreSQL, FastAPI ve Streamlit kopyası
+- **Docker teslimi.** Ayrı PostgreSQL, FastAPI ve web ekranı kopyası
   hazırlanmış paketle açılır. Yeni paket yüklenebilir ve önceki
   pakete dönülebilir.
 
@@ -42,8 +43,8 @@ flowchart LR
     C --> D["Fiyat ve stok toplama"]
     D --> E[("PostgreSQL fiyat geçmişi")]
     E --> F["Yerel salt okunur API"]
-    F --> G["Yerel API istemcisi"]
-    G --> H["Streamlit telefon ekranı"]
+    F --> G["Yerel web ağ geçidi"]
+    G --> H["Web telefon ekranı"]
     E --> I["Salt okunur veri görüntüsü"]
     I --> J["Dondurulan modelle gölge tahmin"]
     J --> K["Değişmez tahmin kayıtları"]
@@ -53,7 +54,7 @@ flowchart LR
     L --> M["Kapı ve sağlık raporu"]
     E --> N["Export: veri, model ve kayıt paketi"]
     K --> N
-    N --> O["Prepare: Docker DB, API ve Streamlit"]
+    N --> O["Prepare: Docker DB, API ve web ekranı"]
     classDef targets fill:#fff3bf,stroke:#b08900,color:#1b4332
     classDef processing fill:#d8f3dc,stroke:#2d6a4f,color:#1b4332
     classDef records fill:#dbeafe,stroke:#2563eb,color:#172554
@@ -76,7 +77,7 @@ hatası fiyat ekranını durdurmaz.
 |---|---|
 | Keşif ve fiyat okuma | Python 3.13, curl_cffi, BeautifulSoup4, Pydantic |
 | Veritabanı ve API | PostgreSQL 17, Psycopg 3, FastAPI, Uvicorn |
-| Yerel ekran | HTTPX, Streamlit, Altair |
+| Yerel ekran | React, TypeScript, Vite, Tailwind CSS, ECharts; HTTPX ağ geçidi; yedek Streamlit, Altair |
 | Model ve ölçüm | NumPy, scikit-learn, LightGBM |
 | İşletim ve teslim | Windows Görev Zamanlayıcı, Docker Desktop, Compose |
 | Doğrulama | pytest, Black, Flake8, GitHub Actions |
@@ -128,7 +129,7 @@ Katalog 29 Kasım 2026'da doğrulandı. Ölçüm tarihleri ilgili satırlardadı
 | Kendi toplama geçmişi | 29 Kasım 11:00 görüntüsü, 28 Eylül 15:39–29 Kasım 10:36. 123 turun 122'si tamamlandı (120 zamanlanmış, 2 elle), biri yarıda kaldı. 44.151 planlı sayfa kontrolünde 44.024 sonuç var. Geçmişte kaldırılan bağlantı dahil 397 sayfa; 11:00 görüntüsündeki 391 etkin sayfa o anki katalogla eşleşti. 29 Kasım 22:00 turu (Tur 124) 392/392 sayfa ve çıkış 0 ile yeni iki Trendyol sayfasını ve pasifleştirmeyi doğruladı. |
 | Fiyat boşlukları | 4 Kasım denetiminde, 3 Kasım'a kadar kapanmış 2.199 ürün-günün 1.796'sında fiyat, 310'unda yalnız stoksuz sonuç, 16'sında fiyat yerine hata, 77'sinde kontrol yok. ML için 22:00 başlangıç fiyatı 776, günlük minimum 463 ürün-günde bulunamadı. Son iki sayı farklı ölçümlerdir. |
 | Haftalık işletim ve yedek | 23–29 Kasım'da 14 turun tamamı bitti; 12'si zamanında başladı, 25 Kasım akşam ve 28 Kasım sabah turları kapalı bilgisayardan açılışta telafi edildi. 25 Kasım sabah turunda ağ erişimi olmadığı için 391 sayfa `network` hatası aldı; ağlı 12 turda ve canlı kontrolde HTTP 404 döndüren `trendyol_1208111572` 29 Kasım'da pasife alındı, akşam turu (Tur 124) 392/392 hatasız bitti. Yedi gölge görevi çıkış 0 verdi. 29 Kasım keşfi 48 hedef-kaynak çiftinin 13'ünü tam taradı ve fiyatı akşam turunda doğrulanan iki Trendyol sayfası ekledi. 29 Kasım yedeğinin E: ve OneDrive kopyaları doğrulandı. |
-| Otomatik testler | 1 Aralık'ta iki test rolüyle 2.712 test geçti, 0 test atlandı, 0 uyarı bildirildi. Black, Flake8 ve belge denetimi geçti. |
+| Otomatik testler | 4 Aralık'ta yerelde iki test rolüyle 2.980 test geçti, 1 test atlandı (Windows sembolik bağlantı oluşturamadığı için; CI'da Linux'ta çalışır). Web arayüzünde 81 Vitest testi geçti. Black, Flake8, belge denetimi ve 11 adımlı yapay Docker kabulü geçti. |
 | Docker gerçek paket kabulü | 10 Kasım 11:14 paketi. 57 dosya, 60 ürün, 85 tur, 29.447 sayfa sonucu, 22.595 Cimri satırı. Veri, şema ve dosya parmak izleri eşleşti. Salt okunur API rolü, grafikler, aktarım bildirimi ve kapalı tahmin doğrulandı. |
 
 Hepsiburada araması kısmi kalabilir. Katalog takip için doğrulanmış
@@ -168,7 +169,7 @@ için kapsam kararı [plandadır](proje_plani.md#ml-ikincil-hedeflerinin-kapsam�
 | Belge | İçerik |
 |---|---|
 | [Proje planı](proje_plani.md) | Kararlar, ilerleme ve sıradaki iş |
-| [Mimari özet](docs/mimari.md) ve [mimari karar kayıtları](docs/adr/) | Veri akışı, kaynak ve teslim kopyası, altı temel kararın gerekçesi |
+| [Mimari özet](docs/mimari.md) ve [mimari karar kayıtları](docs/adr/) | Veri akışı, kaynak ve teslim kopyası, yedi temel kararın gerekçesi |
 | [Teknik ekip için sunum ve demo rehberi](docs/sunum_demo_rehberi.md) | Beş dakikalık hazırlık, 15 dakikalık Docker demosu ve jüri soruları |
 | [Teslim rehberi](docs/teslim.md) | İlk hazırlık, açılış, veri yenileme ve geri dönüş |
 | [Teknik rehber](docs/teknik.md) | Kurulum, komutlar, kurallar ve sınırlar |

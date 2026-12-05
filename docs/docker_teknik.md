@@ -51,12 +51,17 @@ kayıtlıdır. Windows görevleri ve canlı veritabanı kaynak sistemde kalır.
   `no-new-privileges:true`, `mem_limit: 512m`, `pids_limit: 256` taşır).
   `Dockerfile` standart OCI `LABEL` etiketlerini içerir. Giriş komutu
   süreci devreder. Varsayılan imaj komutu Python sürümünü yazar.
-- `db`, `api` ve `ui` için `restart: "no"` geçerlidir. UI
-  `network_mode: service:api` ile API ağını paylaşır. Yalnız
-  `127.0.0.1:8503 → 8501` yayımlanır. UI'nin API hedefi
-  `127.0.0.1:8000` olarak kalır.
+- `db`, `api` ve `ui` için `restart: "no"` geçerlidir. `ui` servisi
+  [web ağ geçididir](teknik.md#web-ağ-geçidi) (`uvicorn
+  app.web_gateway:create_gateway --factory`, konteyner içi 8501,
+  `WEB_DIST_DIR=/app/web_dist`). Streamlit kodu ve paketi imajda kalır
+  ama Docker'da çalıştırılmaz; yedek Streamlit ekranı yalnız kaynak
+  bilgisayarda açılır. UI `network_mode: service:api` ile API ağını
+  paylaşır. Yalnız `127.0.0.1:8503 → 8501` yayımlanır. Ağ geçidinin API
+  hedefi `127.0.0.1:8000` olarak kalır.
 - Sağlık sırası DB → API `/health` (hafif standart kütüphane `http.client`
-  ile `200` ve `{"ready": true}`) → UI. Gerekli yeniden oluşturma
+  ile `200` ve `{"ready": true}`) → UI `/_web/health` (`index.html`
+  varsa `200 ok`). Gerekli yeniden oluşturma
   API ve UI için birlikte yapılır. `depends_on.restart: true`
   Compose işlemine bağlıdır. Yapay kabul (`tools/docker_check.py`) ikinci
   bir yapay paketle geçiş (upgrade) ve önceki pakete geri alma (`Rollback`)
@@ -259,7 +264,10 @@ Aynı pakette Prepare seçim geçmişini ve DB'yi korur.
 Windows ön kontrolü, paket girişlerinin tam yollarını ve proje altında
 oluşturulacak `prepared.json.<GUID>.tmp.bak` yolunu ölçer. 259 karakter
 kabul edilir. Daha uzun bir yolda Prepare çıkış 1 verir. Paket içindeki
-bağlantılar üzerinden başka klasörlere geçilmez.
+bağlantılar üzerinden başka klasörlere geçilmez. Yolda geçersiz karakter
+(ör. değiştirilmemiş `<PAKET_KLASORU>` yer tutucusu) varsa ya da klasör
+yoksa Prepare Docker'a geçmeden "Paket klasörü bulunamadı" mesajıyla çıkış
+1 verir; yol mesajda tekrarlanmaz.
 
 Seçim `data/teslim/selection.json` içindedir. Paketin `prepared.json`
 dosyası imajın tam SHA kimliğini ve o paketin `compose.yaml` SHA'sını
@@ -292,24 +300,40 @@ bağlama hatasında PowerShell kodunu verir. Export Python CLI'ın
 `tools/docker_check.py` yeni bir `artifacts/` çıktı klasörü ve yerel
 Docker motoru ister. Yalnız yapay `teslim_kabul_test` kaynağından
 PostgreSQL 17 arşivi üretip ayrı hedefe yükler. Şema/veri/rol/dosya,
-HTTP/grafik, hata/kesinti, kalıcılık, Linux kapısı ve güncellik denetlenir.
+ağ geçidi HTTP'si, hata/kesinti, kalıcılık, Linux kapısı ve güncellik
+denetlenir.
 Canlı bağlantı ortamı aktarılmaz. Test parolaları kayıtta maskelenir.
 
 Ayrı CI işi imajı kurar, aynı aracı çalıştırır ve yapay raporu yükler.
 Yalıtılmış senaryoda hedef ağ `internal: true`, normal Start
 `--pull never` kullanır. Ağ ayarı konteynerle sınırlıdır. Konteyner
-içi HTTP/grafik ve dış TCP'nin başarısızlığı birlikte sınanır. Host
-tarayıcı portu normal ağda ayrıca denetlenir.
+içi ağ geçidi HTTP'si ve dış TCP'nin başarısızlığı birlikte sınanır.
+Host tarayıcı portu (`/_web/health`) normal ağda ayrıca denetlenir.
+
+Ağ geçidi kabulü `ui` konteynerinde tarayıcının yolunu izler: ana sayfa
+HTML türü, `no-cache` ve satır içi tema betiğinin özetini taşıyan CSP ile;
+`/assets` dosyaları `immutable` önbellekle ve doğru JS türüyle; uygulama
+içi `/telefon/...` yolu aynı sayfayla gelir, eksik dosya 404'tür. Ürün
+fiyatı/geçmişi, ürün özeti, genel bakış ve `/api/v1/delivery` ağ geçidinden
+okunur; ürün cevabının ETag'iyle koşullu istek 304 alır. Yapay paket tek
+ürünlü olduğundan karşılaştırma ucu tek anahtarla 422, bilinmeyen ikinci
+anahtarla 404 ve `no-store` döndürmelidir; bu, virgüllü sorgunun bozulmadan
+iletildiğini sınar. API veya DB
+kesintisinde sayfa sağlığı sürer, API isteği `no-store` 502/503 alır.
+Tarayıcıda çizim (React, grafikler, "Test verisi" rozeti) bu kabulün
+kapsamı dışındadır; web birim testleri ve tarayıcı denemesiyle sınanır.
 
 ```powershell
 .venv\Scripts\python.exe tools/docker_check.py --context desktop-linux --output artifacts/docker-kabul-yeni
 ```
 
 Yerel kabul 8503 portunu kullanır. Teslim ekranını önce Stop ile
-kapat, sonra Start ile yeniden aç. Araç kendi projelerini kapatır
-ve alanları korur. Her çalıştırmada yeni çıktı klasörü seç. Başarıda
-`report.json`, hatada son başarılı adımlar ve maskelenmiş `failure.log`
-korunur. Python yalnız geliştirici kabulü için gerekir.
+kapat, sonra Start ile yeniden aç. Araç sonunda kendi projelerini
+`compose down` ile kaldırır: konteyner ve ağlar silinir, veri birimleri
+korunur (`stop` ağları bırakıyor ve Docker'ın adres havuzunu
+dolduruyordu). Her çalıştırmada yeni çıktı klasörü seç. Başarıda
+`report.json`, hatada son başarılı adımlar, maskelenmiş `failure.log` ve
+kaldırılmadan önce alınan maskelenmiş `compose_logs.txt` korunur. Python yalnız geliştirici kabulü için gerekir.
 [Yerel kabul ayrıntıları](arsiv/teknik_2026-11-23.md#docker-tek-komutla-kullanım)
 
 
@@ -335,25 +359,27 @@ olarak kayıtlıdır. [Kullanıcı kontrolleri](teslim.md#kabulün-kapsamı)
 ### Docker servis bağlantısı ve gösterim bakımı
 
 API Docker DB'sini SELECT hesabıyla, ayar ve gölge alanlarını salt
-okunur açar. UI API ağını paylaşır ve `http://127.0.0.1:8000`
-üzerindeki mevcut sözleşmeyi kullanır. Ekran
-`http://127.0.0.1:8503` üzerindedir. UI yalnız salt okunur ayar
-alanı alır, DB adresi veya parolası almaz.
+okunur açar. UI (web ağ geçidi) API ağını paylaşır ve tarayıcının
+izinli API isteklerini `http://127.0.0.1:8000`'e iletir. Ekran
+`http://127.0.0.1:8503` üzerindedir. UI ayar veya gölge alanı, DB
+adresi ya da parolası almaz; teslim bilgisini API'den okur.
 
-`DELIVERY_MANIFEST_PATH=/app/config/.delivery_ready.json` UI ve API
-servislerine verilir; ikisi de `DeliveryState` kaydını aynı
-`load_configured_state` fonksiyonuyla okur. API bunu veritabanına gitmeden
-`GET /api/v1/delivery` ile sunar; yapay Docker kabulü bu ucun konteyner
-içinde `mode=delivery`, `verified=true` ve `_test` veritabanı döndürdüğünü
-denetler. Aktarım bildirimi şöyledir.
+`DELIVERY_MANIFEST_PATH=/app/config/.delivery_ready.json` yalnız API
+servisine verilir; API `DeliveryState` kaydını `load_configured_state`
+ile okur ve veritabanına gitmeden `GET /api/v1/delivery` ile sunar. Yapay
+Docker kabulü bu ucun hem API'de hem ağ geçidinden `mode=delivery`,
+`verified=true` ve `_test` veritabanı döndürdüğünü denetler.
 
-> Teslim kopyası · Veri aktarımı: … · İstanbul · Otomatik veri toplama yapılmaz.
+Web ekranının üst çubuğundaki **Teslim** rozeti aktarım zamanını
+İstanbul saatiyle gösterir; ayrıntısında commit ve paket özeti vardır.
+Saat paketin UTC hazırlama zamanından gelir. Veritabanı adı `_test` ile
+biten doğrulanmış kopyada ayrıca **Test verisi** uyarısı çıkar. Kayıt
+eksik veya geçersizse rozet "Teslim (Doğrulanamadı)" olur ve fiyat/grafik
+çalışır. Bu ayarı almayan normal Windows API'si "Yerel Kurulum" bildirir.
+`prepared.json` bilgisayardaki hazırlık/seçim işlemlerine aittir.
 
-Bildirimin İstanbul saati paketin UTC hazırlama zamanından gelir.
-`_test` kopyası yapay veri uyarısı gösterir. Dosya eksik veya geçersizse
-aktarım uyarısı görünür ve fiyat/grafik çalışır. Bu ayarı almayan
-normal Windows ekranı hazırlık kaydını okumaz. `prepared.json`
-bilgisayardaki hazırlık/seçim işlemlerine aittir.
+FastAPI'nin `/docs` sayfası 8503 üzerinden de açılır, ancak internetsiz
+ortamda [boş görünür](teknik.md#arayüz-dosyaları).
 
 Kod değişince yeni imaj ve aynı kodla yeni Export/Prepare gerekir.
 Eski paketin kod SHA'sı korunur. Günlük açılış Start ile, gösterim

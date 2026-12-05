@@ -11,7 +11,13 @@ function Assert-DeliveryPreparePaths([string]$Bundle) {
     Assert-DeliveryPathLength $longestStatePath
 
     $package = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Bundle)
+    # Yer tutucu (<PAKET_KLASORU>) veya yanlış ad genel dosya hatasına düşmesin.
+    # Yol, giriş betiğinin kuralı gereği mesajda tekrarlanmaz.
+    $missing = 'Paket klasörü bulunamadı. -Bundle değerinde <PAKET_KLASORU> yerine data\teslim\paketler altındaki paket_ ile başlayan klasörün adını yazın.'
+    $invalid = [char[]]([IO.Path]::GetInvalidPathChars() + [char[]]'?*')
+    if ($package.IndexOfAny($invalid) -ge 0) { throw [InvalidOperationException]::new($missing) }
     Assert-DeliveryPathLength ([IO.Path]::Combine($package, 'manifest.json'))
+    if (-not (Test-Path -LiteralPath $package)) { throw [InvalidOperationException]::new($missing) }
     $item = Get-Item -LiteralPath $package
     if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         throw [InvalidOperationException]::new('Paket normal bir yerel klasör olmalı.')

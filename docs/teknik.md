@@ -123,8 +123,9 @@ Görüntü, etiket, girdi, eğitim ve gölge komutları.
 
 ### Web sözleşmesi: `web/`
 
-React 19 + TypeScript 5.9 + Vite 8 + Tailwind CSS 4 web arayüzü (Faz B'de
-yapım aşamasında; ana ekran hâlâ Streamlit). Node.js 26 gerekir; `package.json`
+React 19 + TypeScript 5.9 + Vite 8 + Tailwind CSS 4 web arayüzü; bu
+bilgisayarda [ağ geçidiyle](#web-ağ-geçidi) 8504'te, Docker teslim kopyasında
+8503'te açılır. Streamlit bu bilgisayarda yedek ekrandır. Node.js 26 gerekir; `package.json`
 `engines` ve `.npmrc` `engine-strict` başka ana sürümde kurulumu reddeder.
 Paketler tam sürümle `package-lock.json`'da sabittir; kurulum `npm ci`,
 `node_modules/` ve `dist/` Git dışıdır. `openapi.json` API şemasının sözleşme
@@ -153,8 +154,12 @@ fixture ve örnekler `tests/support/` ve `tests/fixtures/` altındadır.
 Testler birbirini içe aktarmaz. [Test DB kuralları](#test-ortamı-ve-sınırı)
 
 `ci.yml` PostgreSQL 17.11 `C.UTF-8` testleri, `doc_check.py` belge/BOM
-denetimi, `export_openapi.py --check` OpenAPI sözleşme denetimi, bilgi amaçlı `pip-audit`/`ruff`/`mypy` statik taraması ve yapay
-Docker kabulünü (`report.json` + hata anında maskeli `failure.log`) yürütür.
+denetimi, `export_openapi.py --check` OpenAPI sözleşme denetimi, ayrı
+`frontend` işinde Node 26.14.0 ile `npm ci`, `api:types:check`
+(`schema.ts` ↔ `web/openapi.json`), tip denetimi, lint, biçim, Vitest ve
+derleme, bilgi amaçlı `pip-audit`/`ruff`/`mypy` statik taraması ve yapay
+Docker kabulünü (`report.json` + hata anında maskeli `failure.log` ve
+`compose_logs.txt`) yürütür.
 Tur dışı elle `bulut-deneme.yml` girişi `tools/live_scraper_check.py
 samsung_galaxy_a55_128gb` kullanır. Yerel commit öncesi denetimler için
 isteğe bağlı `.pre-commit-config.yaml` bulunur.
@@ -643,6 +648,11 @@ Bağlantı `listing_checks.offer_url` alanında fiyatla birlikte saklanır.
 doldurulmaz ve mevcut değişiklik korumaları sürer. Yeni adresler ancak yeni
 toplama sonuçlarıyla dolar. Link ölçüm anındaki satıcıyı hedefler; pazaryerinde
 sonradan değişen fiyatı, stoku veya satıcının satıştan kalkmasını engellemez.
+Satıcı teklifini kaldırdıysa Hepsiburada `magaza` değerini yok sayıp varsayılan
+satıcıyı açar; Trendyol stoksuz satıcının sayfasını yine açar (4 Aralık'ta
+tarayıcıda görüldü: 10:00 turundaki satıcı akşam listede yoktu, tek kelimelik
+adı hâlâ satan satıcı doğru açıldı). Web ekranı bu yüzden bağlantının üzerinde
+ölçülen satıcıyı ve saati, sayfa tablosunda da bu sınırı yazar.
 
 ### Hata kodları
 
@@ -1713,7 +1723,8 @@ API ayrı terminalde [açıkken](#yerel-başlatma), `web` klasöründe
 
 Adres `http://127.0.0.1:8504`'tür (8501 Streamlit, 8502 önizleme, 8503
 Docker teslimi). Derlenmiş klasör `WEB_DIST_DIR` ile seçilir; varsayılanı
-proje kökündeki `web/dist`'tir.
+proje kökündeki `web/dist`'tir. Docker teslim kopyasında aynı ağ geçidi
+`ui` servisidir ([Docker servis bağlantısı](docker_teknik.md#docker-servis-bağlantısı-ve-gösterim-bakımı)).
 
 ### API iletimi
 

@@ -38,7 +38,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\teslim.ps1 -Ac
 **Uygulama hazır** mesajından sonra varsayılan tarayıcı açılır. Tarayıcıyı
 kendiniz açmak için komuttaki `-Open` seçeneğini kaldırın ve hazır mesajındaki
 **http://127.0.0.1:8503** adresini kullanın.
-Ekranın üstündeki **Veri aktarımı** tarihini kontrol edin. Python ve
+Ekranın üst çubuğundaki **Teslim** rozetinde veri aktarım tarihini kontrol
+edin (dar pencerede rozet gizlenir; pencereyi genişletin). **Test verisi**
+uyarısı görürseniz açılan kopya gerçek fiyat içermez. Python ve
 PostgreSQL uygulama imajında çalışır; teslim bilgisayarına ayrıca kurulmaz.
 Web arayüzü imaj oluşturulurken Docker içinde derlenir; Node.js kurulumu
 gerekmez.
@@ -116,8 +118,10 @@ kuralları [Docker teknik rehberindedir](docker_teknik.md#docker-servis-bağlant
 |---|---|
 | Docker bulunamadı veya Linux motoru hazır değil | Docker Desktop/WSL2 ilk kurulumunu tamamlayın, Linux motorunu açıp tekrar deneyin |
 | Hazır paket seçilmedi | Önce Prepare çalıştırın |
+| Paket klasörü bulunamadı | `-Bundle` değerindeki `<PAKET_KLASORU>` yer tutucusunu `data\teslim\paketler` altındaki `paket_…` klasörünün tam adıyla değiştirin |
 | Paket/kod/model veya hash uyuşmazlığı | Doğru kod ve bozulmamış paketle tekrar hazırlayın |
 | 8503 başka uygulamada kullanılıyor | O uygulamayı belirleyip kapatın veya portu boşaltın; teslim komutu zorla kapatmaz |
+| API belgeleri (`/docs`) boş görünüyor | İnternet gerekir; bu sayfa dosyalarını internetten yükler. Uygulamanın kendisi internetsiz çalışır |
 | Yarım hazırlık / alan zaten var | Alanı koruyun; Status/Logs ve hazırlık hatasıyla hedefli inceleme yapın |
 | Yeni paket açılamadı, önceki paket açıldı | Eski kopya kullanılabilir; yeni paketin hatasını inceleyin |
 | Önceki kopya da açılamadı | Docker motorunu ve Status/Logs çıktısını kontrol edip Start deneyin |
@@ -139,7 +143,8 @@ Projeyi yeni bir Windows bilgisayarına kuran kişi ilk kurulumda şunları
 kontrol eder:
 
 - Temiz proje klasöründe ilk Prepare ve Start başarılı olmalı.
-- Aktarım tarihi, örnek fiyatlar ve iki grafik verilen paketle eşleşmeli.
+- Teslim rozetindeki aktarım tarihi, örnek fiyatlar ve telefon detay
+  sayfasındaki fiyat grafiği verilen paketle eşleşmeli.
 - Stop/Start sonrası veri korunmalı; yeni paket ve Rollback denenmeli.
 - İlk hazırlık tamamlandıktan sonra test bilgisayarında internet kapalıyken
   Start ve tarayıcı ekranı çalışmalı.
