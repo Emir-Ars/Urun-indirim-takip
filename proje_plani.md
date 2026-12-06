@@ -1,6 +1,6 @@
 # Akıllı Telefon İndirim Takip ve Tahmin Sistemi — Proje Planı
 
-Son güncelleme: 4 Aralık 2026.
+Son güncelleme: 6 Aralık 2026.
 
 Bu belge **kararların, aşama durumunun ve sıradaki işin** tek kaynağıdır ve
 kısa tutulur. Diğer bilgiler şuralardadır:
@@ -32,7 +32,11 @@ Kullanıcı arayüzde arama yaptığında canlı scraping veya model eğitimi
 
 ## 2. Güncel durum
 
-Faz 0 Adım 0.1–0.4 yazılımı gönderildi ve CI doğrulandı. Adım 0.4 için kullanıcı terminalindeki gerçek veri kontrolü bekliyor. Adım 0.5 teslim komutlarının yerel testleri ve 1 Aralık'ta yapay veriyle Docker kabulü geçti. Adım 0.5 gönderildi ve CI doğrulandı.
+Profesyonelleştirme adımları (Faz 0–3; Adım 0.4 araçlarının 2 Aralık'taki gerçek
+veri çalışması dahil) ve Modern Web & Backend v2 planının **Faz A, Faz B ve
+Faz C** geliştirmeleri (`4044aaa`, CI `47499857309` dört işte yeşil) tamamlandı.
+Sunum provası (Faz D) ve isteğe bağlı web görsel cilası, teknik öncelikler
+tamamlandıktan sonraya bırakıldı.
 
 Ana uygulamanın geliştirmeleri ve ilgili yerel/CI kontrolleri tamamlandı.
 Aşağıdaki tamamlanma durumu yazılımı anlatır; düzenli işletim ve modelin
@@ -57,6 +61,7 @@ bağlandı; [ilgili bölümde](#ml-ikincil-hedeflerinin-kapsamı) açıklanır.
 | ML öncesi ekran iyileştirmeleri 1–2 | ✅ Tamamlandı (28 Ekim) | `dd2e262`, `94045bd` |
 | 8. ML (indirim tahmini) | ✅ Hazırlık, model dondurma/saklı test, gölge kayıt/değerlendirme ve tahmin kartı yazılımı tamamlandı; ilgili yerel/görsel kontroller ve CI doğrulandı | [Tamamlanan uygulama adımları](#tamamlanan-uygulama-adımları), Bölüm 9 |
 | 9. Sürekli işletim ve Docker | ✅ Görevler kurulu; Docker planı, yazılımı, rehberi ve yerel/CI kontrolleri tamamlandı. İşletim takibi aşağıdaki tabloda; ikinci bilgisayar kabulü yapılmadı ([teslim sınırı](#6-bilinen-sınırlar-özet)) | [Tamamlanan uygulama adımları](#tamamlanan-uygulama-adımları), Bölüm 9 |
+| 10. Profesyonelleştirme (Faz 0–3) ve Modern Web & Backend v2 (Faz A–C) | ✅ Belge bütçesi/CI sertleştirme, sağlık CLI'ları, mimari/ADR/demo belgeleri, API v2 (`ETag`/metrik/OpenAPI), React/TS/ECharts web ekranı, güvenli web ağ geçidi, çok aşamalı Docker ve CI `frontend` işi tamamlandı | `144cb64`, `4044aaa` ([web planı](docs/modern_web_gelistirme_plani.md)) |
 
 Öğrenme programı pasiftir; kullanıcı istediğinde Oturum 2'den sürer.
 Program [kendi bölümünde](#öğrenme-programı-proje-mühendisliğini-pekiştirme),
@@ -86,7 +91,7 @@ Belge sadeleştirme (denetim R3) 23 Kasım'da tamamlandı.
 
 | Tür | İş / durum | Sonraki adım | Tamamlanma koşulu | Kanıt / ayrıntı |
 |---|---|---|---|---|
-| Düzenli takip | **6.5 / 9.1 — Haftalık sistem ve model kontrolü.** İzleme sürüyor. 23–29 Kasım haftasının işletim kontrolü, `trendyol_1208111572` pasifleştirmesinin Tur 124 canlı kabulü, 29 Kasım gölge ara raporu ve yedeği doğrulandı | Her Pazar 14:00 keşfi gerçekten bittikten sonra görev/logları, veri/kayıt bütünlüğünü ve model ara raporunu inceleme; ardından [haftalık yedek](docs/teknik.md#haftalık-yedek) | Her kontrolde sonuç ve sorunlar doğrulanır; bu satır tekrarlanan işletim rutinidir | [Kontrol takvimi](#65-kontrol-planı); tarihli sonuçlar [README'de](README.md#-güncel-kapsam) |
+| Düzenli takip | **6.5 / 9.1 — Haftalık sistem ve model kontrolü.** İzleme sürüyor. 6 Aralık görev/log kontrolü, 14:00 keşfi (4 yeni sayfa), `ops_health`, 6 Aralık gölge ara raporu ve 38 kesintisiz 404'lü Hepsiburada sayfasının pasifleştirmesi tamamlandı; Tur 138 (6 Aralık 22:00) canlı kabulü ve 6 Aralık haftalık yedeği bekliyor | Tur 138 bitince 358 etkin sayfanın canlı kabulünü ve [haftalık yedeği](docs/teknik.md#haftalık-yedek) alma; sonraki her Pazar 14:00 keşfi bittikten sonra görev/log, veri/kayıt bütünlüğü, model ara raporu ve yedek | Her kontrolde sonuç ve sorunlar doğrulanır; bu satır tekrarlanan işletim rutinidir | [Kontrol takvimi](#65-kontrol-planı); tarihli sonuçlar [README'de](README.md#-güncel-kapsam) |
 | Kesin değerlendirme | **6.5 — Modelin kendi verimizde kabulü.** Bekliyor; gerçek olasılık gösterimi kapalı | 21 Aralık haftası bilgi amaçlı ara rapor; 5 Ocak 2027'de o gün alınmış tek kesin görüntüyle değerlendirme | Ön kayıtlı üç durumlu sonuç belgelenir; gösterim yalnız koşullar karşılanırsa mevcut doğrulama komutuyla açılabilir | [6.5 kapanış koşulu](#65-kontrol-planı), [gösterim onayı](docs/ml_teknik.md#tahmin-gösterim-onayı-python--m-appml-shadow-display) |
 | Sunum ve teslim | **İş 8 — Sunum ve final teslim.** Biçim ve kitle belli (20 Kasım): slayt + Docker kopyasından canlı demo, teknik ekip; tarih bilinmiyor | Sunum tarihini ve kesin staj bitişini 4 Aralık'a kadar staj sorumlusundan öğrenme; 21–31 Aralık hazırlık. Tarih 5 Ocak'tan sonraysa kesin değerlendirme sonucu eklenir; önceyse tahmin kartı kapalı gösterilir ve ara rapor anlatılır | Sunum, son veri paketi ve rehberle teslim tamamlanır | Kararlar [Bölüm 5'te](#5-kararlar); kullanım [teslim rehberinde](docs/teslim.md) |
 
@@ -320,6 +325,8 @@ açık işler [güncel takip tablosundadır](#güncel-takip-tablosu).
 | 4 Aralık | Faz C Adım C.1 planı onaylandı: HTTPX istisnası aynı kısıtlarla (sabit `127.0.0.1:8000`, yönlendirme ve ortam proxy'si yok, zaman aşımı) `app/web_gateway.py`'ye genişletildi; ağ geçidi bu bilgisayarda `127.0.0.1:8504`'te çalışır. API'ye yalnız izinli yollar ve `GET` gider; arayüz dosyaları klasör dışına çıkma korumalı, sabit içerik türü ve CSP ile sunulur. | Teslimde Node.js olmayacak; tarayıcının tek adresle konuşması CORS'u gereksiz kılar (2 Aralık kararı). 8501 Streamlit, 8502 önizleme, 8503 Docker teslimi tarafından kullanılıyor. Standart kütüphaneyle iletim eşzamansız çalışmayı ve testi zorlaştırırdı. Kullanıcı seçimi. |
 | 4 Aralık | Faz C Adım C.2 kararları: Docker teslim kopyası yalnız yeni web sitesini açar; Streamlit kodu ve paketi imajda kalır ama çalıştırılmaz, yedek ekran bu bilgisayarda native (8501) açılır. Web sitesinin teslim rozeti, veritabanı adı `_test` ile bitiyorsa "Test verisi" uyarısı gösterir. Web kaynakları kod parmak izine (`code_sha256`) girer. | Docker'da ikinci ekran seçeneği `teslim.ps1`, compose ve kabul testlerini büyütürdü. Streamlit'in gösterdiği test verisi uyarısı yeni ekranda kaybolmamalı. Parmak izi olmadan yalnız web değişikliğinde Prepare eski imajı kullanır. Kullanıcı seçimi. |
 | 4 Aralık | C.3 (CI `frontend` işi: `npm ci`, `api:types:check`, tip, lint, biçim, test, derleme) C.2.2'ye katıldı; D.2'deki mimari, sunum demo rehberi ve ADR-0007 güncellemesi de C.2.2'de yapıldı. Adım sırasında bulunan eksikler sonraki adıma bırakılmaz, bildirilip aynı adımda tamamlanması önerilir ([AGENTS.md](AGENTS.md#kullanıcıyla-çalışma)). | Docker ekranı web'e geçince demo rehberi ve mimari şema yanlış ekranı anlatıyordu; CI web testlerini hiç çalıştırmıyordu. Kullanıcı eksiksiz adım istedi. |
+| 6 Aralık | 30 Kasım 22:00'den beri kesintisiz HTTP 404 veren ve 6 Aralık 14:00 keşfinde de görünmeyen 38 Hepsiburada sayfası kullanıcı onayıyla katalogda pasife alındı (`active: false`); kayıtlar ve geçmiş korunur, `retired_listing_bindings` değişmez. Scraper değiştirilmedi. | Canlı teşhis, 404 yanıtında gerçek "Sayfa Bulunamadı" HTML'i (sıfır ürün kimliği) ve boş `LISTINGS_URL` döndüğünü gösterdi; kimliksiz 404'ten `Tükendi` uydurulmaz. Bu 38 sayfa 20 ürünün akşam başlangıcını bloke edip günlük gölge tahminini 50'den 30'a düşürmüştü; son 30 turda 20 ürünün 17'sinde hiç en ucuz olmamışlardı ve her ürünün 2–10 sağlam etkin sayfası sürüyor. |
+| 6 Aralık | `006_query_indexes.sql` 5 Ocak 2027 sonrasına erteli kalır; Docker teslim kopyasında 30 sn yenileme `ETag / 304` ile mevcut hâlinde korunur; web görsel cilası yalnız gerçek veri provasında somut sorun çıkarsa ele alınır. AYPA TEKNOLOJİ (`hbcv00004x9zck`) incelemesi kod değişikliği olmadan kapandı. | Canlı DB şeması ve mevcut testler risksiz korunur; `ETag / 304` değişmeyen veriyi yeniden indirmiyor. Canlı tarayıcı doğrulamasında `?magaza=` bağlantıları (`CEP FIRSAT`, `FABRİKA TEKNOLOJİ`) doğru satıcıyı açtı; AYPA zaman farkıyla listeden çıkmıştı. |
 
 **ML kararlarının güncelliği:** 28 Ekim ve 2 Kasım satırlarındaki yeniden
 kalibrasyon seçeneği, mevcut dondurulan model için 4 Kasım kararıyla

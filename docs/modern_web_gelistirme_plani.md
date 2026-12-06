@@ -1,6 +1,6 @@
 # Modern Web Arayüzü ve Backend v2 Geliştirme Planı
 
-**Tarih:** 2 Aralık 2026  
+**Tarih:** 2 Aralık 2026 (güncelleme: 6 Aralık 2026 — Faz A, Faz B ve Faz C tamamlandı; Faz D sunum aşamasına bırakıldı)
 **Hedef:** Staj final sunumunda (İş 8) teknik ekibe **gerçek bir ürün kalitesinde** Full-Stack web uygulaması (React + TypeScript + FastAPI + PostgreSQL 17 + ML Gölge Mod + Docker) sunmak — mevcut veri toplama, ML dondurması (5 Ocak 2027), salt okunur güvenlik sınırları ve 2.721 testi **hiç bozmadan**.
 
 - İlgili proje belgeleri: [proje_plani.md](../proje_plani.md) · [mimari.md](mimari.md) · [teknik.md](teknik.md) · [docker_teknik.md](docker_teknik.md) · [sunum_demo_rehberi.md](sunum_demo_rehberi.md)
@@ -51,7 +51,7 @@ Her alt adım bağımsız uygulanacak; her adım öncesi kapsam açıklanacak, s
 
 ---
 
-### Faz A — Backend API v2 ve Frontend–Backend Sözleşmesi
+### Faz A — Backend API v2 ve Frontend–Backend Sözleşmesi *(✅ Tamamlandı, 2–3 Aralık; `780bd5a`–`9d514ea`)*
 *(Node.js kurmadan bile hemen başlanabilir. Canlı veritabanı şeması değişmez; mevcut tüm API uçları %100 geriye dönük uyumlu kalır.)*
 
 #### Adım A.1 — Piyasa Nabzı, Toplu Karşılaştırma ve Gelişmiş Filtreleme API'si
@@ -77,7 +77,7 @@ Her alt adım bağımsız uygulanacak; her adım öncesi kapsam açıklanacak, s
 
 ---
 
-### Faz B — Modern Web Frontend (`web/`: React + TypeScript + Tailwind + ECharts)
+### Faz B — Modern Web Frontend (`web/`: React + TypeScript + Tailwind + ECharts) *(✅ Tamamlandı, 3 Aralık; `7c731e2`–`607fad2`)*
 *(Ön koşul: Node.js 26 LTS — kuruldu, 3 Aralık.)*
 
 #### Adım B.1 — `web/` Proje İskeleti, Tasarım Sistemi ve Tip Güvenli API Katmanı
@@ -132,7 +132,7 @@ Her alt adım bağımsız uygulanacak; her adım öncesi kapsam açıklanacak, s
 
 ---
 
-### Faz C — Web Gateway, Multi-Stage Docker Teslimi ve CI Entegrasyonu
+### Faz C — Web Gateway, Multi-Stage Docker Teslimi ve CI Entegrasyonu *(✅ Tamamlandı, 4 Aralık; `8dc0556`–`4044aaa`)*
 
 #### Adım C.1 — Güvenli Web Gateway (`app/web_gateway.py`) ve Sözleşme Testleri
 - **Yapılacaklar:**
@@ -160,7 +160,7 @@ Her alt adım bağımsız uygulanacak; her adım öncesi kapsam açıklanacak, s
 
 ---
 
-### Faz D — Sunum Hakimiyeti, Belgeler ve Canlı Prova (İş 8 Final)
+### Faz D — Sunum Hakimiyeti, Belgeler ve Canlı Prova (İş 8 Final) *(Beklemede — 6 Aralık kararıyla sunum hazırlığına bırakıldı; görsel cila yalnız provada sorun çıkarsa ele alınır)*
 
 #### Adım D.1 — Staj Sunumu İçin Hakimiyet ve Soru-Cevap Hazırlığı
 - Kod değişikliği yok: ML boru hattı (`Cimri` eğitimi, zaman bölmesi + purge, `R2 + Platt` seçimi, saklı test, `y_sabit`, gölge mod ve 5 Ocak 2027 kapısı) ile yeni Full-Stack mimarinin (React ↔ Gateway ↔ FastAPI ↔ PostgreSQL `SELECT` rolü) teknik ekip sorularına karşı net anlatım pratiği.
