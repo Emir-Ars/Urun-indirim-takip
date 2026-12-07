@@ -107,7 +107,7 @@ export function ProductHero({
         </div>
 
         <div>
-          <p className="text-xs font-medium tracking-wide text-ink-muted uppercase">
+          <p className="text-xs font-medium tracking-wide text-ink-muted">
             {product.brand} · {product.storage_gb} GB
           </p>
           <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">

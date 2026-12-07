@@ -65,8 +65,9 @@ export function CompareChart({
     return {
       animation: false,
       color: [...SERIES_COLORS],
-      grid: { top: 44, right: 24, bottom: 64, left: 72 },
+      grid: { top: 58, right: 24, bottom: 64, left: 72 },
       legend: {
+        type: "scroll",
         top: 0,
         left: 0,
         textStyle: { color: textColor, fontSize: 12 },

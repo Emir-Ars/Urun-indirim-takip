@@ -77,7 +77,7 @@ export function RunsHistorySection({ runs }: RunsHistorySectionProps) {
 
     return {
       animation: false,
-      grid: { top: 40, right: 16, bottom: 36, left: 52 },
+      grid: { top: 58, right: 16, bottom: 36, left: 52 },
       legend: {
         top: 0,
         left: 0,
