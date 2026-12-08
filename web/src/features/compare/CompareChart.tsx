@@ -162,7 +162,7 @@ export function CompareChart({
         type: "line",
         data: series.lineData,
         connectNulls: false,
-        showSymbol: true,
+        showSymbol: false,
         symbolSize: 5,
         lineStyle: { width: 2.2 },
       })),
