@@ -1562,7 +1562,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/apple-iphone-17-pro-512-gb-abis-p-HBCV00009Z3XXB",
       "color": "Abis",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "trendyol_985256843",
@@ -1602,7 +1602,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/apple-iphone-17-pro-1-tb-gumus-p-HBCV00009Z3ZAB",
       "color": "Gümüş",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "hepsiburada_hbcv00009z403y",
@@ -3698,7 +3698,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/apple-iphone-17-pro-max-256-gb-derin-mavi-p-HBCV0000T8COKP",
       "color": "Siyah",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "trendyol_679425560",

@@ -117,16 +117,16 @@ Model ve kanıt dosyaları Git dışındadır. Gerekli yollar
 
 ## 📊 Güncel kapsam
 
-Katalog 6 Aralık 2026'da doğrulandı. Ölçüm tarihleri ilgili satırlardadır.
+Katalog 9 Aralık 2026'da doğrulandı. Ölçüm tarihleri ilgili satırlardadır.
 
 | Alan | Durum |
 |---|---|
 | Kaynaklar ve keşif hedefleri | Trendyol ve Hepsiburada. 25 hedefin 24'ü etkin. Apple 9, Samsung 8, Xiaomi 6, POCO 2. |
-| Katalog | 61 ürünün 60'ı ve 402 bağlantının 358'i etkin (Hepsiburada 247/207, Trendyol 155/151). Sayfası olmayan Galaxy S25 512 GB 20 Kasım'da, sürekli HTTP 404 döndüren `trendyol_1208111572` 29 Kasım'da ve 38 Hepsiburada sayfası 6 Aralık'ta pasife alındı. |
+| Katalog | 61 ürünün 60'ı ve 402 bağlantının 355'i etkin (Hepsiburada 247/204, Trendyol 155/151). Sayfası olmayan Galaxy S25 512 GB 20 Kasım'da, sürekli HTTP 404 döndüren `trendyol_1208111572` 29 Kasım'da, 38 Hepsiburada sayfası 6 Aralık'ta ve 3 Hepsiburada sayfası 9 Aralık'ta pasife alındı. |
 | Bağlantıların markalara dağılımı | Apple 184, Samsung 133, Xiaomi 80, POCO 5. Pasif bağlantılar dahil. |
 | Görev saatleri (İstanbul) | Fiyat turu her gün 10:00 ve 22:00. Gölge tahmin 11:00. Otomatik kabul yapan haftalık keşif Pazar 14:00. |
 | Cimri geçmişi | 4 Kasım denetimi. 58 ürün, 22.595 kayıt, 14 üründe 699 eksik fiyat. 9 Ekim 2025–2 Kasım 2026. S24 FE 128 GB 3 Kasım 2025'te, diğer 57 ürün 9 Ekim'de başlar. Ürünlerin kendi ilk ve son kayıtları arasında kayıtsız gün yok. Galaxy S25 512 GB ile Redmi Note 14 Pro 5G 256 GB eşleştirmesi bulunamadı. Son alım 2 Kasım. |
-| Kendi toplama geçmişi | 6 Aralık 11:00 görüntüsü, 28 Eylül 15:39–6 Aralık 10:51. 137 turun 136'sı tamamlandı (134 zamanlanmış, 2 elle), biri yarıda kaldı; 49.639 sayfa sonucu var. 6 Aralık 14:00 keşfi 4 yeni sayfa ekledi ve 38 kesintisiz 404'lü Hepsiburada sayfası pasife alındı; güncel katalog (358 etkin sayfa) 6 Aralık 22:00 turunda (Tur 138) veritabanına eşitlenecek. |
+| Kendi toplama geçmişi | 9 Aralık 11:00 görüntüsü, 28 Eylül 15:39–9 Aralık 10:33. 143 turun 142'si tamamlandı, biri yarıda kaldı; 51.787 sayfa sonucu var. 9 Aralık'ta pasife alınan 3 Hepsiburada sayfasıyla güncel katalog (355 etkin sayfa) 9 Aralık 22:00 turunda (Tur 144) veritabanına eşitlenecek. |
 | Fiyat boşlukları | 4 Kasım denetiminde, 3 Kasım'a kadar kapanmış 2.199 ürün-günün 1.796'sında fiyat, 310'unda yalnız stoksuz sonuç, 16'sında fiyat yerine hata, 77'sinde kontrol yok. ML için 22:00 başlangıç fiyatı 776, günlük minimum 463 ürün-günde bulunamadı. Son iki sayı farklı ölçümlerdir. |
 | Haftalık işletim ve yedek | 30 Kasım–6 Aralık'ta son 7 kapanmış günün 14/14 zaman dilimi tamamlandı (4 Aralık akşamı Tur 134'te 59 dk gecikme); 7 gölge görevi çıkış 0 verdi. 30 Kasım 22:00'den beri 38–48 Hepsiburada sayfası HTTP 404 verdi; canlı teşhiste kimliksiz 404 ve boş satıcı listesi görüldü, 6 Aralık keşfinde de görünmeyen 38 sayfa pasife alındı (`ops_health` kalanlarda 0 sürekli hata). 6 Aralık keşfi 21/48 tam sonuçla 4 sayfa ekledi; Tur 138 (`358/358`, çıkış 0) ve 6 Aralık yedeği (E: + OneDrive) doğrulandı. |
 | Otomatik testler | 6 Aralık'ta yerelde iki test rolüyle 2.980 test geçti, 1 test atlandı (Windows sembolik bağlantı oluşturamadığı için; CI'da Linux'ta çalışır). Web arayüzünde 81 Vitest testi (4 Aralık) geçti. Black, Flake8, belge denetimi ve 11 adımlı yapay Docker kabulü geçti. |
