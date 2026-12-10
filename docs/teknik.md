@@ -145,7 +145,9 @@ iletilir, API'de CORS yoktur), `npm run typecheck`, `npm run lint`
 ### Kurulum ve zamanlayıcı: `scripts/`
 
 `*_kur.ps1` görevleri kurar (`-Kaldir` siler), `api_okuma_rolu.sql`
-SELECT rolünü hazırlar. `teslim.ps1` [Docker paket ve servis girişidir](docker_teknik.md#docker-tek-komutla-kullanım).
+SELECT rolünü hazırlar. `yerel_web.ps1` canlı veritabanıyla yerel API (`8000`) ve
+web ağ geçidini (`8504`) tek komutla açar (`-KisayolOlustur` masaüstü kısayolu ekler).
+`teslim.ps1` [Docker paket ve servis girişidir](docker_teknik.md#docker-tek-komutla-kullanım).
 
 ### Testler ve CI
 
@@ -1719,6 +1721,14 @@ API ayrı terminalde [açıkken](#yerel-başlatma), `web` klasöründe
 
 ```powershell
 .venv\Scripts\python.exe -m uvicorn app.web_gateway:create_gateway --factory --host 127.0.0.1 --port 8504 --workers 1
+```
+
+Tek komutla API (`8000`) ve web ağ geçidini (`8504`) birlikte başlatıp
+tarayıcıyı açmak için (masaüstü kısayolu için `-KisayolOlustur`, tarayıcıyı
+açmadan başlatmak için `-NoOpen` eklenebilir):
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\yerel_web.ps1
 ```
 
 Adres `http://127.0.0.1:8504`'tür (8501 Streamlit, 8502 önizleme, 8503

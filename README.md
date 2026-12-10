@@ -107,6 +107,12 @@ python -m venv .venv
 .venv\Scripts\python.exe -m pytest -q
 ```
 
+Canlı veritabanıyla yerel web arayüzünü (**http://127.0.0.1:8504**) tek komutla açmak için (masaüstü kısayolu için `-KisayolOlustur`):
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\yerel_web.ps1
+```
+
 [Kurulum ve çalıştırma komutları](docs/teknik.md#komutlar), veritabanı,
 zamanlanmış görev, API ve ekran adımlarını içerir. İki test bağlantısı
 aynı `_test` veritabanını kullanır. Ayar eksikse ilgili yerel testler
@@ -126,10 +132,10 @@ Katalog 9 Aralık 2026'da doğrulandı. Ölçüm tarihleri ilgili satırlardadı
 | Bağlantıların markalara dağılımı | Apple 184, Samsung 133, Xiaomi 80, POCO 5. Pasif bağlantılar dahil. |
 | Görev saatleri (İstanbul) | Fiyat turu her gün 10:00 ve 22:00. Gölge tahmin 11:00. Otomatik kabul yapan haftalık keşif Pazar 14:00. |
 | Cimri geçmişi | 4 Kasım denetimi. 58 ürün, 22.595 kayıt, 14 üründe 699 eksik fiyat. 9 Ekim 2025–2 Kasım 2026. S24 FE 128 GB 3 Kasım 2025'te, diğer 57 ürün 9 Ekim'de başlar. Ürünlerin kendi ilk ve son kayıtları arasında kayıtsız gün yok. Galaxy S25 512 GB ile Redmi Note 14 Pro 5G 256 GB eşleştirmesi bulunamadı. Son alım 2 Kasım. |
-| Kendi toplama geçmişi | 9 Aralık 11:00 görüntüsü, 28 Eylül 15:39–9 Aralık 10:33. 143 turun 142'si tamamlandı, biri yarıda kaldı; 51.787 sayfa sonucu var. 9 Aralık'ta pasife alınan 3 Hepsiburada sayfasıyla güncel katalog (355 etkin sayfa) 9 Aralık 22:00 turunda (Tur 144) veritabanına eşitlenecek. |
+| Kendi toplama geçmişi | 10 Aralık 11:00 görüntüsü, 28 Eylül 15:39–10 Aralık 10:32. 145 turun 144'ü tamamlandı, biri yarıda kaldı; 52.497 sayfa sonucu var. 9 Aralık'ta pasife alınan 3 Hepsiburada sayfasıyla güncel katalog (355 etkin sayfa) Tur 144'te veritabanına eşitlendi. |
 | Fiyat boşlukları | 4 Kasım denetiminde, 3 Kasım'a kadar kapanmış 2.199 ürün-günün 1.796'sında fiyat, 310'unda yalnız stoksuz sonuç, 16'sında fiyat yerine hata, 77'sinde kontrol yok. ML için 22:00 başlangıç fiyatı 776, günlük minimum 463 ürün-günde bulunamadı. Son iki sayı farklı ölçümlerdir. |
 | Haftalık işletim ve yedek | 30 Kasım–6 Aralık'ta son 7 kapanmış günün 14/14 zaman dilimi tamamlandı (4 Aralık akşamı Tur 134'te 59 dk gecikme); 7 gölge görevi çıkış 0 verdi. 30 Kasım 22:00'den beri 38–48 Hepsiburada sayfası HTTP 404 verdi; canlı teşhiste kimliksiz 404 ve boş satıcı listesi görüldü, 6 Aralık keşfinde de görünmeyen 38 sayfa pasife alındı (`ops_health` kalanlarda 0 sürekli hata). 6 Aralık keşfi 21/48 tam sonuçla 4 sayfa ekledi; Tur 138 (`358/358`, çıkış 0) ve 6 Aralık yedeği (E: + OneDrive) doğrulandı. |
-| Otomatik testler | 6 Aralık'ta yerelde iki test rolüyle 2.980 test geçti, 1 test atlandı (Windows sembolik bağlantı oluşturamadığı için; CI'da Linux'ta çalışır). Web arayüzünde 81 Vitest testi (4 Aralık) geçti. Black, Flake8, belge denetimi ve 11 adımlı yapay Docker kabulü geçti. |
+| Otomatik testler | 10 Aralık'ta yerelde iki test rolüyle 2.983 test geçti, 1 test atlandı (Windows sembolik bağlantı oluşturamadığı için; CI'da Linux'ta çalışır). Web arayüzünde 81 Vitest testi (4 Aralık) geçti. Black, Flake8, belge denetimi ve 11 adımlı yapay Docker kabulü geçti. |
 | Docker gerçek paket kabulü | 10 Kasım 11:14 paketi. 57 dosya, 60 ürün, 85 tur, 29.447 sayfa sonucu, 22.595 Cimri satırı. Veri, şema ve dosya parmak izleri eşleşti. Salt okunur API rolü, grafikler, aktarım bildirimi ve kapalı tahmin doğrulandı. |
 
 Hepsiburada araması kısmi kalabilir. Katalog takip için doğrulanmış
