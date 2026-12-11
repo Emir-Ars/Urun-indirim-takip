@@ -34,33 +34,33 @@ export function RunsHistorySection({ runs }: RunsHistorySectionProps) {
 
   const option = useMemo<EChartsCoreOption>(() => {
     const isDark = theme === "dark";
-    const textColor = isDark ? "#cbd5e1" : "#334155";
+    const textColor = isDark ? "#d9d5cc" : "#3a3833";
     const splitLineColor = isDark
-      ? "rgba(148, 163, 184, 0.16)"
-      : "rgba(15, 23, 42, 0.08)";
-    const tooltipBg = isDark ? "#0f172a" : "#ffffff";
-    const tooltipBorder = isDark ? "#334155" : "#e2e8f0";
+      ? "rgba(161, 158, 149, 0.16)"
+      : "rgba(28, 27, 25, 0.08)";
+    const tooltipBg = isDark ? "#1d1d1b" : "#ffffff";
+    const tooltipBorder = isDark ? "#2e2d2a" : "#e2ddd3";
 
     const series: Array<Record<string, unknown>> = [
       {
         name: "Teklif",
         type: "bar",
         stack: "pages",
-        itemStyle: { color: "#16a34a" },
+        itemStyle: { color: isDark ? "#34d399" : "#059669" },
         data: chartData.offers,
       },
       {
         name: "Tükendi",
         type: "bar",
         stack: "pages",
-        itemStyle: { color: "#94a3b8" },
+        itemStyle: { color: isDark ? "#5c5a54" : "#a19e95" },
         data: chartData.soldOuts,
       },
       {
         name: "Hata",
         type: "bar",
         stack: "pages",
-        itemStyle: { color: "#dc2626" },
+        itemStyle: { color: isDark ? "#f87171" : "#b42318" },
         data: chartData.errors,
       },
     ];
@@ -70,7 +70,7 @@ export function RunsHistorySection({ runs }: RunsHistorySectionProps) {
         name: "Kontrolsüz",
         type: "bar",
         stack: "pages",
-        itemStyle: { color: "#f59e0b" },
+        itemStyle: { color: isDark ? "#fbbf24" : "#b45309" },
         data: chartData.unchecked,
       });
     }
@@ -136,7 +136,7 @@ export function RunsHistorySection({ runs }: RunsHistorySectionProps) {
     <Card className="space-y-5">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-semibold text-ink">
+          <h2 className="text-lg font-medium text-ink">
             Son {runs.length} Toplama Turu
           </h2>
           <p className="text-xs text-ink-muted">

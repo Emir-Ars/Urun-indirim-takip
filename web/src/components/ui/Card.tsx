@@ -7,9 +7,7 @@ export interface CardProps {
 
 export function Card({ children, className = "" }: CardProps) {
   return (
-    <section
-      className={`rounded-2xl border border-border-subtle bg-surface-elevated p-5 shadow-xs ${className}`.trim()}
-    >
+    <section className={`border-t border-ink/80 pt-5 pb-2 ${className}`.trim()}>
       {children}
     </section>
   );

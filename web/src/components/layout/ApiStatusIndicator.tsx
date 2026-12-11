@@ -19,21 +19,21 @@ export function ApiStatusIndicator() {
     status = {
       label: "API Canlı",
       tone: "success",
-      dotClass: "bg-emerald-500 dark:bg-emerald-400",
+      dotClass: "bg-positive",
       title: "Veritabanı, okuma rolü ve şema hazır (/health).",
     };
   } else if (health.isPending && livez.isPending) {
     status = {
       label: "Bağlanıyor…",
       tone: "neutral",
-      dotClass: "bg-slate-400 animate-pulse",
+      dotClass: "bg-ink-muted animate-pulse",
       title: "API sağlık durumu kontrol ediliyor.",
     };
   } else if (health.isError && livez.isSuccess && livez.data.alive) {
     status = {
       label: "Hazırlanıyor",
       tone: "warning",
-      dotClass: "bg-amber-500 dark:bg-amber-400",
+      dotClass: "bg-warning",
       title: `API süreci ayakta (/livez), veritabanı hazırlığı bekleniyor. ${health.error.message}`,
     };
   } else {
@@ -44,7 +44,7 @@ export function ApiStatusIndicator() {
     status = {
       label: "Bağlantı Yok",
       tone: "danger",
-      dotClass: "bg-rose-500 dark:bg-rose-400",
+      dotClass: "bg-danger",
       title: detail,
     };
   }

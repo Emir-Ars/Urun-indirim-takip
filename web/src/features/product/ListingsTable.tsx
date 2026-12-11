@@ -59,7 +59,7 @@ export function ListingsTable({
     <Card className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-semibold tracking-tight text-ink">
+          <h2 className="text-lg font-medium tracking-tight text-ink">
             Takip Edilen Sayfalar ve Satıcılar
           </h2>
           <p className="text-xs text-ink-muted tabular-nums">

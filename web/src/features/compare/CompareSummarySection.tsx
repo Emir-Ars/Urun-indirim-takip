@@ -33,7 +33,7 @@ export function CompareSummarySection({ items }: CompareSummarySectionProps) {
     <section className="space-y-4" aria-label="Yan yana özet karşılaştırma">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-semibold text-ink">
+          <h2 className="text-lg font-medium text-ink">
             Yan Yana Özet Karşılaştırma
           </h2>
           <p className="text-xs text-ink-muted">

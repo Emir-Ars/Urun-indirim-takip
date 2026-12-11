@@ -66,7 +66,7 @@ export function KpiStrip({ overview, isPending }: KpiStripProps) {
         <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
           <span>Veri Sağlığı & Tazelik</span>
           <AlertTriangle
-            className={`h-4 w-4 ${attentionCount > 0 ? "text-amber-500" : "text-emerald-500"}`}
+            className={`h-4 w-4 ${attentionCount > 0 ? "text-warning" : "text-positive"}`}
             aria-hidden="true"
           />
         </div>
@@ -94,9 +94,9 @@ export function KpiStrip({ overview, isPending }: KpiStripProps) {
                 const share = (leader.products / totalLeaders) * 100;
                 const barClass =
                   leader.platform === "trendyol"
-                    ? "bg-orange-500 dark:bg-orange-400"
+                    ? "bg-ty"
                     : leader.platform === "hepsiburada"
-                      ? "bg-sky-500 dark:bg-sky-400"
+                      ? "bg-hb"
                       : "bg-accent";
                 return (
                   <div key={leader.platform} className="space-y-1">
@@ -109,7 +109,7 @@ export function KpiStrip({ overview, isPending }: KpiStripProps) {
                         )
                       </span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-track">
                       <div
                         className={`h-full rounded-full ${barClass}`}
                         style={{ width: `${Math.max(4, Math.round(share))}%` }}

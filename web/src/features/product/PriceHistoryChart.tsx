@@ -59,15 +59,15 @@ export function PriceHistoryChart({
 
   const option: EChartsCoreOption = useMemo(() => {
     const isDark = theme === "dark";
-    const textColor = isDark ? "#94a3b8" : "#475569";
-    const gridColor = isDark ? "#1e293b" : "#e2e8f0";
-    const lineColor = isDark ? "#3b82f6" : "#1d4ed8";
-    const partialColor = isDark ? "#fbbf24" : "#d97706";
+    const textColor = isDark ? "#a19e95" : "#66625b";
+    const gridColor = isDark ? "#2e2d2a" : "#e2ddd3";
+    const lineColor = isDark ? "#34d399" : "#047857";
+    const partialColor = isDark ? "#fbbf24" : "#b45309";
     const lowColor = isDark ? "#34d399" : "#059669";
-    const highColor = isDark ? "#f87171" : "#dc2626";
-    const tooltipBg = isDark ? "#0f172a" : "#ffffff";
-    const tooltipBorder = isDark ? "#334155" : "#cbd5e1";
-    const tooltipText = isDark ? "#f1f5f9" : "#0f172a";
+    const highColor = isDark ? "#f87171" : "#b42318";
+    const tooltipBg = isDark ? "#1d1d1b" : "#ffffff";
+    const tooltipBorder = isDark ? "#2e2d2a" : "#e2ddd3";
+    const tooltipText = isDark ? "#f5f2eb" : "#1c1b19";
 
     const markLines: Array<Record<string, unknown>> = [];
     if (statistics.low_30d.value != null) {
@@ -210,7 +210,7 @@ export function PriceHistoryChart({
     <Card className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-ink">
+          <h2 className="flex items-center gap-2 text-lg font-medium tracking-tight text-ink">
             <LineChartIcon className="h-4 w-4 text-accent" aria-hidden="true" />
             <span>Kendi Fiyat Geçmişimiz</span>
           </h2>
@@ -235,7 +235,7 @@ export function PriceHistoryChart({
                 aria-pressed={days === item.days}
                 className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   days === item.days
-                    ? "bg-accent text-white"
+                    ? "bg-accent text-accent-ink"
                     : "text-ink-muted hover:text-ink"
                 }`}
               >

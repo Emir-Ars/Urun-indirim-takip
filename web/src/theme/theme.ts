@@ -19,15 +19,9 @@ export function resolveInitialTheme(): Theme {
       return saved;
     }
   } catch {
-    // Depolama kapalıysa sistem tercihine düşülür.
+    // Depolama kapalıysa açık temayla devam edilir.
   }
-  if (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-color-scheme: dark)").matches
-  ) {
-    return "dark";
-  }
+  // Varsayılan açık temadır; koyu tema yalnız kullanıcı seçerse açılır.
   return "light";
 }
 

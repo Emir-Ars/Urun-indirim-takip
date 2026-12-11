@@ -30,7 +30,7 @@ export function PredictionCard({
     <Card className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-0.5">
-          <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-ink">
+          <h2 className="flex items-center gap-2 text-lg font-medium tracking-tight text-ink">
             <BrainCircuit className="h-4 w-4 text-accent" aria-hidden="true" />
             <span>7 Günlük İndirim Tahmini</span>
           </h2>
@@ -51,7 +51,7 @@ export function PredictionCard({
         <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900/70 dark:bg-amber-950/30">
           <div className="flex items-start gap-2.5">
             <ShieldAlert
-              className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400"
+              className="mt-0.5 h-4 w-4 shrink-0 text-warning-fg"
               aria-hidden="true"
             />
             <div className="space-y-1 text-xs">

@@ -20,7 +20,7 @@ const HISTORY_DAY_OPTIONS = [
   { label: "Tümü", value: 366 },
 ] as const;
 
-const SERIES_COLORS = ["#2563eb", "#059669", "#d97706", "#db2777"] as const;
+const SERIES_COLORS = ["#047857", "#0284c7", "#b45309", "#b42318"] as const;
 
 export interface CompareChartProps {
   items: readonly ProductResponse[];
@@ -51,12 +51,12 @@ export function CompareChart({
 
   const option = useMemo<EChartsCoreOption>(() => {
     const isDark = theme === "dark";
-    const textColor = isDark ? "#cbd5e1" : "#334155";
+    const textColor = isDark ? "#d9d5cc" : "#3a3833";
     const splitLineColor = isDark
-      ? "rgba(148, 163, 184, 0.16)"
-      : "rgba(15, 23, 42, 0.08)";
-    const tooltipBg = isDark ? "#0f172a" : "#ffffff";
-    const tooltipBorder = isDark ? "#334155" : "#e2e8f0";
+      ? "rgba(161, 158, 149, 0.16)"
+      : "rgba(28, 27, 25, 0.08)";
+    const tooltipBg = isDark ? "#1d1d1b" : "#ffffff";
+    const tooltipBorder = isDark ? "#2e2d2a" : "#e2ddd3";
 
     const seriesByName = new Map(
       seriesList.map((series) => [series.name, series]),
@@ -173,7 +173,7 @@ export function CompareChart({
     <Card className="space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h2 className="text-base font-semibold text-ink">
+          <h2 className="text-lg font-medium text-ink">
             Çoklu Fiyat Geçmişi Karşılaştırması
           </h2>
           <p className="text-xs text-ink-muted">
@@ -196,7 +196,7 @@ export function CompareChart({
               aria-pressed={!normalized}
               className={`rounded-lg px-2.5 py-1 font-medium transition ${
                 !normalized
-                  ? "bg-accent text-white"
+                  ? "bg-accent text-accent-ink"
                   : "text-ink-muted hover:text-ink"
               }`}
             >
@@ -208,7 +208,7 @@ export function CompareChart({
               aria-pressed={normalized}
               className={`rounded-lg px-2.5 py-1 font-medium transition ${
                 normalized
-                  ? "bg-accent text-white"
+                  ? "bg-accent text-accent-ink"
                   : "text-ink-muted hover:text-ink"
               }`}
             >

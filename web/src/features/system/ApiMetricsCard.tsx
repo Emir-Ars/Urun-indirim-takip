@@ -36,7 +36,7 @@ export function ApiMetricsCard({ metrics, lastTrace }: ApiMetricsCardProps) {
         <div className="flex items-center gap-2">
           <Gauge className="h-4 w-4 text-accent" aria-hidden="true" />
           <div>
-            <h2 className="text-base font-semibold text-ink">
+            <h2 className="text-lg font-medium text-ink">
               Canlı API Performansı (/api/v1/metrics)
             </h2>
             <p className="text-xs text-ink-muted">

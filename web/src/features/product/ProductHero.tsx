@@ -110,7 +110,7 @@ export function ProductHero({
           <p className="text-xs font-medium tracking-wide text-ink-muted">
             {product.brand} · {product.storage_gb} GB
           </p>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+          <h1 className="mt-0.5 text-3xl font-medium tracking-tight text-ink sm:text-4xl">
             {title}
           </h1>
         </div>
@@ -284,7 +284,7 @@ export function ProductHero({
             target="_blank"
             rel="noopener noreferrer"
             title={describeOfferLink(bestOffer)}
-            className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
           >
             <span>Satıcıya Git</span>
             <ExternalLink className="h-4 w-4" aria-hidden="true" />

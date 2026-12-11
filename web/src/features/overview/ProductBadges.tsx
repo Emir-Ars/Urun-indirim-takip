@@ -35,14 +35,14 @@ export function PlatformBadge({
   const key = (platform ?? "").toLowerCase();
   const classes =
     key === "trendyol"
-      ? "border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-900/80 dark:bg-orange-950/50 dark:text-orange-300"
+      ? "border-ty/22 bg-ty/10 text-ty-fg dark:border-ty/28 dark:bg-ty/14"
       : key === "hepsiburada"
-        ? "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900/80 dark:bg-sky-950/50 dark:text-sky-300"
-        : "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200";
+        ? "border-hb/22 bg-hb/10 text-hb-fg dark:border-hb/28 dark:bg-hb/14"
+        : "border-ink-muted/22 bg-ink-muted/10 text-ink-muted dark:border-ink-muted/28 dark:bg-ink-muted/14";
 
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${classes}`}
+      className={`inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium ${classes}`}
     >
       {platformName}
     </span>
@@ -124,10 +124,10 @@ export function NearLowIndicator({
     Math.min(100, Math.round(100 - Math.max(0, abovePct) * 4)),
   );
   const barTone = isAtLow
-    ? "bg-emerald-500 dark:bg-emerald-400"
+    ? "bg-positive"
     : abovePct <= 3
-      ? "bg-blue-500 dark:bg-blue-400"
-      : "bg-slate-400 dark:bg-slate-500";
+      ? "bg-positive/55"
+      : "bg-ink-muted/45";
 
   return (
     <div
@@ -137,9 +137,7 @@ export function NearLowIndicator({
       <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
         <span
           className={
-            isAtLow
-              ? "font-semibold text-emerald-700 dark:text-emerald-300"
-              : "font-medium text-ink"
+            isAtLow ? "font-semibold text-positive-fg" : "font-medium text-ink"
           }
         >
           {isAtLow
@@ -150,7 +148,7 @@ export function NearLowIndicator({
       </div>
       <div
         aria-hidden="true"
-        className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-track"
       >
         <div
           className={`h-full rounded-full transition-all ${barTone}`}
