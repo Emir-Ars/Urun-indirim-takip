@@ -59,15 +59,15 @@ export function PriceHistoryChart({
 
   const option: EChartsCoreOption = useMemo(() => {
     const isDark = theme === "dark";
-    const textColor = isDark ? "#a3ab9f" : "#5e6a62";
-    const gridColor = isDark ? "#2e3531" : "#e4e1d8";
-    const lineColor = isDark ? "#a3b18a" : "#3a5a40";
-    const partialColor = isDark ? "#e0b35a" : "#b07d2a";
-    const lowColor = isDark ? "#a3b18a" : "#588157";
-    const highColor = isDark ? "#e08a72" : "#a8452e";
-    const tooltipBg = isDark ? "#1d2220" : "#ffffff";
-    const tooltipBorder = isDark ? "#2e3531" : "#dad7cd";
-    const tooltipText = isDark ? "#e9e7e0" : "#1f2a24";
+    const textColor = isDark ? "#a19e95" : "#66625b";
+    const gridColor = isDark ? "#2e2d2a" : "#e2ddd3";
+    const lineColor = isDark ? "#34d399" : "#047857";
+    const partialColor = isDark ? "#fbbf24" : "#b45309";
+    const lowColor = isDark ? "#34d399" : "#059669";
+    const highColor = isDark ? "#f87171" : "#b42318";
+    const tooltipBg = isDark ? "#1d1d1b" : "#ffffff";
+    const tooltipBorder = isDark ? "#2e2d2a" : "#e2ddd3";
+    const tooltipText = isDark ? "#f5f2eb" : "#1c1b19";
 
     const markLines: Array<Record<string, unknown>> = [];
     if (statistics.low_30d.value != null) {

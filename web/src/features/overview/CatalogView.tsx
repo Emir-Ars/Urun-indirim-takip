@@ -57,7 +57,7 @@ function FreshnessCell({ item }: { item: ProductSummaryItem }) {
         </span>
         {item.partial ? (
           <span
-            className="text-amber-700 dark:text-amber-400"
+            className="text-warning-fg"
             title="Son turda planlanan tüm sayfalar cevaplanmadı."
           >
             · Kısmi

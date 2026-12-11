@@ -34,33 +34,33 @@ export function RunsHistorySection({ runs }: RunsHistorySectionProps) {
 
   const option = useMemo<EChartsCoreOption>(() => {
     const isDark = theme === "dark";
-    const textColor = isDark ? "#c9cdc4" : "#3d4842";
+    const textColor = isDark ? "#d9d5cc" : "#3a3833";
     const splitLineColor = isDark
-      ? "rgba(163, 171, 159, 0.16)"
-      : "rgba(31, 42, 36, 0.08)";
-    const tooltipBg = isDark ? "#1d2220" : "#ffffff";
-    const tooltipBorder = isDark ? "#2e3531" : "#dad7cd";
+      ? "rgba(161, 158, 149, 0.16)"
+      : "rgba(28, 27, 25, 0.08)";
+    const tooltipBg = isDark ? "#1d1d1b" : "#ffffff";
+    const tooltipBorder = isDark ? "#2e2d2a" : "#e2ddd3";
 
     const series: Array<Record<string, unknown>> = [
       {
         name: "Teklif",
         type: "bar",
         stack: "pages",
-        itemStyle: { color: "#588157" },
+        itemStyle: { color: isDark ? "#34d399" : "#059669" },
         data: chartData.offers,
       },
       {
         name: "Tükendi",
         type: "bar",
         stack: "pages",
-        itemStyle: { color: "#a9a59a" },
+        itemStyle: { color: isDark ? "#5c5a54" : "#a19e95" },
         data: chartData.soldOuts,
       },
       {
         name: "Hata",
         type: "bar",
         stack: "pages",
-        itemStyle: { color: "#a8452e" },
+        itemStyle: { color: isDark ? "#f87171" : "#b42318" },
         data: chartData.errors,
       },
     ];
@@ -70,7 +70,7 @@ export function RunsHistorySection({ runs }: RunsHistorySectionProps) {
         name: "Kontrolsüz",
         type: "bar",
         stack: "pages",
-        itemStyle: { color: "#c99a3e" },
+        itemStyle: { color: isDark ? "#fbbf24" : "#b45309" },
         data: chartData.unchecked,
       });
     }

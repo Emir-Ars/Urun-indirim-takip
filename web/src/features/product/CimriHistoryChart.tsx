@@ -56,12 +56,12 @@ export function CimriHistoryChart({
 
   const option: EChartsCoreOption = useMemo(() => {
     const isDark = theme === "dark";
-    const textColor = isDark ? "#a3ab9f" : "#5e6a62";
-    const gridColor = isDark ? "#2e3531" : "#e4e1d8";
-    const lineColor = isDark ? "#8fb0cf" : "#5b7a99";
-    const tooltipBg = isDark ? "#1d2220" : "#ffffff";
-    const tooltipBorder = isDark ? "#2e3531" : "#dad7cd";
-    const tooltipText = isDark ? "#e9e7e0" : "#1f2a24";
+    const textColor = isDark ? "#a19e95" : "#66625b";
+    const gridColor = isDark ? "#2e2d2a" : "#e2ddd3";
+    const lineColor = isDark ? "#38bdf8" : "#0284c7";
+    const tooltipBg = isDark ? "#1d1d1b" : "#ffffff";
+    const tooltipBorder = isDark ? "#2e2d2a" : "#e2ddd3";
+    const tooltipText = isDark ? "#f5f2eb" : "#1c1b19";
 
     return {
       animation: false,

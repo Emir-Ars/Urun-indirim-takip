@@ -22,7 +22,7 @@ function navLinkClass({ isActive }: { isActive: boolean }): string {
   const base =
     "inline-flex items-center gap-1.5 border-b-2 px-1 py-1.5 text-sm font-medium transition-colors";
   return isActive
-    ? `${base} border-accent text-ink`
+    ? `${base} border-ink text-ink`
     : `${base} border-transparent text-ink-muted hover:text-ink`;
 }
 
@@ -75,7 +75,7 @@ export function AppShell() {
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Hızlı telefon ara (Ctrl+K)"
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-subtle bg-surface-muted px-2.5 text-xs font-medium text-ink-muted transition-colors hover:border-ink-muted/40 hover:text-ink"
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Telefon ara</span>

@@ -20,7 +20,7 @@ const HISTORY_DAY_OPTIONS = [
   { label: "Tümü", value: 366 },
 ] as const;
 
-const SERIES_COLORS = ["#3a5a40", "#5b7a99", "#b07d2a", "#a8452e"] as const;
+const SERIES_COLORS = ["#047857", "#0284c7", "#b45309", "#b42318"] as const;
 
 export interface CompareChartProps {
   items: readonly ProductResponse[];
@@ -51,12 +51,12 @@ export function CompareChart({
 
   const option = useMemo<EChartsCoreOption>(() => {
     const isDark = theme === "dark";
-    const textColor = isDark ? "#c9cdc4" : "#3d4842";
+    const textColor = isDark ? "#d9d5cc" : "#3a3833";
     const splitLineColor = isDark
-      ? "rgba(163, 171, 159, 0.16)"
-      : "rgba(31, 42, 36, 0.08)";
-    const tooltipBg = isDark ? "#1d2220" : "#ffffff";
-    const tooltipBorder = isDark ? "#2e3531" : "#dad7cd";
+      ? "rgba(161, 158, 149, 0.16)"
+      : "rgba(28, 27, 25, 0.08)";
+    const tooltipBg = isDark ? "#1d1d1b" : "#ffffff";
+    const tooltipBorder = isDark ? "#2e2d2a" : "#e2ddd3";
 
     const seriesByName = new Map(
       seriesList.map((series) => [series.name, series]),

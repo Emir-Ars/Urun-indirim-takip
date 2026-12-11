@@ -111,7 +111,7 @@ export function PlatformComparisonCard({
                     {best.seller_rating != null ? (
                       <span className="inline-flex items-center gap-1 tabular-nums">
                         <Star
-                          className="h-3 w-3 text-amber-500"
+                          className="h-3 w-3 text-warning"
                           aria-hidden="true"
                         />
                         {formatRating(

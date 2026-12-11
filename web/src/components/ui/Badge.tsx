@@ -10,15 +10,17 @@ export interface BadgeProps {
 }
 
 const TONE_CLASSES: Readonly<Record<BadgeTone, string>> = {
+  // Rozet zemini yazı renginin şeffaf tonudur: açıkta %10 zemin ve %22
+  // kenarlık, koyuda %14 zemin ve %28 kenarlık.
   neutral:
-    "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200",
-  info: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800/80 dark:bg-blue-950/60 dark:text-blue-300",
+    "border-ink-muted/22 bg-ink-muted/10 text-ink-muted dark:border-ink-muted/28 dark:bg-ink-muted/14",
+  info: "border-hb/22 bg-hb/10 text-hb-fg dark:border-hb/28 dark:bg-hb/14",
   success:
-    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300",
+    "border-positive/22 bg-positive/10 text-positive-fg dark:border-positive/28 dark:bg-positive/14",
   warning:
-    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-300",
+    "border-warning/22 bg-warning/10 text-warning-fg dark:border-warning/28 dark:bg-warning/14",
   danger:
-    "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-300",
+    "border-danger/22 bg-danger/10 text-danger-fg dark:border-danger/28 dark:bg-danger/14",
 };
 
 export function Badge({
