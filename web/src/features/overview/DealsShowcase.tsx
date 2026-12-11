@@ -125,7 +125,7 @@ export function DealsShowcase({ overview, isPending }: DealsShowcaseProps) {
       <Card className="space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-ink">
+            <h2 className="flex items-center gap-2 text-lg font-medium tracking-tight text-ink">
               <Flame
                 className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
                 aria-hidden="true"
@@ -157,7 +157,7 @@ export function DealsShowcase({ overview, isPending }: DealsShowcaseProps) {
       <Card className="space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-ink">
+            <h2 className="flex items-center gap-2 text-lg font-medium tracking-tight text-ink">
               <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
               <span>30 Günlük Dibe En Yakınlar</span>
             </h2>

@@ -2,7 +2,16 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Tailwind'in hazır renk skalaları burada projenin paletine çekilir. Böylece
+ * bileşenlerdeki emerald/rose/amber gibi durum renkleri ve platform renkleri
+ * tek yerden, sayfa sayfa dolaşmadan aynı paleti kullanır.
+ */
 @theme {
+  --font-serif:
+    "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia,
+    serif;
+
   --color-surface: var(--surface);
   --color-surface-elevated: var(--surface-elevated);
   --color-surface-muted: var(--surface-muted);
@@ -11,30 +20,122 @@
   --color-ink-muted: var(--ink-muted);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+
+  /* Başarı ve düşüş: orman yeşilleri. */
+  --color-emerald-50: #eef2ea;
+  --color-emerald-100: #dfe7d8;
+  --color-emerald-200: #c6d3b9;
+  --color-emerald-300: #a3b18a;
+  --color-emerald-400: #8fae8d;
+  --color-emerald-500: #588157;
+  --color-emerald-600: #4a6f49;
+  --color-emerald-700: #3a5a40;
+  --color-emerald-800: #2f4a35;
+  --color-emerald-900: #26392b;
+  --color-emerald-950: #17231a;
+
+  /* Hata ve artış: kiremit. */
+  --color-rose-50: #f8ede8;
+  --color-rose-100: #f1dbd2;
+  --color-rose-200: #e6bfb0;
+  --color-rose-300: #e09a7a;
+  --color-rose-400: #d4876c;
+  --color-rose-500: #b5604a;
+  --color-rose-600: #a8452e;
+  --color-rose-700: #8c3a27;
+  --color-rose-800: #713022;
+  --color-rose-900: #5a271c;
+  --color-rose-950: #331610;
+
+  /* Uyarı ve tükendi: toprak sarısı. */
+  --color-amber-50: #f8f3e4;
+  --color-amber-100: #f0e6c8;
+  --color-amber-200: #e4d4a2;
+  --color-amber-300: #d6be78;
+  --color-amber-400: #c7a656;
+  --color-amber-500: #b08c3e;
+  --color-amber-600: #94732f;
+  --color-amber-700: #775c27;
+  --color-amber-800: #5f4a22;
+  --color-amber-900: #4c3c1d;
+  --color-amber-950: #2a210f;
+
+  /* Nötr: yeşile çalan sıcak gri. */
+  --color-slate-50: #f7f6f2;
+  --color-slate-100: #efede6;
+  --color-slate-200: #e2dfd5;
+  --color-slate-300: #cfccc0;
+  --color-slate-400: #a8aa9e;
+  --color-slate-500: #7d8279;
+  --color-slate-600: #5e6a62;
+  --color-slate-700: #46504a;
+  --color-slate-800: #2e3531;
+  --color-slate-900: #1f2a24;
+  --color-slate-950: #151917;
+
+  /* Bilgi ve Hepsiburada: sönük mavi. */
+  --color-blue-50: #eef2f6;
+  --color-blue-100: #dde5ee;
+  --color-blue-200: #bfcddc;
+  --color-blue-300: #9bb1c7;
+  --color-blue-400: #8fb0cf;
+  --color-blue-500: #5b7a99;
+  --color-blue-600: #4b6683;
+  --color-blue-700: #3e546c;
+  --color-blue-800: #334558;
+  --color-blue-900: #2a3848;
+  --color-blue-950: #1a2330;
+  --color-sky-50: #eef2f6;
+  --color-sky-100: #dde5ee;
+  --color-sky-200: #bfcddc;
+  --color-sky-300: #9bb1c7;
+  --color-sky-400: #8fb0cf;
+  --color-sky-500: #5b7a99;
+  --color-sky-600: #4b6683;
+  --color-sky-700: #3e546c;
+  --color-sky-800: #334558;
+  --color-sky-900: #2a3848;
+  --color-sky-950: #1a2330;
+
+  /* Trendyol: sönük turuncu. */
+  --color-orange-50: #fbf1e8;
+  --color-orange-100: #f6e1cf;
+  --color-orange-200: #eec5a3;
+  --color-orange-300: #e3a473;
+  --color-orange-400: #e0975a;
+  --color-orange-500: #c8742f;
+  --color-orange-600: #a95f25;
+  --color-orange-700: #874b1f;
+  --color-orange-800: #6c3d1b;
+  --color-orange-900: #573218;
+  --color-orange-950: #2f1a0c;
 }
 
 :root {
   color-scheme: light;
-  --surface: #f8fafc;
+  --surface: #f5f3ee;
   --surface-elevated: #ffffff;
-  --surface-muted: #f1f5f9;
-  --border-subtle: #e2e8f0;
-  --ink: #0f172a;
-  --ink-muted: #475569;
-  --accent: #1d4ed8;
-  --accent-soft: #eff6ff;
+  --surface-muted: #ecebe4;
+  --border-subtle: #dad7cd;
+  --ink: #1f2a24;
+  --ink-muted: #5e6a62;
+  --accent: #3a5a40;
+  --accent-soft: #e6ece3;
+  --accent-ink: #ffffff;
 }
 
 .dark {
   color-scheme: dark;
-  --surface: #0b1120;
-  --surface-elevated: #111827;
-  --surface-muted: #1e293b;
-  --border-subtle: #1e293b;
-  --ink: #f1f5f9;
-  --ink-muted: #94a3b8;
-  --accent: #3b82f6;
-  --accent-soft: #172554;
+  --surface: #151917;
+  --surface-elevated: #1d2220;
+  --surface-muted: #232926;
+  --border-subtle: #2e3531;
+  --ink: #e9e7e0;
+  --ink-muted: #a3ab9f;
+  --accent: #a3b18a;
+  --accent-soft: #26322b;
+  --accent-ink: #151917;
 }
 
 @layer base {
@@ -43,15 +144,18 @@
     background-color: var(--surface);
     color: var(--ink);
     font-family:
-      "Inter",
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      Roboto,
-      sans-serif;
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+      Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Sayfa ve bölüm başlıkları serif; arayüzün geri kalanı sistem yazısı. */
+  h1,
+  h2 {
+    font-family: var(--font-serif);
+    font-weight: 500;
+    letter-spacing: -0.01em;
   }
 
   :focus-visible {

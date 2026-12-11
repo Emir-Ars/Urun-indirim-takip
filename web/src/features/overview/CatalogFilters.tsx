@@ -92,7 +92,7 @@ export function CatalogFilters({
     <Card className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-0.5">
-          <h2 className="text-base font-semibold tracking-tight text-ink">
+          <h2 className="text-lg font-medium tracking-tight text-ink">
             Telefon Kataloğu
           </h2>
           <p className="text-xs text-ink-muted tabular-nums">
@@ -155,7 +155,7 @@ export function CatalogFilters({
             type="button"
             onClick={onExportCsv}
             disabled={!canExportCsv}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-xs font-medium text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             <span>CSV İndir</span>

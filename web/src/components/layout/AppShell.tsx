@@ -3,7 +3,6 @@ import {
   GitCompareArrows,
   LayoutDashboard,
   Search,
-  Smartphone,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router";
@@ -21,10 +20,10 @@ const NAV_ITEMS = [
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
   const base =
-    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors";
+    "inline-flex items-center gap-1.5 border-b-2 px-1 py-1.5 text-sm font-medium transition-colors";
   return isActive
-    ? `${base} bg-accent-soft text-accent`
-    : `${base} text-ink-muted hover:bg-surface-muted hover:text-ink`;
+    ? `${base} border-accent text-ink`
+    : `${base} border-transparent text-ink-muted hover:text-ink`;
 }
 
 export function AppShell() {
@@ -43,22 +42,19 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen flex-col bg-surface text-ink">
-      <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface-elevated/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-6">
             <Link
               to="/"
-              className="flex items-center gap-2.5 text-base font-semibold tracking-tight text-ink"
+              className="font-serif text-lg font-medium tracking-tight text-ink"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-white shadow-xs">
-                <Smartphone className="h-4 w-4" aria-hidden="true" />
-              </span>
               <span>Telefon Fiyat Takibi</span>
             </Link>
 
             <nav
               aria-label="Ana gezinme"
-              className="hidden items-center gap-1 md:flex"
+              className="hidden items-center gap-5 md:flex"
             >
               {NAV_ITEMS.map(({ to, label, icon: Icon, ...rest }) => (
                 <NavLink
@@ -95,7 +91,7 @@ export function AppShell() {
 
         <nav
           aria-label="Mobil gezinme"
-          className="flex items-center gap-1 overflow-x-auto border-t border-border-subtle px-4 py-2 md:hidden"
+          className="flex items-center gap-5 overflow-x-auto border-t border-border-subtle px-4 py-2 md:hidden"
         >
           {NAV_ITEMS.map(({ to, label, icon: Icon, ...rest }) => (
             <NavLink

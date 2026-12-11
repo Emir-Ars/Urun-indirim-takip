@@ -56,12 +56,12 @@ export function CimriHistoryChart({
 
   const option: EChartsCoreOption = useMemo(() => {
     const isDark = theme === "dark";
-    const textColor = isDark ? "#94a3b8" : "#475569";
-    const gridColor = isDark ? "#1e293b" : "#e2e8f0";
-    const lineColor = isDark ? "#a78bfa" : "#7c3aed";
-    const tooltipBg = isDark ? "#0f172a" : "#ffffff";
-    const tooltipBorder = isDark ? "#334155" : "#cbd5e1";
-    const tooltipText = isDark ? "#f1f5f9" : "#0f172a";
+    const textColor = isDark ? "#a3ab9f" : "#5e6a62";
+    const gridColor = isDark ? "#2e3531" : "#e4e1d8";
+    const lineColor = isDark ? "#8fb0cf" : "#5b7a99";
+    const tooltipBg = isDark ? "#1d2220" : "#ffffff";
+    const tooltipBorder = isDark ? "#2e3531" : "#dad7cd";
+    const tooltipText = isDark ? "#e9e7e0" : "#1f2a24";
 
     return {
       animation: false,
@@ -152,7 +152,7 @@ export function CimriHistoryChart({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-ink">
+            <h2 className="flex items-center gap-2 text-lg font-medium tracking-tight text-ink">
               <History
                 className="h-4 w-4 text-violet-600 dark:text-violet-400"
                 aria-hidden="true"
@@ -182,7 +182,7 @@ export function CimriHistoryChart({
                 aria-pressed={days === item.days}
                 className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   days === item.days
-                    ? "bg-accent text-white"
+                    ? "bg-accent text-accent-ink"
                     : "text-ink-muted hover:text-ink"
                 }`}
               >

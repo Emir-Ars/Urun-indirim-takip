@@ -69,7 +69,7 @@ export function CompareTray({ items, onRemove, onClear }: CompareTrayProps) {
           {canCompare ? (
             <Link
               to={compareHref}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90"
             >
               <span>
                 Karşılaştır ({items.length}/{MAX_COMPARE_ITEMS})

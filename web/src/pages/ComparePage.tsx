@@ -106,7 +106,7 @@ export function ComparePage() {
           <p className="text-xs font-medium tracking-wide text-accent uppercase">
             Karşılaştırma Stüdyosu
           </p>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">
+          <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-4xl">
             Telefonları Yan Yana Karşılaştır
           </h1>
           <p className="mt-1 text-sm text-ink-muted">
@@ -152,7 +152,7 @@ export function ComparePage() {
             <GitCompareArrows className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="max-w-md space-y-1">
-            <h2 className="text-base font-semibold text-ink">
+            <h2 className="text-lg font-medium text-ink">
               Karşılaştırma için en az {MIN_COMPARE_ITEMS} telefon seçin
             </h2>
             <p className="text-sm text-ink-muted">

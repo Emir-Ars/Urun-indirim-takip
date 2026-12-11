@@ -120,7 +120,7 @@ export function OverviewPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+        <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-4xl">
           Piyasa Nabzı ve Katalog
         </h1>
         <p className="text-sm text-ink-muted">

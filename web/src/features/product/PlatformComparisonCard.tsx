@@ -25,7 +25,7 @@ export function PlatformComparisonCard({
   return (
     <Card className="flex flex-col justify-between gap-4">
       <div className="space-y-1">
-        <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-ink">
+        <h2 className="flex items-center gap-2 text-lg font-medium tracking-tight text-ink">
           <Scale className="h-4 w-4 text-accent" aria-hidden="true" />
           <span>Platform Karşılaştırması</span>
         </h2>

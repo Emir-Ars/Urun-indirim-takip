@@ -50,7 +50,7 @@ export function SystemPage() {
           <p className="text-xs font-medium tracking-wide text-accent uppercase">
             İşletim ve Gözlemlenebilirlik
           </p>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">
+          <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-4xl">
             Sistem ve API Sağlığı
           </h1>
           <p className="mt-1 text-sm text-ink-muted">
