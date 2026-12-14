@@ -174,7 +174,7 @@ Kullanıcı proje kökünde `.venv\Scripts\python.exe tools\<araç>.py`
 | Araç | Sorumluluk |
 |---|---|
 | `live_scraper_check.py` | Ürün ön eki ve `--listing-id` kesişimindeki etkin sayfaları kontrol eder. `--list` kimlik, ürün numarası ve adresi ağsız listeler. Eşleşme yoksa 2, canlı kontrolde kilit meşgulse 3. Sayfa ve adaptör hataları sonuç JSON'unda `errors` alanına yazılır. |
-| `ops_health.py` | API okuma rolüyle zamanlanmış turları, katalog kapsamını, son keşfi ve yerel görev loglarını Markdown ve JSON olarak özetler. |
+| `ops_health.py` | API okuma rolüyle zamanlanmış turları, sürekli hata veren etkin sayfaları, katalog kapsamını, son keşfi ve yerel görev loglarını Markdown ve JSON olarak özetler. |
 | `ml_model_card.py`, `ml_shadow_health.py` | Dondurulmuş R2 modelinin kartı ve birikimli gölge raporlarının tarih sıralı karşılaştırması. Her araç Markdown ve SVG üretir. |
 | `live_discovery_check.py` | Kataloğa yazmadan `data/discovery_report.json` üretir. `--trace` kararları, `--save-responses KLASOR` tek hedefin ham kanıtını yazar. |
 | `ui_preview.py`, `api_ui_check.py` | Ağsız ekran ve bağımsız SQL–API denetimi |
@@ -198,8 +198,16 @@ Proje kökünden her çalışma için yeni bir çıktı klasörü seçin.
 Son N tamamlanmış çevrimiçi zamanlanmış turun her birinde HTTP 404, kimlik,
 ayrıştırma, geçersiz alan adı veya engelleme hatası alan etkin sayfalar listelenir.
 Çevrimiçi sayılmak için turda en az bir teklif, stoksuz sonuç veya
-HTTP/kimlik/ayrıştırma/engelleme hatası bulunmalıdır. Son keşifte görülmeme
-bilgisi ek bağlamdır. Yeterli sayıda çevrimiçi tur yoksa rapor inceleme ister.
+HTTP/kimlik/ayrıştırma/engelleme hatası bulunmalıdır; yalnız `network` alan tur
+seriyi bozmaz, sayfanın teklif/stoksuz ya da başka hata aldığı tur bozar. Her
+uyarıda ürün (`product_key`, ad), kesintisiz serinin ilk turu
+(`first_failed_run_id`, `first_failed_at`), ardışık tur sayısı
+(`consecutive_runs`, N ile kesilmez), son N turun hata kodları ve ürünün son
+çevrimiçi turda teklif/stoksuz veren etkin sayfa sayısı
+(`remaining_healthy_listings`) yazılır; 0 ise rapor "ürün okunamıyor" der
+(`product_unreadable`). Sorgu `app/database/runs.py`
+`find_persistent_listing_alerts` ile tur sonu uyarısıyla ortaktır; otomatik
+pasife alma yoktur. Son keşifte görülmeme bilgisi ek bağlamdır. Yeterli sayıda çevrimiçi tur yoksa rapor inceleme ister.
 Alarmdaki kimliği önce `--list --listing-id KİMLİK` ile doğrulayın. Canlı
 kontrol için görev saatleri dışında aynı komutu `--list` seçeneğini kaldırarak
 çalıştırın ve sonuçtaki `errors` ile `production_result` alanlarına bakın.
@@ -891,6 +899,17 @@ kaydını kapatır. İkinci kapanış reddedilir. `--scheduled` tetikleyicisi
 | 2 | Tamamlandı, sayfa hatası var |
 | 3 | Kilit meşgul |
 | 130 | Ctrl+C |
+
+#### Tur sonu sürekli hata uyarısı
+
+Zamanlanmış tur tamamlanır ve en az bir sayfa hata verirse, özet okunduktan
+sonra salt okunur bir işlemde
+[sağlık raporundaki kural](#haftalık-sağlık-raporlarını-okuma) sabit 3
+çevrimiçi turla uygulanır. Bulunan sayfalar özetin sonunda tek `UYARI:`
+satırıdır: sayfa ve etkilenen ürün sayısı, "ürün okunamıyor" sayısı ve en çok
+5 sayfa (`product_key`, ardışık tur). Uyarı yoksa satır yazılmaz. Sorgu hatası
+tek satır not bırakır; tur `completed` kalır, çıkış kodu değişmez. Elle tur
+uyarı aramaz.
 
 #### Kapanış sonrası hatalar
 

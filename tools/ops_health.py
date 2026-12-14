@@ -10,9 +10,10 @@ from pathlib import Path
 
 import psycopg
 
-from app.collection.service import plan_listings
+from app.collection.service import active_listing_products, plan_listings
 from app.console import utf8_output
 from app.contracts import Catalog, DiscoveryReport
+from app.database.runs import find_persistent_listing_alerts, online_scheduled_runs
 from app.ml.series import ISTANBUL, scheduled_slot
 from app.settings import Settings
 
@@ -23,7 +24,7 @@ from tools.api_ui_check import CheckError, configured_url, validate_reader  # no
 from tools.health_report import write_report  # noqa: E402
 
 
-def read_runs(now, count):
+def read_runs(now, count, active):
     start = datetime.combine(now.date() - timedelta(days=14), time(10), ISTANBUL)
     with psycopg.connect(
         configured_url(),
@@ -44,27 +45,10 @@ def read_runs(now, count):
             (start, now),
         ).fetchall()
         online = [
-            row[0]
-            for row in conn.execute(
-                """SELECT r.run_id FROM public.collection_runs r
-               WHERE r.trigger = 'scheduled' AND r.status = 'completed'
-                 AND r.finished_at <= %s AND EXISTS (
-                    SELECT 1 FROM public.listing_checks c WHERE c.run_id = r.run_id
-                    AND (c.outcome IN ('offer','sold_out') OR c.error_code IN
-                         ('http_error','identity','parse','blocked')))
-               ORDER BY r.started_at DESC, r.run_id DESC LIMIT %s""",
-                (now, count),
-            )
+            run_id for run_id, _ in online_scheduled_runs(conn, now=now, limit=count)
         ]
-        failures = conn.execute(
-            """SELECT listing_id, run_id, error_code FROM public.listing_checks
-               WHERE run_id = ANY(%s) AND outcome = 'error' AND
-               (error_code IN ('identity','parse','invalid_host','blocked') OR
-                (error_code = 'http_error' AND error_message ~ 'HTTP 404([^0-9]|$)'))
-               ORDER BY listing_id, run_id""",
-            (online,),
-        ).fetchall()
-    return runs, online, failures
+        alerts = find_persistent_listing_alerts(conn, active, threshold=count, now=now)
+    return runs, online, alerts
 
 
 def window_health(runs, today, days):
@@ -137,7 +121,6 @@ def file_health(settings, today):
 def build(settings, now, count):
     catalog = Catalog.model_validate_json(settings.catalog_path.read_bytes())
     listings = plan_listings(catalog)
-    active = {item.listing_id for item in listings}
     covered = {item.product_id for item in listings}
     empty = [
         p.product_key
@@ -145,21 +128,24 @@ def build(settings, now, count):
         if p.active and p.product_id not in covered
     ]
     files, unseen = file_health(settings, now.date())
-    runs, online, failures = read_runs(now, count)
-    errors = defaultdict(dict)
-    for listing, run_id, code in failures:
-        if listing in active:
-            errors[listing][run_id] = code
+    runs, online, alerts = read_runs(now, count, active_listing_products(catalog))
     alarms = [
         dict(
-            listing_id=listing,
-            errors=[by_run[r] for r in online],
+            listing_id=a.listing_id,
+            errors=list(a.errors),
             retained_unobserved=(
-                listing in unseen if files["latest_discovery"] else None
+                a.listing_id in unseen if files["latest_discovery"] else None
             ),
+            product_id=a.product_id,
+            product_key=a.product_key,
+            product_name=a.product_name,
+            consecutive_runs=a.consecutive_runs,
+            first_failed_run_id=a.first_failed_run_id,
+            first_failed_at=a.first_failed_at.astimezone(ISTANBUL).isoformat(),
+            remaining_healthy_listings=a.remaining_healthy_listings,
+            product_unreadable=a.product_unreadable,
         )
-        for listing, by_run in sorted(errors.items())
-        if len(online) == count and set(by_run) == set(online)
+        for a in alerts
     ]
     windows = [window_health(runs, now.date(), days) for days in (7, 14)]
     warn = bool(
@@ -208,8 +194,15 @@ def markdown(report):
         seen = {True: "evet", False: "hayır", None: "bilinmiyor"}[
             a["retained_unobserved"]
         ]
+        remaining = a["remaining_healthy_listings"]
+        if a["product_unreadable"]:
+            remaining = f"{remaining} (ürün okunamıyor)"
         lines.append(
-            f"- {a['listing_id']} — {', '.join(a['errors'])}. "
+            f"- {a['listing_id']} · {a['product_key']} ({a['product_name']}) — "
+            f"{a['consecutive_runs']} turdur üst üste hata; ilk hata turu "
+            f"{a['first_failed_run_id']} ({a['first_failed_at']}). "
+            f"Son {len(a['errors'])} tur: {', '.join(a['errors'])}. "
+            f"Kalan sağlam etkin sayfa: {remaining}. "
             f"Keşifte görülmeyenler listesinde: {seen}."
         )
     if not report["listing_alerts"]:

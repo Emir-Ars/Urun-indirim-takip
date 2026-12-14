@@ -1,5 +1,9 @@
-"""Toplama turlarının veritabanı işlemleri: aç, sayfa sonucunu yaz, kapat."""
+"""Toplama turlarının veritabanı işlemleri: aç, sayfa sonucunu yaz, kapat.
 
+Ayrıca sürekli hata veren etkin sayfaları salt okunur olarak bulur.
+"""
+
+from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from datetime import datetime
 
@@ -191,3 +195,138 @@ def run_summary(conn: psycopg.Connection, run_id: int) -> RunSummary:
         if error_code:
             error_codes[error_code] = count
     return RunSummary(outcomes, error_codes)
+
+
+# Kalıcı sayılan hata: sayfa kaldırılmış (HTTP 404), başka bir ürüne dönmüş,
+# biçimi değişmiş, alan adı izin dışı ya da site bizi engelliyor. Geçici ağ ve
+# 5xx hataları bir sonraki turda kendiliğinden düzelebildiği için sayılmaz.
+_PERSISTENT_FAILURE = """outcome = 'error' AND (
+    error_code IN ('identity', 'parse', 'invalid_host', 'blocked')
+    OR (error_code = 'http_error' AND error_message ~ 'HTTP 404([^0-9]|$)'))"""
+
+
+@dataclass(frozen=True)
+class ListingProduct:
+    """Etkin bir sayfanın ait olduğu ürün; uyarıda ürünü adıyla göstermek için."""
+
+    product_id: int
+    product_key: str
+    product_name: str
+
+
+@dataclass(frozen=True)
+class PersistentListingAlert:
+    """Son çevrimiçi turların hepsinde kalıcı hata veren etkin sayfa."""
+
+    listing_id: str
+    product_id: int
+    product_key: str
+    product_name: str
+    consecutive_runs: int
+    first_failed_run_id: int
+    first_failed_at: datetime
+    errors: tuple[str, ...]  # son `threshold` çevrimiçi tur, yeniden eskiye
+    remaining_healthy_listings: int
+    product_unreadable: bool
+
+
+def online_scheduled_runs(
+    conn: psycopg.Connection,
+    *,
+    now: datetime | None = None,
+    limit: int | None = None,
+) -> list[tuple[int, datetime]]:
+    """Çevrimiçi tamamlanmış zamanlanmış turlar, yeniden eskiye (run_id, başlangıç).
+
+    Yalnız `network` hatası alan tur bağlantısız geçmiştir; sayfalar hakkında
+    bilgi taşımadığı için ne alarmı doğurur ne de ardışık seriyi böler.
+    """
+    return conn.execute(
+        """SELECT r.run_id, r.started_at FROM public.collection_runs r
+           WHERE r.trigger = 'scheduled' AND r.status = 'completed'
+             AND (%(now)s::timestamptz IS NULL OR r.finished_at <= %(now)s)
+             AND EXISTS (
+                SELECT 1 FROM public.listing_checks c WHERE c.run_id = r.run_id
+                AND (c.outcome IN ('offer', 'sold_out') OR c.error_code IN
+                     ('http_error', 'identity', 'parse', 'blocked')))
+           ORDER BY r.started_at DESC, r.run_id DESC LIMIT %(limit)s""",
+        {"now": now, "limit": limit},
+    ).fetchall()
+
+
+def _persistent_failures(conn, listing_ids, run_ids) -> dict[str, dict[int, str]]:
+    rows = conn.execute(
+        "SELECT listing_id, run_id, error_code FROM public.listing_checks"
+        " WHERE listing_id = ANY(%s) AND run_id = ANY(%s) AND " + _PERSISTENT_FAILURE,
+        (list(listing_ids), list(run_ids)),
+    ).fetchall()
+    failures: dict[str, dict[int, str]] = {}
+    for listing_id, run_id, code in rows:
+        failures.setdefault(listing_id, {})[run_id] = code
+    return failures
+
+
+def find_persistent_listing_alerts(
+    conn: psycopg.Connection,
+    active: Mapping[str, ListingProduct],
+    *,
+    threshold: int = 3,
+    now: datetime | None = None,
+) -> tuple[PersistentListingAlert, ...]:
+    """Son `threshold` çevrimiçi turun hepsinde kalıcı hata veren etkin sayfalar.
+
+    Yalnız okur; çağıran taraf salt okunur bir işlem içinde çağırır. `active`
+    katalogdaki etkin sayfalardır (listing_id → ürün): pasif sayfa uyarı vermez.
+    Ardışık sayı eşikle kesilmez, seri gerçekte nerede başladıysa oraya kadar
+    sayılır; böylece sorunun ne zamandır sürdüğü görülür.
+    """
+    if threshold < 1:
+        raise ValueError("threshold pozitif olmalı")
+    online = online_scheduled_runs(conn, now=now)
+    if len(online) < threshold or not active:
+        return ()
+    recent = [run_id for run_id, _ in online[:threshold]]
+    failures = _persistent_failures(conn, active, recent)
+    candidates = sorted(
+        listing for listing, by_run in failures.items() if set(by_run) == set(recent)
+    )
+    if not candidates:
+        return ()
+    history = _persistent_failures(conn, candidates, [r for r, _ in online])
+    products = {active[listing].product_id for listing in candidates}
+    siblings = [k for k, v in active.items() if v.product_id in products]
+    healthy_rows = conn.execute(
+        "SELECT listing_id FROM public.listing_checks WHERE run_id = %s"
+        " AND listing_id = ANY(%s) AND outcome IN ('offer', 'sold_out')",
+        (online[0][0], siblings),
+    ).fetchall()
+    healthy: dict[int, int] = {}
+    for (listing_id,) in healthy_rows:
+        product_id = active[listing_id].product_id
+        healthy[product_id] = healthy.get(product_id, 0) + 1
+    alerts = []
+    for listing in candidates:
+        by_run = history[listing]
+        streak = 0
+        for run_id, _ in online:
+            if run_id not in by_run:
+                break
+            streak += 1
+        first_run, first_at = online[streak - 1]
+        product = active[listing]
+        remaining = healthy.get(product.product_id, 0)
+        alerts.append(
+            PersistentListingAlert(
+                listing_id=listing,
+                product_id=product.product_id,
+                product_key=product.product_key,
+                product_name=product.product_name,
+                consecutive_runs=streak,
+                first_failed_run_id=first_run,
+                first_failed_at=first_at,
+                errors=tuple(by_run[r] for r in recent),
+                remaining_healthy_listings=remaining,
+                product_unreadable=remaining == 0,
+            )
+        )
+    return tuple(alerts)
