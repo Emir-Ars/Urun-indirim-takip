@@ -100,6 +100,18 @@ Belge kuralları (20 Ekim kullanıcı kararı):
   bir kaynak/kod sorununun hedefli araştırması içindir.
 - Bir bağlantı katalogdan kalıcı kaldırılırken `config/discovery.json`
   `retired_listing_bindings` kaydı da güncellenir.
+- **Uzak PR aracıyla (Claude Duet) çalışma (14 Aralık kullanıcı kuralı):**
+  Canlı veritabanı veya yerel `data/` gerektirmeyen kod ve test geliştirme
+  işleri varsayılan olarak Claude Duet'e ayrı GitHub PR'ı olarak yaptırılır;
+  kullanıcı aksini söylemedikçe yerel araç bu işleri doğrudan kodlamaz.
+  Yerel araç önce kararları kullanıcıyla netleştirir, Duet'e kopyalanacak
+  kapsam/yasaklar (`app/ml/`, `config/`, `migrations/`, `docs/gecmis.md`
+  yasağı; `Co-Authored-By` ve yapay zekâ imzası yasağı) ve doğrulama
+  listesini içeren hazır Türkçe promptu yazar; PR açılınca çalışma klasörünü
+  bozmadan `git fetch origin` sonrası kod farkını inceler ve merge/eşitleme
+  adımlarında yön verir. Canlı veri, veritabanı, katalog bakımı, haftalık
+  kontrol, yedek, salt okunur canlı veri ölçümü ve belge/devir kapanışları
+  yerelde yapılır.
 
 ## Canlı işler ve veri
 
