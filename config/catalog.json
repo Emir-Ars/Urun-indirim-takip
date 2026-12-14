@@ -504,7 +504,7 @@
       "brand": "Xiaomi",
       "model": "14T Pro",
       "storage_gb": 1024,
-      "active": true
+      "active": false
     }
   ],
   "listings": [
@@ -3066,7 +3066,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/xiaomi-redmi-note-14-pro-5g-256-gb-8-gb-ram-xiaomi-turkiye-garantili-p-HBCV0000DHXJWE",
       "color": "Yeşil",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "hepsiburada_hbcv0000dhxkti",
@@ -3274,7 +3274,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/xiaomi-redmi-note-13-pro-5g-12-gb-ram-512-gb-beyaz-cep-telefonu-turkiye-garantili-p-HBCV0000CQYIDT",
       "color": "Beyaz",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "trendyol_1066280208",
@@ -3442,7 +3442,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/redmi-note-13-pro-5g-12gb-ram-256-gb-turkiye-garantili-p-HBCV00007A36VO",
       "color": "Mavi",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "hepsiburada_hbcv0000a1gtqo",
@@ -3626,7 +3626,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/xiaomi-14t-pro-titan-gray-12gb-ram-1024gb-rom-xiaomi-turkiye-garantili-p-HBCV0000Q9VFHE",
       "color": "Titanyum Gri",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "hepsiburada_hbcv0000q9vkk4",
@@ -3634,7 +3634,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/xiaomi-14t-pro-titan-black-12gb-ram-1024gb-rom-xiaomi-turkiye-garantili-p-HBCV0000Q9VKK4",
       "color": "Black",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "hepsiburada_hbcv0000qgsnly",
@@ -3722,6 +3722,54 @@
       "platform": "trendyol",
       "url": "https://www.trendyol.com/samsung/galaxy-s24-ultra-12gb-256gb-akilli-cep-telefonu-ithalatci-garantili-sari-p-943211196",
       "color": "Galben",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1130369242",
+      "product_id": 1,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-15-128-gb-p-1130369242",
+      "color": "Siyah",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_857296112",
+      "product_id": 19,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-16-pro-max-512gb-naturel-titanyum-p-857296112",
+      "color": "Natürel Titanyum",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1116290270",
+      "product_id": 21,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-17-256gb-sis-mavisi-p-1116290270",
+      "color": "Sis Mavisi",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000grrv4d",
+      "product_id": 22,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone17-iphone-17-512-gb-p-HBCV0000GRRV4D",
+      "color": "Ada Çayı",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000i7gnph",
+      "product_id": 28,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-17-pro-max-1tb-gumus-p-HBCV0000I7GNPH",
+      "color": "Gümüş",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_870872236",
+      "product_id": 51,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/xiaomi/redmi-note-13-pro-5g-12-gb-ram-256-gb-cep-telefonu-turkiye-garantili-p-870872236",
+      "color": "Mavi",
       "active": true
     }
   ]
