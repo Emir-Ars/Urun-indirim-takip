@@ -11,6 +11,7 @@ from app.contracts import (
 from app.discovery.service import (
     merge_catalog,
     observed_colors,
+    reappeared_passive_listings,
     retained_unobserved_listings,
     summarize_report,
 )
@@ -184,6 +185,63 @@ def test_retained_report_skips_inactive_listings():
     )
     assert "trendyol_762254849" not in retained
     assert "trendyol_762254854" in retained  # etkin ve görülmedi
+
+
+def test_reappeared_passive_listing_is_reported_but_stays_passive():
+    source = Catalog.model_validate_json(CATALOG.read_text(encoding="utf-8"))
+    catalog = source.model_copy(
+        update={
+            "listings": [
+                (
+                    item.model_copy(update={"active": False})
+                    if item.listing_id == "trendyol_762254878"
+                    else item
+                )
+                for item in source.listings
+            ]
+        }
+    )
+    base = DiscoveryCandidate(
+        target_key="apple_iphone_15",
+        platform="trendyol",
+        platform_product_id="762254878",
+        url="https://www.trendyol.com/apple/iphone-15-128-gb-siyah-p-762254878",
+        brand="Apple",
+        model="iPhone 15",
+        storage_gb=128,
+        color="Siyah",
+    )
+    active = base.model_copy(
+        update={
+            "platform_product_id": "762254841",
+            "url": "https://www.trendyol.com/apple/iphone-15-128-gb-pembe-p-762254841",
+            "color": "Pembe",
+        }
+    )
+    updated, products, listings, existing, conflicts = merge_catalog(
+        catalog, [base, active, base]
+    )
+    assert (products, listings, conflicts) == ([], [], [])
+    assert {"trendyol_762254878", "trendyol_762254841"} <= set(existing)
+    # Etkin sayfa listeye girmez; aynı sayfa iki kez görülse de bir kez yazılır.
+    assert reappeared_passive_listings(catalog, existing) == ["trendyol_762254878"]
+    assert updated.listings == catalog.listings  # otomatik açma ve çift kayıt yok
+    assert reappeared_passive_listings(source, existing) == []
+
+
+def test_report_summary_names_reappeared_passive_listings():
+    report = DiscoveryReport(
+        complete=True,
+        dry_run=True,
+        results=[],
+        existing_listings=["trendyol_2", "trendyol_1"],
+        reappeared_passive_listings=["trendyol_1", "trendyol_2"],
+    )
+    assert summarize_report(report) == (
+        "Özet: yeni ürün 0 · yeni sayfa 0 · zaten kayıtlı 2 · görülmeyen 0 · "
+        "çakışma 0 · reddedilen 0 · tam sonuç 0/0 · tekrar görünen pasif sayfa 2 "
+        "(trendyol_1, trendyol_2; otomatik açılmadı)"
+    )
 
 
 def test_color_report_keeps_platform_coverage_separate():

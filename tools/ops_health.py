@@ -90,10 +90,11 @@ def file_health(settings, today):
     log_files, discovery_files = list(logs.iterdir()), list(discovery.iterdir())
     reports = sorted(p for p in discovery_files if p.match("kesif_*.json"))
     latest = reports[-1] if reports else None
-    unseen = []
+    unseen, reappeared = [], []
     if latest:
         report = DiscoveryReport.model_validate_json(latest.read_bytes())
         unseen = report.retained_unobserved_listings
+        reappeared = report.reappeared_passive_listings
     incomplete = []
     for path in sorted(log_files):
         match = re.fullmatch(
@@ -112,6 +113,7 @@ def file_health(settings, today):
     }
     return dict(
         latest_discovery=latest.name if latest else None,
+        reappeared_passive_listings=reappeared,
         pending=sorted(p.name for p in discovery_files if p.match("pending_*.json")),
         incomplete_logs=incomplete,
         bytes=sizes,
@@ -148,6 +150,8 @@ def build(settings, now, count):
         for a in alerts
     ]
     windows = [window_health(runs, now.date(), days) for days in (7, 14)]
+    # Tekrar görünen pasif sayfa bilgi satırıdır, arıza değildir: kendisi
+    # incelemeye çevirmez, açıp açmamak kullanıcının kararıdır.
     warn = bool(
         alarms
         or empty
@@ -186,6 +190,8 @@ def markdown(report):
         f"Çevrimiçi turlar (yeniden eskiye, hedef {report['requested_runs']}): "
         + ", ".join(map(str, report["online_runs"])),
         f"Son keşif: {files['latest_discovery'] or 'bulunamadı'}",
+        "Son keşifte tekrar görünen pasif sayfalar (otomatik açılmadı): "
+        + (", ".join(files["reappeared_passive_listings"]) or "yok"),
         "",
         "## Sürekli hata veren sayfalar",
         "",

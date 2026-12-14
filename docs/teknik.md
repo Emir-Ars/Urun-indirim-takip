@@ -207,7 +207,9 @@ uyarıda ürün (`product_key`, ad), kesintisiz serinin ilk turu
 (`remaining_healthy_listings`) yazılır; 0 ise rapor "ürün okunamıyor" der
 (`product_unreadable`). Sorgu `app/database/runs.py`
 `find_persistent_listing_alerts` ile tur sonu uyarısıyla ortaktır; otomatik
-pasife alma yoktur. Son keşifte görülmeme bilgisi ek bağlamdır. Yeterli sayıda çevrimiçi tur yoksa rapor inceleme ister.
+pasife alma yoktur. Son keşifte görülmeme bilgisi ek bağlamdır. Son keşifte
+tekrar görünen pasif sayfalar (`files.reappeared_passive_listings`) yalnız bilgi
+satırıdır; tek başına incelemeye (çıkış 2) çevirmez. Yeterli sayıda çevrimiçi tur yoksa rapor inceleme ister.
 Alarmdaki kimliği önce `--list --listing-id KİMLİK` ile doğrulayın. Canlı
 kontrol için görev saatleri dışında aynı komutu `--list` seçeneğini kaldırarak
 çalıştırın ve sonuçtaki `errors` ile `production_result` alanlarına bakın.
@@ -530,7 +532,11 @@ Geri alma kimlik tekrarına ve `CatalogConflict`e yol açabilir.
 `results` hedef/platform kararları, `application` yazım ve SHA'lar,
 `added_products`/`added_listings` planlanan veya uygulanan farktır.
 `existing_listings` yeniden görülen, `retained_unobserved_listings`
-görülmeyen etkin sayfadır. `pending` uyarı, `rejected` ret,
+görülmeyen etkin sayfadır. `reappeared_passive_listings`, katalogda
+`active: false` olduğu hâlde bu taramada `verified` aday olarak görülen
+sayfalardır (`existing_listings` içinde de yer alır). Otomatik açılmaz;
+özet satırı, `--apply-report` çıktısı ve `ops_health.py` bunu ayrıca söyler.
+Alanı olmayan eski rapor boş liste olarak okunur. `pending` uyarı, `rejected` ret,
 `observed_colors` kapasite/platform renkleri, `coverage_changes` ekleme sayısıdır.
 
 | Uyarı | Anlamı |

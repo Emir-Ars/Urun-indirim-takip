@@ -335,3 +335,63 @@ def test_missing_input_is_read_error(tmp_path, monkeypatch):
     target = tmp_path / "out"
     assert ops.main(["--output-dir", str(target)]) == 1
     assert not target.exists()
+
+
+@pytest.mark.parametrize(
+    "reappeared, line",
+    [
+        (["trendyol_8", "trendyol_9"], "trendyol_8, trendyol_9"),
+        (None, "yok"),  # alan eklenmeden önce yazılmış rapor
+    ],
+)
+def test_reappeared_passive_listings_are_information_not_review(
+    tmp_path, monkeypatch, reappeared, line
+):
+    from tests.support.collection import write_catalog
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 11, 30, 12, tzinfo=tz)
+
+    monkeypatch.setattr(ops, "datetime", FixedClock)
+    now = FixedClock.now(ops.ISTANBUL)
+    settings = SimpleNamespace(
+        log_dir=tmp_path / "logs",
+        discovery_report_dir=tmp_path / "discovery",
+        catalog_path=tmp_path / "catalog.json",
+    )
+    settings.log_dir.mkdir()
+    settings.discovery_report_dir.mkdir()
+    write_catalog(settings.catalog_path)
+    report = dict(complete=True, dry_run=False, results=[])
+    if reappeared is not None:
+        report["reappeared_passive_listings"] = reappeared
+    (settings.discovery_report_dir / "kesif_2026-11-29_14-00-04.json").write_text(
+        json.dumps(report)
+    )
+    runs = [
+        (
+            day * 2 + (hour == 22),
+            (now - timedelta(days=day)).replace(
+                hour=hour, minute=0, second=0, microsecond=0
+            ),
+            "completed",
+            False,
+        )
+        for day in range(1, 15)
+        for hour in (10, 22)
+    ]
+    monkeypatch.setattr(ops, "Settings", lambda: settings)
+    monkeypatch.setattr(ops, "read_runs", lambda *_: (runs, [3, 2, 1], ()))
+    target = tmp_path / "out"
+    assert ops.main(["--output-dir", str(target)]) == 0
+    result = json.loads((target / "report.json").read_bytes())
+    assert result["review"] is False
+    assert result["files"]["reappeared_passive_listings"] == (reappeared or [])
+    text = (target / "report.md").read_text(encoding="utf-8")
+    assert "Kontroller temiz." in text
+    assert (
+        f"Son keşifte tekrar görünen pasif sayfalar (otomatik açılmadı): {line}\n"
+        in text
+    )
