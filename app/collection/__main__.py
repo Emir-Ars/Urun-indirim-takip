@@ -20,7 +20,12 @@ import sys
 import psycopg
 from pydantic import ValidationError
 
-from app.collection.service import CollectionError, RunInProgress, collect
+from app.collection.service import (
+    PERSISTENT_ALERT_RUNS,
+    CollectionError,
+    RunInProgress,
+    collect,
+)
 from app.console import run_logged, utf8_output
 from app.database.catalog_sync import CatalogConflict
 from app.database.connection import connect, database_url
@@ -28,6 +33,9 @@ from app.database.migrate import MigrationError
 from app.scrape_lock import ScrapeBusy, scrape_lock
 from app.settings import Settings
 
+# Tek satırlık uyarıda adıyla gösterilecek en çok sayfa; tam liste
+# tools/ops_health.py raporundadır.
+ALERT_LIST_LIMIT = 5
 OUTCOME_NAMES = {
     "offer": "fiyat",
     "sold_out": "Tükendi",
@@ -102,7 +110,29 @@ def run(args, settings: Settings) -> int:
         print(f"Hata kodları: {codes}")
     if report.http_retries:
         print(f"HTTP tekrar deneme: {report.http_retries}")
+    if report.persistent_alerts:
+        print(persistent_alert_line(report.persistent_alerts))
     return 2 if report.errors else 0
+
+
+def persistent_alert_line(alerts) -> str:
+    """Sürekli hata veren sayfaları tek satırda özetler (log taranırken görülsün)."""
+    products = {alert.product_id for alert in alerts}
+    unreadable = {alert.product_id for alert in alerts if alert.product_unreadable}
+    pages = []
+    for alert in alerts[:ALERT_LIST_LIMIT]:
+        detail = f"{alert.product_key}, {alert.consecutive_runs} tur"
+        if alert.product_unreadable:
+            detail += ", ürün okunamıyor"
+        pages.append(f"{alert.listing_id} ({detail})")
+    if len(alerts) > ALERT_LIST_LIMIT:
+        pages.append(f"ve {len(alerts) - ALERT_LIST_LIMIT} sayfa daha")
+    unreadable_text = f", {len(unreadable)} ürün okunamıyor" if unreadable else ""
+    return (
+        f"UYARI: {len(alerts)} etkin sayfa en az {PERSISTENT_ALERT_RUNS} çevrimiçi "
+        f"turdur kalıcı hata veriyor; {len(products)} ürünün akşam (22:00) "
+        f"başlangıç kaydı etkilenir{unreadable_text}: " + "; ".join(pages)
+    )
 
 
 if __name__ == "__main__":

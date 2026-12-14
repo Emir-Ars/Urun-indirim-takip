@@ -30,6 +30,9 @@ from app.scraper.http import FetchError
 from app.settings import Runtime
 
 MAX_ERROR_MESSAGE = 500
+# Tur sonu uyarısı: bir sayfa üst üste bu kadar çevrimiçi turda kalıcı hata
+# verirse bildirilir (tools/ops_health.py varsayılanıyla aynı).
+PERSISTENT_ALERT_RUNS = 3
 # Tur sonu ikinci okumada ardışık bu kadar sayfa yine `network` verirse geçiş
 # durur: bağlantı hâlâ yoktur ve kalan sayfaları denemek (3 sn aralıkla ~17 dk)
 # boşa gider.
@@ -51,6 +54,7 @@ class RunReport:
     summary: runs.RunSummary
     closed_stale: list[int]
     http_retries: int = 0
+    persistent_alerts: tuple[runs.PersistentListingAlert, ...] = ()
 
     @property
     def errors(self) -> int:
@@ -77,6 +81,38 @@ def plan_listings(catalog: Catalog, prefix: str = "") -> list[ProductListing]:
             )
         )
     return planned
+
+
+def active_listing_products(catalog: Catalog) -> dict[str, runs.ListingProduct]:
+    """Etkin sayfa → ürün eşlemesi; sürekli hata uyarısı bu sayfalara bakar."""
+    keys = {product.product_id: product.product_key for product in catalog.products}
+    return {
+        item.listing_id: runs.ListingProduct(
+            item.product_id, keys[item.product_id], item.product_name
+        )
+        for item in plan_listings(catalog)
+    }
+
+
+def read_persistent_alerts(
+    conn: psycopg.Connection, catalog: Catalog, out: Callable[[str], None]
+) -> tuple[runs.PersistentListingAlert, ...]:
+    """Sürekli hata veren etkin sayfaları salt okunur bir işlemde okur.
+
+    Tur zaten kapanmış ve sonuçları yazılmıştır; uyarı yalnız bilgi verir. Bu
+    yüzden sorgu hatası turu başarısız saymaz, uyarısız devam edilir.
+    """
+    try:
+        with conn.transaction():
+            conn.execute("SET TRANSACTION READ ONLY")
+            return runs.find_persistent_listing_alerts(
+                conn,
+                active_listing_products(catalog),
+                threshold=PERSISTENT_ALERT_RUNS,
+            )
+    except psycopg.Error as exc:
+        out(f"Sürekli hata uyarısı okunamadı: {exc}")
+        return ()
 
 
 def _clean(text: str | None) -> str | None:
@@ -253,12 +289,21 @@ def _collect(conn, catalog_path, runtime, trigger, prefix, create, out) -> RunRe
                 conn, run_id, "interrupted", note=f"Durduruldu: {type(exc).__name__}"
             )
         raise
+    summary = runs.run_summary(conn, run_id)
+    # Uyarı yalnız zamanlanmış turda ve bir sayfa hata verdiyse aranır: elle
+    # turlar seriye girmez, hatasız turda da yeni bir sürekli hata olamaz.
+    alerts = (
+        read_persistent_alerts(conn, catalog, out)
+        if trigger == "scheduled" and summary.outcomes.get("error", 0)
+        else ()
+    )
     return RunReport(
         run_id,
         len(planned),
-        runs.run_summary(conn, run_id),
+        summary,
         closed_stale,
         http_retries=retry_counter[0],
+        persistent_alerts=alerts,
     )
 
 

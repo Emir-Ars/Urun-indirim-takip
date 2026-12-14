@@ -1184,3 +1184,106 @@ def test_collection_counts_http_retries(migrated, tmp_path):
         out=lambda _: None,
     )
     assert report.http_retries == 2
+
+
+# --- Tur sonu sürekli hata uyarısı -----------------------------------------------
+
+PERSISTENT = {
+    **BEHAVIOURS,
+    # POCO ürününün tek etkin sayfası: kalıcı hatada ürün hiç okunamaz.
+    "trendyol_7": FetchError("http_error", "Kaynak HTTP 404 döndürdü"),
+}
+
+
+def alert_lines(text):
+    return [line for line in text.splitlines() if line.startswith("UYARI:")]
+
+
+def test_scheduled_run_warns_in_one_line_after_three_failing_online_runs(
+    cli_env, monkeypatch, capsys
+):
+    monkeypatch.setattr(service, "create_scraper", FakeScrapers(PERSISTENT))
+    for _ in range(2):
+        assert main(["--scheduled"]) == 2
+        assert alert_lines(capsys.readouterr().out) == []
+    # Elle tur zamanlanmış seriye girmez ve kendisi de uyarı yazmaz.
+    assert main([]) == 2
+    assert alert_lines(capsys.readouterr().out) == []
+    assert main(["--scheduled"]) == 2
+    [line] = alert_lines(capsys.readouterr().out)
+    assert line == (
+        "UYARI: 2 etkin sayfa en az 3 çevrimiçi turdur kalıcı hata veriyor; "
+        "2 ürünün akşam (22:00) başlangıç kaydı etkilenir, 1 ürün okunamıyor: "
+        "hepsiburada_4 (apple_iphone_15_128gb, 3 tur); "
+        "trendyol_7 (poco_x6_pro_512gb, 3 tur, ürün okunamıyor)"
+    )
+
+
+def test_alert_report_fields_and_no_query_without_errors(
+    migrated, catalog_path, monkeypatch
+):
+    for _ in range(3):
+        report, _ = run_collect(migrated, catalog_path, PERSISTENT, trigger="scheduled")
+    alerts = {alert.listing_id: alert for alert in report.persistent_alerts}
+    assert sorted(alerts) == ["hepsiburada_4", "trendyol_7"]
+    assert alerts["hepsiburada_4"].remaining_healthy_listings == 3
+    assert not alerts["hepsiburada_4"].product_unreadable
+    assert alerts["trendyol_7"].product_unreadable
+    assert alerts["trendyol_7"].errors == ("http_error",) * 3
+
+    def must_not_run(*args, **kwargs):
+        raise AssertionError("hatasız turda uyarı sorgusu çalışmamalı")
+
+    monkeypatch.setattr(runs, "find_persistent_listing_alerts", must_not_run)
+    all_offers = {key: OFFER for key in BEHAVIOURS}
+    report, _ = run_collect(migrated, catalog_path, all_offers, trigger="scheduled")
+    assert report.persistent_alerts == ()
+
+
+def test_alert_query_is_read_only_and_its_failure_keeps_the_run(
+    cli_env, monkeypatch, capsys
+):
+    conn, lock = cli_env
+
+    refused = []
+
+    def writes(worker, active, **kwargs):
+        try:
+            worker.execute("UPDATE collection_runs SET note = 'yazılmamalı'")
+        except psycopg.errors.ReadOnlySqlTransaction:
+            refused.append(True)
+            raise
+
+    monkeypatch.setattr(service, "create_scraper", FakeScrapers(PERSISTENT))
+    monkeypatch.setattr(runs, "find_persistent_listing_alerts", writes)
+    assert main(["--scheduled"]) == 2
+    out = capsys.readouterr().out
+    assert "Sürekli hata uyarısı okunamadı" in out
+    assert refused == [True]
+    assert alert_lines(out) == []
+    assert run_row(conn, last_run_id(conn))[0] == "completed"
+    assert conn.execute(
+        "SELECT count(*) FROM collection_runs WHERE note IS NOT NULL"
+    ).fetchone() == (0,)
+    assert run_lock_is_free()
+
+
+def test_alert_line_lists_at_most_five_pages():
+    from app.collection.__main__ import persistent_alert_line
+
+    alerts = [
+        types.SimpleNamespace(
+            listing_id=f"trendyol_{i}",
+            product_id=i % 2,
+            product_key=f"urun_{i % 2}",
+            consecutive_runs=3 + i,
+            product_unreadable=False,
+        )
+        for i in range(6)
+    ]
+    line = persistent_alert_line(alerts)
+    assert line.startswith("UYARI: 6 etkin sayfa en az 3 çevrimiçi turdur")
+    assert "2 ürünün akşam (22:00) başlangıç kaydı etkilenir:" in line
+    assert "okunamıyor" not in line
+    assert "trendyol_4 (urun_0, 7 tur); ve 1 sayfa daha" in line
+    assert "trendyol_5" not in line
