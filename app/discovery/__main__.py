@@ -141,7 +141,7 @@ def apply(path):
         print(f"Rapor okunamadı: {exc}", file=sys.stderr)
         return 1
     try:
-        products, listings, existing, conflicts = apply_report(
+        products, listings, existing, conflicts, reappeared = apply_report(
             report, Settings().catalog_path
         )
     except (OSError, ValueError, DiscoveryWriteError) as exc:
@@ -159,6 +159,13 @@ def apply(path):
     for listing_id in listings:
         print(f"  + sayfa {listing_id}")
     print(f"Zaten katalogda: {len(existing)} sayfa")
+    if reappeared:
+        print(
+            f"Katalogda pasif ama tekrar görünen: {len(reappeared)} sayfa "
+            "(otomatik açılmadı; açmak için katalogda active: true yapılmalı)"
+        )
+        for listing_id in reappeared:
+            print(f"  ~ pasif sayfa {listing_id}")
     for issue in conflicts:
         print(f"  ! yazılmadı (çakışma): {issue.detail}")
     if listings:

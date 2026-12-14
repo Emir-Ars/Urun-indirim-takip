@@ -323,6 +323,10 @@ class DiscoveryReport(Contract):
     added_listings: list[str] = Field(default_factory=list)
     existing_listings: list[str] = Field(default_factory=list)
     retained_unobserved_listings: list[str] = Field(default_factory=list)
+    # Katalogda pasif olduğu hâlde bu taramada tam kimlik kanıtıyla görülen
+    # sayfalar; otomatik açılmaz, karar kullanıcınındır. Alan eklenmeden önce
+    # yazılmış raporlarda yoktur (boş liste).
+    reappeared_passive_listings: list[str] = Field(default_factory=list)
     pending: list[DiscoveryIssue] = Field(default_factory=list)
     rejected: list[DiscoveryIssue] = Field(default_factory=list)
     coverage_changes: dict[str, int] = Field(default_factory=dict)

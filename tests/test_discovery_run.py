@@ -556,6 +556,114 @@ def scheduled_files(tmp_path):
     return log, report
 
 
+PASSIVE = "trendyol_762254878"
+STILL_ACTIVE = "trendyol_762254841"
+
+
+def passive_adapters():
+    """Katalogda pasif bir sayfa, etkin bir sayfa ve yeni bir HB sayfası görülür."""
+    _, valid = conflict_candidates()
+    seen = valid.model_copy(
+        update={
+            "platform": "trendyol",
+            "platform_product_id": "762254878",
+            "url": "https://www.trendyol.com/apple/iphone-15-128-gb-siyah-p-762254878",
+            "color": "Siyah",
+        }
+    )
+    active = seen.model_copy(
+        update={
+            "platform_product_id": "762254841",
+            "url": "https://www.trendyol.com/apple/iphone-15-128-gb-pembe-p-762254841",
+            "color": "Pembe",
+        }
+    )
+    return {
+        "trendyol": fixed_adapter("trendyol", [seen, active]),
+        "hepsiburada": fixed_adapter("hepsiburada", [valid]),
+    }
+
+
+@pytest.fixture
+def passive_env(run_env, monkeypatch):
+    catalog = json.loads(run_env.read_text(encoding="utf-8"))
+    for item in catalog["listings"]:
+        if item["listing_id"] == PASSIVE:
+            item["active"] = False
+    run_env.write_bytes(discovery_service._json_bytes(catalog))
+    adapters = passive_adapters()
+    monkeypatch.setattr(
+        "app.discovery.service._adapter", lambda platform: adapters[platform]
+    )
+    return run_env
+
+
+def assert_passive_kept(catalog_file):
+    saved = Catalog.model_validate_json(catalog_file.read_text(encoding="utf-8"))
+    matches = [item for item in saved.listings if "762254878" in item.url]
+    assert [(item.listing_id, item.active) for item in matches] == [(PASSIVE, False)]
+    assert len({item.listing_id for item in saved.listings}) == len(saved.listings)
+
+
+@pytest.mark.parametrize("mode", ["--dry-run", "--auto-accept"])
+def test_scheduled_scan_reports_reappeared_passive_listing(passive_env, tmp_path, mode):
+    assert discovery_main(["--scheduled", mode]) == 0
+    log, report_file = scheduled_files(tmp_path)
+    report = DiscoveryReport.model_validate_json(report_file.read_text("utf-8"))
+    assert report.reappeared_passive_listings == [PASSIVE]
+    assert PASSIVE in report.existing_listings and STILL_ACTIVE in (
+        report.existing_listings
+    )
+    assert report.added_listings == ["hepsiburada_hbcv0000test01"]
+    text = log.read_text(encoding="utf-8")
+    assert f"tekrar görünen pasif sayfa 1 ({PASSIVE}; otomatik açılmadı)" in text
+    assert_passive_kept(passive_env)
+
+
+def test_apply_report_reports_reappeared_passive_listing(passive_env, tmp_path, capsys):
+    preview = make_preview(tmp_path, passive_adapters())
+    saved = DiscoveryReport.model_validate_json(preview.read_text("utf-8"))
+    assert saved.reappeared_passive_listings == [PASSIVE]
+    assert discovery_main(["--apply-report", str(preview)]) == 0
+    out = capsys.readouterr().out
+    assert "Katalogda pasif ama tekrar görünen: 1 sayfa" in out
+    assert f"~ pasif sayfa {PASSIVE}" in out and STILL_ACTIVE not in out
+    [accepted] = (tmp_path / "data" / "discovery").glob("kabul_*.json")
+    applied = DiscoveryReport.model_validate_json(accepted.read_text("utf-8"))
+    assert applied.dry_run is False
+    assert applied.reappeared_passive_listings == [PASSIVE]
+    assert_passive_kept(passive_env)
+    # İkinci uygulama yeni bir şey eklemez, pasif kaydı yine açmaz.
+    assert discovery_main(["--apply-report", str(preview)]) == 0
+    assert "Katalog değişmedi" in capsys.readouterr().out
+    assert_passive_kept(passive_env)
+
+
+def test_preview_without_the_new_field_still_applies(run_env, tmp_path, capsys):
+    # Alan eklenmeden önce hazırlanmış önizlemede anahtar hiç yoktur.
+    preview = make_preview(tmp_path, clean_adapters())
+    data = json.loads(preview.read_text(encoding="utf-8"))
+    del data["reappeared_passive_listings"]
+    preview.write_text(json.dumps(data), encoding="utf-8")
+    old = DiscoveryReport.model_validate_json(preview.read_text("utf-8"))
+    assert old.reappeared_passive_listings == []
+    assert discovery_main(["--apply-report", str(preview)]) == 0
+    assert "pasif" not in capsys.readouterr().out
+
+
+def test_removing_a_reported_passive_listing_breaks_the_preview(
+    passive_env, tmp_path, capsys
+):
+    preview = make_preview(tmp_path, passive_adapters())
+    data = json.loads(preview.read_text(encoding="utf-8"))
+    data["reappeared_passive_listings"] = []
+    preview.write_text(json.dumps(data), encoding="utf-8")
+    before = passive_env.read_bytes()
+    assert discovery_main(["--apply-report", str(preview)]) == 1
+    assert "önizlemeden sonra değişmiş" in capsys.readouterr().err
+    assert passive_env.read_bytes() == before
+
+
 def test_open_log_uses_prefix_and_utf8(tmp_path):
     with open_log(tmp_path / "logs", "kesif") as log:
         log.write("Tükendi · çıkış\n")
@@ -794,6 +902,10 @@ def test_report_time_round_trips_and_old_reports_still_parse(run_env):
     old = json.loads(saved)
     del old["generated_at"]
     assert DiscoveryReport.model_validate_json(json.dumps(old)).generated_at is None
+    # Tekrar görünen pasif sayfa alanı olmayan eski rapor da okunur.
+    del old["reappeared_passive_listings"]
+    legacy = DiscoveryReport.model_validate_json(json.dumps(old))
+    assert legacy.reappeared_passive_listings == []
 
 
 # --- Raporun siteye gitmeden uygulanması -------------------------------------------

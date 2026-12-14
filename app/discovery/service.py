@@ -301,6 +301,21 @@ def retained_unobserved_listings(catalog, targets, results):
     return sorted(retained)
 
 
+def reappeared_passive_listings(catalog, existing_listings):
+    """Katalogda pasif olduğu hâlde bu taramada doğrulanmış aday olarak görülenler.
+
+    merge_catalog bu sayfaları sessizce existing_listings'e yazar; ayrıca
+    listelenmezse kimse fark etmez. Kayıtlar burada açılmaz: sayfa bilerek
+    kapatılmış olabilir, karar kullanıcınındır.
+    """
+    seen = set(existing_listings)
+    return sorted(
+        item.listing_id
+        for item in catalog.listings
+        if not item.active and item.listing_id in seen
+    )
+
+
 def _report_candidates(results):
     # Canlı yazma, önizleme ve rapor uygulama aynı aday listesini birleştirir:
     # --apply-report'un "önizlemedeki eklemeleri verir" varsayımı buna dayanır.
@@ -399,6 +414,11 @@ def _json_bytes(value):
 
 def _payload_digest(report):
     payload = report.model_dump(mode="json")
+    # Boş liste parmak izine girmez: alan eklenmeden önce hazırlanmış önizleme ve
+    # hazırlık kayıtları --apply-report ve uzlaştırmada geçerli kalır. Dolu liste
+    # izdedir; sonradan silinmesi veya eklenmesi yakalanır.
+    if not payload.get("reappeared_passive_listings"):
+        payload.pop("reappeared_passive_listings", None)
     if payload.get("application"):
         payload["application"].pop("payload_sha256")
         payload["application"].pop("state")
@@ -575,7 +595,7 @@ def apply_report(report: DiscoveryReport, catalog_path: Path):
                     "Eski raporda yeni eklemeyi destekleyen kimlik kanıtı yok; "
                     "yeni önizleme gerekli"
                 )
-            return merged[1:]
+            return (*merged[1:], reappeared_passive_listings(catalog, merged[3]))
         if (
             application.state != "preview"
             or application.payload_sha256 != _payload_digest(report)
@@ -596,6 +616,7 @@ def apply_report(report: DiscoveryReport, catalog_path: Path):
         updated, products, listings, existing, conflicts = merge_catalog(
             catalog, _report_candidates(guarded), config.retired_listing_bindings
         )
+        reappeared = reappeared_passive_listings(catalog, existing)
         if not set(products).issubset(report.added_products) or not set(
             listings
         ).issubset(report.added_listings):
@@ -618,6 +639,7 @@ def apply_report(report: DiscoveryReport, catalog_path: Path):
                     "added_products": products,
                     "added_listings": listings,
                     "existing_listings": existing,
+                    "reappeared_passive_listings": reappeared,
                 }
             )
             actual = actual.model_copy(
@@ -635,7 +657,7 @@ def apply_report(report: DiscoveryReport, catalog_path: Path):
                 / f"kabul_{utc_now():%Y%m%d_%H%M%S_%f}.json"
             )
             _persist(catalog_path, settings.discovery_path, path, actual, updated)
-        return products, listings, existing, conflicts
+        return products, listings, existing, conflicts, reappeared
     except Timeout as exc:
         raise DiscoveryWriteError(
             "Katalog kilidi alınamadı; hiçbir şey yazılmadı"
@@ -665,6 +687,11 @@ def summarize_report(report: DiscoveryReport) -> str:
         f"reddedilen {len(report.rejected) - conflicts}",
         f"tam sonuç {sum(r.complete for r in report.results)}/{len(report.results)}",
     ]
+    if report.reappeared_passive_listings:
+        parts.append(
+            f"tekrar görünen pasif sayfa {len(report.reappeared_passive_listings)} "
+            f"({', '.join(report.reappeared_passive_listings)}; otomatik açılmadı)"
+        )
     warnings = Counter(issue.reason for issue in report.pending)
     if warnings:
         parts.append(
@@ -788,6 +815,7 @@ def _conclude(
         retained_unobserved_listings=retained_unobserved_listings(
             catalog, targets, results
         ),
+        reappeared_passive_listings=reappeared_passive_listings(catalog, existing),
         pending=[
             issue
             for result in results
