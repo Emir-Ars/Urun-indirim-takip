@@ -1,6 +1,6 @@
 # Gölge Mod Ön İzleme Planı (Claude Duet + Yerel Araç)
 
-Son güncelleme: 15 Aralık 2026.
+Son güncelleme: 16 Aralık 2026 (PR-1 + PR-2 merge edildi, canlı yerel web kabulü tamamlandı; Docker gerçek veri kabulü 22:00 Tur 158 sonrası).
 
 ## 1. Amaç ve Kırmızı Çizgiler
 
@@ -52,12 +52,12 @@ Değişmeyecek kırmızı çizgiler:
 
 | Adım | Sorumlu | Kapsam | Çıkış / Doğrulama |
 |---|---|---|---|
-| **Adım 1** | Yerel Araç *(isteğe bağlı)* | Plan ve bekleyen kapanış belgelerinin (`docs/golge_onizleme_plani.md`, `proje_plani.md`, `docs/gecmis.md`) kullanıcı onayıyla `main`'e gönderilmesi | `doc_check.py` yeşil, `git push` |
-| **Adım 2** | **Claude Duet (PR-1)** | Backend + OpenAPI sözleşmesi + Python testleri (`app/api/shadow_preview.py`, `app/api/schemas.py`, `app/api/main.py`, `web/openapi.json`, `web/src/api/schema.ts`, `tests/test_shadow_preview.py`, `tests/test_web_gateway.py`) | PR açılır, GitHub Actions 4/4 yeşil |
-| **Adım 3** | **Yerel Araç** | PR-1 incelemesi (`git fetch origin`, diff/yasak dosyalar/`Co-Authored-By` kontrolü), kullanıcı onayıyla squash-merge, yerel `git pull` | Yerel `pytest`, `black --check`, `flake8`, `export_openapi.py --check` yeşil |
-| **Adım 4** | **Claude Duet (PR-2)** | React web arayüzü + Vitest testleri (`web/src/api/endpoints.ts`, `web/src/api/queries.ts`, `web/src/api/index.ts`, `web/src/lib/format.ts`, `web/src/features/product/PredictionCard.tsx`, `web/src/features/product/PredictionCard.test.tsx`, `web/src/api/client.test.ts`) | PR açılır, GitHub Actions 4/4 yeşil |
-| **Adım 5** | **Yerel Araç** | PR-2 incelemesi, squash-merge, yerel `web/` doğrulamaları ve canlı yerel web sitesinde (`scripts/yerel_web.ps1`, `127.0.0.1:8504`) gerçek ürünlerle kontrol | `preview`, `insufficient_data` ve `/prediction` = `closed` canlı teyit |
-| **Adım 6** | **Yerel Araç** | Taze `Export → Prepare → Start` ile Docker teslim kopyasında (`127.0.0.1:8503`) kontrol ve belge kapanışı (`docs/teknik.md`, `docs/sunum_demo_rehberi.md`, `proje_plani.md`, `docs/gecmis.md`, `DEVAM.md`) | Docker doğrulaması ve ayrı onaylı kapanış commit'i |
+| **Adım 1** | Yerel Araç | Plan ve bekleyen kapanış belgeleri (`9994fe6`) | ✅ Tamamlandı (`9994fe6`) |
+| **Adım 2** | **Claude Duet (PR-1)** | Backend + OpenAPI + Python testleri (`app/api/shadow_preview.py`, `schemas.py`, `main.py`, `openapi.json`, `schema.ts`, `test_shadow_preview.py`, `test_web_gateway.py`) | ✅ Tamamlandı (PR #5, `b7e57be`, CI `49749553722` 4/4 yeşil) |
+| **Adım 3** | **Yerel Araç** | PR-1 incelemesi, squash-merge, yerel doğrulama ve gerçek gölge verisi testi | ✅ Tamamlandı |
+| **Adım 4** | **Claude Duet (PR-2)** | React web arayüzü + Vitest testleri (`web/src/api/`, `format.ts`, `PredictionCard.tsx` + testler) | ✅ Tamamlandı (PR #6, `0d81ded`, CI `49793944672` 4/4 yeşil) |
+| **Adım 5** | **Yerel Araç** | PR-2 incelemesi, squash-merge, yerel `web/` doğrulamaları (6/6, 88 test) ve canlı yerel web (`127.0.0.1:8504`) kabulü (`showable: true`/`false` + `/prediction` = `closed`) | ✅ Tamamlandı (16 Aralık) |
+| **Adım 6** | **Yerel Araç** | Belge kapanışı (tamamlandı) ve 22:00 Tur 158 katalog-DB eşitlemesi sonrası taze `Export → Prepare → Start` ile Docker (`127.0.0.1:8503`) gerçek veri kabulü | ⏳ Docker kabulü Tur 158 sonrası bekliyor (`app/delivery/export.py` gölge kayıtlarını pakete dahil eder) |
 
 ---
 
@@ -135,7 +135,7 @@ Resmî tahmin gösterimi kapalıyken (`prediction.state === "closed"`), ürün d
 
 2. Biçimleme yardımcıları (`web/src/lib/format.ts`):
    - `PREDICTION_REASONS` içine `shadow_record_missing` Türkçe açıklamasını ekle.
-   - R0 farkını (`baseline_diff`, örn. `+12,7 puan` veya `−3,7 puan`) ve `R0` sabit oranını mevcut Türkçe sayı biçimleme düzeniyle tutarlı gösterecek yardımcıyı ekle/güncelle.
+   - `baseline_probability` ve `baseline_diff` API'de `0–1` aralığında oran/oran farkıdır; ekranda yüzde ve puan için `100` ile çarpılır (ör. `baseline_diff = 0.127` → `+12,7 puan`, `-0.037` → `−3,7 puan`; `probability`/`baseline_probability` → `%22,9`/`%10,2`). Mevcut Türkçe sayı biçimleme düzeniyle tutarlı yardımcıyı ekle/güncelle ve bu dönüşümü birim testle sına (varsa mevcut format test dosyasında, yoksa `PredictionCard.test.tsx` içinde).
 
 3. `web/src/features/product/PredictionCard.tsx`:
    - Resmî `usePrediction(productKey, { enabled })` her zamanki gibi çalışır.
@@ -143,8 +143,8 @@ Resmî tahmin gösterimi kapalıyken (`prediction.state === "closed"`), ürün d
    - Resmî durum `"closed"` ve ön izleme:
      - Yükleniyorsa kartta sade yükleme iskeleti göster.
      - `shadowPreview.data?.state === "preview"` ve `forecast` doluysa:
-       - Üstte açıkça ayrışan **"Gölge Mod · Ön İzleme"** rozeti ve *"Resmî gösterim onayı 5 Ocak 2027 kesin değerlendirmesine kadar kapalıdır; aşağıda dondurulmuş R2 + Platt modelinin kayıtlı son gölge tahmini ön izleme olarak sunulur."* notu göster.
-       - 7 gün içinde en az %5 düşüş olasılığı + ilerleme çubuğu, sabit taban oran `R0` ve `R0 farkı` (ör. `Sabit oran R0: %10,2 · Fark: +12,7 puan`), referans 22:00 fiyatı (`anchor_day`), kapsam (`N sayfa`), hedef 7 gün penceresi (`target_start – target_end`), model adı ve kayıt zamanı göster.
+       - Üstte açıkça ayrışan **"Gölge Mod · Ön İzleme"** rozetini ve *"Resmî gösterim onayı 5 Ocak 2027 kesin değerlendirmesine kadar kapalıdır; aşağıda dondurulmuş R2 + Platt modelinin kayıtlı son gölge tahmini ön izleme olarak sunulur."* notunu aynen kullan.
+       - 7 gün içinde en az %5 düşüş olasılığı + ilerleme çubuğu, sabit taban oran `R0` ve `R0 farkı` (ör. `Sabit oran R0: %10,2 · Fark: +12,7 puan`), referans 22:00 fiyatı (`anchor_day`), kapsam (`N sayfa`), hedef 7 gün penceresi (`target_start – target_end`), model adı ve kayıt zamanı (`recorded_at`) göster; ayrıca "eski kayıt" uyarısı veya gün eşiği EKLEME.
      - `shadowPreview.data?.state === "insufficient_data"` ise: olasılık GÖSTERME; "Gölge Mod · Ön İzleme" bağlamıyla ürünün neden hariç tutulduğunu (`formatPredictionReasons`) göster.
      - `shadowPreview.data?.state === "unavailable"` veya ön izleme isteği hata verirse: mevcut `"closed"` (Gösterim Kapalı · 5 Ocak 2027 Kesin Değerlendirme Kapısı) görünümüne güvenli düşüş yap; fiyat ve grafik ekranını asla durdurma.
 
@@ -157,7 +157,7 @@ Resmî tahmin gösterimi kapalıyken (`prediction.state === "closed"`), ürün d
      - `prediction.state === "closed"` + `shadowPreview` hata/unavailable iken kapalı kartın güvenli düştüğünü doğrula.
 
 ## Kesin Yasaklar
-- `app/`, `config/`, `migrations/`, `docs/gecmis.md` ve `web/openapi.json` dosyalarına DOKUNMA (`web/openapi.json` elle düzenlenmez).
+- `app/`, `config/`, `migrations/`, `docs/gecmis.md`, `web/openapi.json` ve `web/src/api/schema.ts` dosyalarına DOKUNMA (`web/openapi.json` ve `web/src/api/schema.ts` otomatik üretilir, elle düzenlenmez).
 - Commit mesajında veya PR açıklamasında `Co-Authored-By` satırı veya herhangi bir yapay zekâ imzası (Claude, AI vb.) EKLEME. Yazar yalnız kullanıcıdır; Türkçe açık ve kısa commit/PR metni kullan.
 
 ## Zorunlu Doğrulama (`web/` klasöründe hepsi geçmeli)
@@ -188,5 +188,5 @@ Resmî tahmin gösterimi kapalıyken (`prediction.state === "closed"`), ürün d
   - `showable: true` bir üründe **"Gölge Mod · Ön İzleme"** rozeti, olasılık, R0/R0 farkı, referans 22:00 fiyatı ve hedef pencere doğru görünür.
   - `showable: false` bir üründe (`recent_missing_over_30_percent` vb.) olasılık gizli kalır ve Türkçe gerekçe görünür.
   - `GET http://127.0.0.1:8000/api/v1/products/<urun>/prediction` çağrısı hâlâ `state: "closed"` döner.
-- Docker teslim kopyasında taze `Export → Prepare → Start` sonrası `http://127.0.0.1:8503` üzerinde aynı ön izleme ve kapalı resmî `/prediction` durumu doğrulanır.
+- Docker teslim kopyasında (`127.0.0.1:8503`) taze `Export → Prepare → Start` sonrası kontrol yapılır: gölge kayıt klasörleri pakette varsa aynı ön izleme ve kapalı resmî `/prediction` durumu, pakette yoksa ön izleme `unavailable` → kapalı karta güvenli düşüş doğrulanır (bu durum kabulde kontrol edilip kullanıcıya raporlanır; paket değişikliği ayrı karar ister).
 - Kapanışta `docs/teknik.md`, `docs/sunum_demo_rehberi.md`, `proje_plani.md`, `docs/gecmis.md` ve `DEVAM.md` güncellenir; commit/push yalnız kullanıcı açıkça onayladığında yapılır.

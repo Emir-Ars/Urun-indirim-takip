@@ -8,8 +8,9 @@ sonuçlarını PostgreSQL’de saklar ve yerel ekranda karşılaştırır. Canl�
 Windows sistemi toplama ve gölge tahmini sürdürür. Docker kopyası
 hazırlanmış veriyi tarayıcıdan sunar.
 
-Gerçek indirim olasılığı gösterimi kapalıdır. Gösterim kararı
-[5 Ocak 2027 kesin değerlendirmesine](proje_plani.md#65-kontrol-planı)
+Resmî indirim olasılığı gösterimi kapalıdır; web ekranı kayıtlı son gölge
+tahminini **Gölge Mod · Ön İzleme** etiketiyle gösterebilir. Resmî gösterim
+kararı [5 Ocak 2027 kesin değerlendirmesine](proje_plani.md#65-kontrol-planı)
 bağlıdır.
 
 ## ✨ Özellikler
@@ -135,7 +136,7 @@ Katalog 16 Aralık 2026'da doğrulandı. Ölçüm tarihleri ilgili satırlardad�
 | Kendi toplama geçmişi | 16 Aralık 11:00 görüntüsü, 28 Eylül 15:39–16 Aralık 10:33. 157 turun 156'sı tamamlandı, biri yarıda kaldı; 56.765 sayfa sonucu var (16 Aralık bakımındaki 354 etkin sayfa 22:00 Tur 158'de eşitlenecek). |
 | Fiyat boşlukları | 4 Kasım denetiminde, 3 Kasım'a kadar kapanmış 2.199 ürün-günün 1.796'sında fiyat, 310'unda yalnız stoksuz sonuç, 16'sında fiyat yerine hata, 77'sinde kontrol yok. ML için 22:00 başlangıç fiyatı 776, günlük minimum 463 ürün-günde bulunamadı. Son iki sayı farklı ölçümlerdir. |
 | Haftalık işletim ve yedek | 7–13 Aralık'ta 14/14 ve son 14 günde 28/28 zaman dilimi tamamlandı; 13 Aralık keşfi 6 yeni sayfa ekledi. 14 Aralık'ta 5 sayfa + Xiaomi 14T Pro 1 TB, 15 Aralık'ta `7mieml` pasife alındı; Tur 153/155 ve haftalık yedek (`yedek_20261214_104255`, E: + OneDrive, `210` dosya `verify`) tamamlandı. 16 Aralık'ta 11:00 gölge kaydı 44 yeni kayıtla `2.228` toplama ve `40` gösterilebilire toparlandı; 4 tur 404 veren `hepsiburada_hbcv00007vxfp0` pasife alındı, 4 sayfa izlemede. |
-| Otomatik testler | 16 Aralık'ta PR #5 sonrası CI'da 3.046 Python testi, 81 Vitest testi, Black, Flake8, OpenAPI/tip/lint/derleme, belge denetimi ve 11 adımlı yapay Docker kabulü geçti. Aynı gün Fail-Fast sonrası yerelde `_test` DB dahil `3.048` Python testi geçti (`1` sembolik bağ atlandı), Black/Flake8/belge denetimi temiz. |
+| Otomatik testler | 16 Aralık'ta PR #6 sonrası CI'da dört iş (Python testleri, 88 Vitest testi, Black/Flake8, OpenAPI/tip/lint/biçim/derleme, belge denetimi ve 11 adımlı yapay Docker kabulü) geçti. Yerelde `_test` DB dahil `3.048` Python testi (`1` sembolik bağ atlandı) ve 88/88 Vitest testi geçti; Black, Flake8 ve belge denetimi temiz. |
 | Docker gerçek paket kabulü | 10 Kasım 11:14 paketi. 57 dosya, 60 ürün, 85 tur, 29.447 sayfa sonucu, 22.595 Cimri satırı. Veri, şema ve dosya parmak izleri eşleşti. Salt okunur API rolü, grafikler, aktarım bildirimi ve kapalı tahmin doğrulandı. |
 
 Hepsiburada araması kısmi kalabilir. Katalog takip için doğrulanmış

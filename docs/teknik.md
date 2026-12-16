@@ -1468,6 +1468,7 @@ toplama/keşif başlatmaz; tarama/tur kilidi almaz.
 | `/api/v1/runs` | Son `limit` (1–100, varsayılan 20) turun sayfa sonuç özetleri ve hata kodu dağılımı (`note` ve `error_message` hariç) |
 | `/api/v1/products/{product_key}` | Ürün cevabı; pasif ürün doğrudan okunabilir, bilinmeyen ürün 404 |
 | `/api/v1/products/{product_key}/prediction` | Ayrı kayıtlı tahmin cevabı; bilinmeyen ürün 404, doğrulanamayan dosya 503 |
+| `/api/v1/products/{product_key}/shadow-preview` | Resmî gösterim kapalıyken web ön izlemesi için ürünün kayıtlı son gölge tahmini; bilinmeyen ürün 404, doğrulanamayan dosya 503 |
 
 Ürün parametreleri `history_days=30` ve `cimri_days=366`; ikisi de 1–366.
 
@@ -1629,6 +1630,30 @@ API kilit/onay dosyası yazmaz, model açmaz, pickle yüklemez, eğitim veya
 olasılık üretimi çalıştırmaz; dış ağa çıkmaz. Kapalı gösterim cevabında
 olasılık bulunmaz. [Gösterim onayı](ml_teknik.md#tahmin-gösterim-onayı-python--m-appml-shadow-display)
 ayrıdır; Streamlit bu cevabı [tek tahmin kartında](#tek-tahmin-kartı) gösterir.
+
+#### Gölge ön izleme cevabı (`/shadow-preview`)
+
+`GET /api/v1/products/{product_key}/shadow-preview` (`app/api/shadow_preview.py`),
+resmî `/prediction` ucunu ve 5 Ocak 2027 kesin değerlendirme kapısını
+değiştirmeden, tamamlanmış resmî `tahmin_*` klasörlerindeki ürünün en son
+kayıtlı gününü (`max anchor_day`) kaynak görüntüyle doğrulayıp salt okunur
+döndürür. İstek sırasında `numpy`, `sklearn`, `lightgbm` veya `pickle`
+yüklenmez.
+
+| `state` | `reasons` | `forecast` |
+|---|---|---|
+| `preview` | Boş dizi | Ön izleme nesnesi (`probability`, `baseline_probability`, `baseline_diff` (0–1), `model_name`, `anchor_day`, `anchor_at`, `reference_price_kurus`, `target_start`, `target_end`, `recorded_at`, `listing_count`) |
+| `insufficient_data` | Kayıtlı gölge yeterlilik gerekçeleri | `null` (`showable=false` iken olasılık döndürülmez) |
+| `unavailable` | `shadow_record_missing` | `null` |
+
+Bozuk kayıt veya kaynak görüntü uyuşmazlığında `503 prediction_unavailable`
+döner. React web arayüzü (`web/src/features/product/PredictionCard.tsx`)
+yalnız resmî `/prediction` durumu `closed` iken bu ucu çağırır; `available`
+iken ek istek atmaz. `preview` durumunda **"Gölge Mod · Ön İzleme"** rozeti
+ve 5 Ocak 2027 notuyla olasılık ve `R0` farkı (`×100` puan/yüzde) gösterilir;
+`insufficient_data` durumunda olasılık gizlenip gerekçe yazılır; `unavailable`
+veya istek hatasında kapalı karta güvenli düşüş yapılır. Yedek Streamlit
+ekranı bu ucu kullanmaz.
 
 ### Yerel başlatma
 
