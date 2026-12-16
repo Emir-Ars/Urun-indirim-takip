@@ -124,6 +124,59 @@ class PredictionResponse(APIModel):
         return self
 
 
+ShadowPreviewReason = Literal[
+    "shadow_record_missing",
+    "history_below_30",
+    "recent_missing_over_30_percent",
+    "family_not_in_training",
+]
+
+
+class ShadowPreviewForecastResponse(ForecastResponse):
+    baseline_probability: Annotated[FiniteFloat, Field(ge=0, le=1)] = Field(
+        description="Aynı kayıttaki taban oranı (R0) olasılığı"
+    )
+    baseline_diff: Annotated[FiniteFloat, Field(ge=-1, le=1)] = Field(
+        description="Model olasılığı ile taban oranı arasındaki fark"
+    )
+
+    @model_validator(mode="after")
+    def valid_baseline(self):
+        expected = self.probability - self.baseline_probability
+        if abs(expected - self.baseline_diff) > 1e-9:
+            raise ValueError("Taban oranı farkı olasılıklarla tutarsız")
+        return self
+
+
+class ShadowPreviewResponse(APIModel):
+    state: Literal["preview", "insufficient_data", "unavailable"]
+    reasons: tuple[ShadowPreviewReason, ...]
+    forecast: ShadowPreviewForecastResponse | None
+    generated_at: UTCDateTime
+
+    @model_validator(mode="after")
+    def valid_state(self):
+        allowed = {
+            "unavailable": {"shadow_record_missing"},
+            "insufficient_data": {
+                "history_below_30",
+                "recent_missing_over_30_percent",
+                "family_not_in_training",
+            },
+            "preview": set(),
+        }[self.state]
+        if (
+            (self.forecast is not None) != (self.state == "preview")
+            or bool(self.reasons) != (self.state != "preview")
+            or not set(self.reasons) <= allowed
+            or tuple(sorted(set(self.reasons))) != self.reasons
+        ):
+            raise ValueError("Ön izleme durumu, gerekçeleri ve olasılığı tutarsız")
+        if self.forecast is not None and self.forecast.recorded_at > self.generated_at:
+            raise ValueError("Ön izleme kaydı istek zamanından sonra")
+        return self
+
+
 class RunResponse(APIModel):
     run_id: int
     trigger: Literal["manual", "scheduled"]

@@ -17,6 +17,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
 
 from app.api import caching, database
+from app.api import shadow_preview as preview
 from app.api.metrics import RequestMetrics
 from app.api.models import (
     SummaryQuery,
@@ -40,6 +41,7 @@ from app.api.schemas import (
     ProductResponse,
     ProductSummaryResponse,
     RunsResponse,
+    ShadowPreviewResponse,
     StatusResponse,
     SummarySort,
     SummaryState,
@@ -591,6 +593,37 @@ def create_app() -> FastAPI:
         try:
             result = shadow_display.prediction_for(identity)
             return PredictionResponse.model_validate(result)
+        except shadow_display.READ_ERRORS as exc:
+            _log_server_error(request, 503, "prediction_unavailable", exc)
+            return error_response(
+                503,
+                "prediction_unavailable",
+                "Tahmin kaydı şu anda doğrulanamıyor.",
+                request_id=_request_id(request),
+            )
+
+    @app.get(
+        "/api/v1/products/{product_key}/shadow-preview",
+        response_model=ShadowPreviewResponse,
+        tags=["Tahmin"],
+        summary="Gölge tahmin ön izlemesi (kesin değerlendirme öncesi)",
+        description=(
+            "Seçili telefonun resmî gölge kayıtlarındaki en son gününü salt "
+            "okunur ön izleme olarak döndürür. Resmî gösterim onayı yerine "
+            "geçmez; istek sırasında model yüklenmez veya eğitim yapılmaz."
+        ),
+    )
+    def shadow_preview(
+        request: Request,
+        product_key: ProductKey,
+    ) -> ShadowPreviewResponse | JSONResponse:
+        with ready_connection(request) as conn:
+            identity = read.read_product_identity(conn, product_key)
+        if identity is None:
+            return error_response(404, "product_not_found", "Telefon bulunamadı.")
+        try:
+            result = preview.preview_for(identity)
+            return ShadowPreviewResponse.model_validate(result)
         except shadow_display.READ_ERRORS as exc:
             _log_server_error(request, 503, "prediction_unavailable", exc)
             return error_response(

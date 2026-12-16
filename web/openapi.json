@@ -1195,6 +1195,93 @@
           }
         }
       }
+    },
+    "/api/v1/products/{product_key}/shadow-preview": {
+      "get": {
+        "tags": [
+          "Tahmin"
+        ],
+        "summary": "Gölge tahmin ön izlemesi (kesin değerlendirme öncesi)",
+        "description": "Seçili telefonun resmî gölge kayıtlarındaki en son gününü salt okunur ön izleme olarak döndürür. Resmî gösterim onayı yerine geçmez; istek sırasında model yüklenmez veya eğitim yapılmaz.",
+        "operationId": "shadow_preview_api_v1_products__product_key__shadow_preview_get",
+        "parameters": [
+          {
+            "name": "product_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "description": "Ürün anahtarı (ör. apple_iphone_15_128gb)",
+              "title": "Product Key"
+            },
+            "description": "Ürün anahtarı (ör. apple_iphone_15_128gb)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShadowPreviewResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2959,6 +3046,137 @@
           "generated_at"
         ],
         "title": "RunsResponse"
+      },
+      "ShadowPreviewForecastResponse": {
+        "properties": {
+          "probability": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability"
+          },
+          "model_name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Model Name"
+          },
+          "anchor_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Anchor Day"
+          },
+          "anchor_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Anchor At"
+          },
+          "reference_price_kurus": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Reference Price Kurus",
+            "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+          },
+          "target_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Target Start"
+          },
+          "target_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Target End"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At"
+          },
+          "listing_count": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Listing Count"
+          },
+          "baseline_probability": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Baseline Probability",
+            "description": "Aynı kayıttaki taban oranı (R0) olasılığı"
+          },
+          "baseline_diff": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Baseline Diff",
+            "description": "Model olasılığı ile taban oranı arasındaki fark"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "probability",
+          "model_name",
+          "anchor_day",
+          "anchor_at",
+          "reference_price_kurus",
+          "target_start",
+          "target_end",
+          "recorded_at",
+          "listing_count",
+          "baseline_probability",
+          "baseline_diff"
+        ],
+        "title": "ShadowPreviewForecastResponse"
+      },
+      "ShadowPreviewResponse": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "preview",
+              "insufficient_data",
+              "unavailable"
+            ],
+            "title": "State"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "shadow_record_missing",
+                "history_below_30",
+                "recent_missing_over_30_percent",
+                "family_not_in_training"
+              ]
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShadowPreviewForecastResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state",
+          "reasons",
+          "forecast",
+          "generated_at"
+        ],
+        "title": "ShadowPreviewResponse"
       },
       "StatisticsResponse": {
         "properties": {
