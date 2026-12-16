@@ -123,19 +123,19 @@ Model ve kanıt dosyaları Git dışındadır. Gerekli yollar
 
 ## 📊 Güncel kapsam
 
-Katalog 15 Aralık 2026'da doğrulandı. Ölçüm tarihleri ilgili satırlardadır.
+Katalog 16 Aralık 2026'da doğrulandı. Ölçüm tarihleri ilgili satırlardadır.
 
 | Alan | Durum |
 |---|---|
 | Kaynaklar ve keşif hedefleri | Trendyol ve Hepsiburada. 25 hedefin 24'ü etkin. Apple 9, Samsung 8, Xiaomi 6, POCO 2. |
-| Katalog | 61 ürünün 59'u ve 408 bağlantının 355'i etkin (Hepsiburada 249/200, Trendyol 159/155). Sayfası olmayan Galaxy S25 512 GB 20 Kasım'da ve Xiaomi 14T Pro 1 TB 14 Aralık'ta; sürekli HTTP 404 döndüren `trendyol_1208111572` 29 Kasım'da, 38 Hepsiburada sayfası 6 Aralık'ta, 3 Hepsiburada sayfası 9 Aralık'ta, 5 Hepsiburada sayfası 14 Aralık'ta ve `hepsiburada_hbcv00007mieml` 15 Aralık'ta pasife alındı. |
+| Katalog | 61 ürünün 59'u ve 408 bağlantının 354'ü etkin (Hepsiburada 249/199, Trendyol 159/155). Sayfası olmayan Galaxy S25 512 GB 20 Kasım'da ve Xiaomi 14T Pro 1 TB 14 Aralık'ta; sürekli HTTP 404 döndüren `trendyol_1208111572` 29 Kasım'da, 38 Hepsiburada sayfası 6 Aralık'ta, 3 Hepsiburada sayfası 9 Aralık'ta, 5 Hepsiburada sayfası 14 Aralık'ta, `hepsiburada_hbcv00007mieml` 15 Aralık'ta ve `hepsiburada_hbcv00007vxfp0` 16 Aralık'ta pasife alındı. |
 | Bağlantıların markalara dağılımı | Apple 189, Samsung 133, Xiaomi 81, POCO 5. Pasif bağlantılar dahil. |
 | Görev saatleri (İstanbul) | Fiyat turu her gün 10:00 ve 22:00. Gölge tahmin 11:00. Otomatik kabul yapan haftalık keşif Pazar 14:00. |
 | Cimri geçmişi | 4 Kasım denetimi. 58 ürün, 22.595 kayıt, 14 üründe 699 eksik fiyat. 9 Ekim 2025–2 Kasım 2026. S24 FE 128 GB 3 Kasım 2025'te, diğer 57 ürün 9 Ekim'de başlar. Ürünlerin kendi ilk ve son kayıtları arasında kayıtsız gün yok. Galaxy S25 512 GB ile Redmi Note 14 Pro 5G 256 GB eşleştirmesi bulunamadı. Son alım 2 Kasım. |
-| Kendi toplama geçmişi | 15 Aralık 11:00 görüntüsü, 28 Eylül 15:39–15 Aralık 10:31. 155 turun 154'ü tamamlandı, biri yarıda kaldı; 56.055 sayfa sonucu var (Tur 155'te `355` etkin sayfa veritabanına eşitlendi). |
+| Kendi toplama geçmişi | 16 Aralık 11:00 görüntüsü, 28 Eylül 15:39–16 Aralık 10:33. 157 turun 156'sı tamamlandı, biri yarıda kaldı; 56.765 sayfa sonucu var (16 Aralık bakımındaki 354 etkin sayfa 22:00 Tur 158'de eşitlenecek). |
 | Fiyat boşlukları | 4 Kasım denetiminde, 3 Kasım'a kadar kapanmış 2.199 ürün-günün 1.796'sında fiyat, 310'unda yalnız stoksuz sonuç, 16'sında fiyat yerine hata, 77'sinde kontrol yok. ML için 22:00 başlangıç fiyatı 776, günlük minimum 463 ürün-günde bulunamadı. Son iki sayı farklı ölçümlerdir. |
-| Haftalık işletim ve yedek | 7–13 Aralık'ta son 7 kapanmış günün 14/14, son 14 günün 28/28 zaman dilimi tamamlandı; 7 gölge görevi çıkış 0 verdi. 13 Aralık 14:00 keşfi 15/48 tam sonuçla 6 yeni sayfa ekledi. 14 Aralık'ta 5 Hepsiburada sayfası ile Xiaomi 14T Pro 1 TB pasife alındı; Tur 153 (`356` sayfa), haftalık yedek (`yedek_20261214_104255`, E: + OneDrive, `210` dosya `verify`) ve gölge (`2.138` kayıt) tamamlandı. 15 Aralık'ta `hepsiburada_hbcv00007mieml` pasife alındı; Tur 155 (`355` sayfa, 1 HTTP 404 — `7vxfp0` 2. tur) canlı kabulü ve 15 Aralık 11:00 gölge kaydı (`2.184` kayıt, `27` gösterilebilir) tamamlandı. |
-| Otomatik testler | 15 Aralık'ta yerelde iki test rolüyle 3.008 test geçti, 1 test atlandı (Windows sembolik bağlantı oluşturamadığı için; CI'da Linux'ta çalışır). Web arayüzünde 81 Vitest testi (4 Aralık) geçti. Black, Flake8, belge denetimi ve 11 adımlı yapay Docker kabulü geçti. |
+| Haftalık işletim ve yedek | 7–13 Aralık'ta 14/14 ve son 14 günde 28/28 zaman dilimi tamamlandı; 13 Aralık keşfi 6 yeni sayfa ekledi. 14 Aralık'ta 5 sayfa + Xiaomi 14T Pro 1 TB, 15 Aralık'ta `7mieml` pasife alındı; Tur 153/155 ve haftalık yedek (`yedek_20261214_104255`, E: + OneDrive, `210` dosya `verify`) tamamlandı. 16 Aralık'ta 11:00 gölge kaydı 44 yeni kayıtla `2.228` toplama ve `40` gösterilebilire toparlandı; 4 tur 404 veren `hepsiburada_hbcv00007vxfp0` pasife alındı, 4 sayfa izlemede. |
+| Otomatik testler | 16 Aralık'ta PR #5 sonrası CI'da 3.046 Python testi, 81 Vitest testi, Black, Flake8, OpenAPI/tip/lint/derleme, belge denetimi ve 11 adımlı yapay Docker kabulü geçti; yerelde DB dışı 2.538 test ve `web/` kontrolleri temiz geçti. |
 | Docker gerçek paket kabulü | 10 Kasım 11:14 paketi. 57 dosya, 60 ürün, 85 tur, 29.447 sayfa sonucu, 22.595 Cimri satırı. Veri, şema ve dosya parmak izleri eşleşti. Salt okunur API rolü, grafikler, aktarım bildirimi ve kapalı tahmin doğrulandı. |
 
 Hepsiburada araması kısmi kalabilir. Katalog takip için doğrulanmış
