@@ -19,6 +19,7 @@ import {
   getProducts,
   getProductsSummary,
   getRuns,
+  getShadowPreview,
   getStatus,
 } from "./endpoints";
 
@@ -355,6 +356,37 @@ describe("API uç fonksiyonları", () => {
     await expect(getRuns(101)).rejects.toMatchObject({
       code: "invalid_request",
     });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("getShadowPreview doğru yolu kullanır ve productKey sınırlarını denetler", async () => {
+    const fetchMock = vi.fn<(input: string) => Promise<Response>>(() =>
+      Promise.resolve(jsonResponse({})),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await getShadowPreview("apple_iphone_15_128gb");
+    await getShadowPreview("a".repeat(128));
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v1/products/apple_iphone_15_128gb/shadow-preview",
+      `/api/v1/products/${"a".repeat(128)}/shadow-preview`,
+    ]);
+
+    fetchMock.mockClear();
+    for (const invalid of [
+      "",
+      "a".repeat(129),
+      "BÜYÜK_HARF",
+      "1_rakamla_baslar",
+      "../etc/passwd",
+      "apple iphone",
+      "apple%2Fiphone",
+    ]) {
+      await expect(getShadowPreview(invalid)).rejects.toMatchObject({
+        code: "invalid_request",
+      });
+    }
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

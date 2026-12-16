@@ -1,5 +1,5 @@
 /**
- * Merkezi query key fabrikası ve 12 salt okunur API ucu için TanStack Query
+ * Merkezi query key fabrikası ve 13 salt okunur API ucu için TanStack Query
  * hook'ları.
  */
 
@@ -18,6 +18,7 @@ import {
   getProducts,
   getProductsSummary,
   getRuns,
+  getShadowPreview,
   getStatus,
 } from "./endpoints";
 import type {
@@ -35,6 +36,7 @@ import type {
   ProductsSummaryQuery,
   ProductSummaryResponse,
   RunsResponse,
+  ShadowPreviewResponse,
   StatusResponse,
 } from "./types";
 
@@ -54,6 +56,8 @@ export const queryKeys = {
     ["api", "product", productKey, query] as const,
   prediction: (productKey: string) =>
     ["api", "prediction", productKey] as const,
+  shadowPreview: (productKey: string) =>
+    ["api", "shadow-preview", productKey] as const,
 };
 
 export interface QueryToggleOptions {
@@ -204,6 +208,19 @@ export function usePrediction(
     queryKey: queryKeys.prediction(productKey),
     queryFn: ({ signal }) => getPrediction(productKey, { signal }),
     // Tahmin kartı ürün detayından bağımsızdır; hata durumunda hemen raporlanır.
+    retry: false,
+    enabled: (options?.enabled ?? true) && productKey.length > 0,
+  });
+}
+
+export function useShadowPreview(
+  productKey: string,
+  options?: QueryToggleOptions,
+): UseQueryResult<ShadowPreviewResponse, ApiError> {
+  return useQuery<ShadowPreviewResponse, ApiError>({
+    queryKey: queryKeys.shadowPreview(productKey),
+    queryFn: ({ signal }) => getShadowPreview(productKey, { signal }),
+    // Ön izleme yalnız ek bilgidir; hata olursa beklemeden kapalı karta düşülür.
     retry: false,
     enabled: (options?.enabled ?? true) && productKey.length > 0,
   });

@@ -14,6 +14,7 @@ import {
   formatPredictionReasons,
   formatPriceDelta,
   formatProbability,
+  formatProbabilityPoints,
   formatProductName,
   formatRating,
   formatReasons,
@@ -47,7 +48,18 @@ describe("formatPercent ve formatPriceDelta", () => {
     expect(formatPercent(3.5, { signed: true })).toBe("+%3,5");
     expect(formatPercent(-0.01, { signed: true })).toBe("%0,0");
     expect(formatProbability(0.642)).toBe("%64,2");
+    expect(formatProbability(0.229)).toBe("%22,9");
+    expect(formatProbability(0.102)).toBe("%10,2");
     expect(formatPercent(null)).toBe(EMPTY_VALUE);
+  });
+
+  it("0–1 olasılık farkını 100 ile çarpıp işaretli yüzde puan olarak biçimler", () => {
+    expect(formatProbabilityPoints(0.127)).toBe("+12,7 puan");
+    expect(formatProbabilityPoints(-0.037)).toBe("−3,7 puan");
+    expect(formatProbabilityPoints(0)).toBe("0,0 puan");
+    expect(formatProbabilityPoints(-0.0004)).toBe("0,0 puan");
+    expect(formatProbabilityPoints(null)).toBe(EMPTY_VALUE);
+    expect(formatProbabilityPoints(Number.NaN)).toBe(EMPTY_VALUE);
   });
 
   it("fiyat farkını TL ve yüzde olarak birleştirir", () => {
@@ -129,6 +141,9 @@ describe("alan yardımcıları", () => {
     expect(formatReasons(["no_history"])).toContain("Tamamlanmış ürün turu");
     expect(formatPredictionReasons(["display_closed"])).toContain(
       "5 Ocak 2027",
+    );
+    expect(formatPredictionReasons(["shadow_record_missing"])).toBe(
+      "Bu telefon için tamamlanmış günlük gölge tahmin kaydı henüz bulunmuyor.",
     );
   });
 

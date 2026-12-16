@@ -62,6 +62,8 @@ export const PREDICTION_REASONS: Readonly<Record<string, string>> = {
     "Son 14 gündeki eksik günlük fiyat oranı %30'dan fazla.",
   family_not_in_training:
     "Bu telefon ailesi modelin eğitim verisinde bulunmuyor.",
+  shadow_record_missing:
+    "Bu telefon için tamamlanmış günlük gölge tahmin kaydı henüz bulunmuyor.",
 };
 
 export interface SignedFormatOptions {
@@ -200,6 +202,23 @@ export function formatProbability(value: number | null | undefined): string {
     return EMPTY_VALUE;
   }
   return formatPercent(value * 100, { decimals: 1 });
+}
+
+/**
+ * 0–1 aralığındaki iki olasılığın farkını yüzde puan olarak biçimler
+ * (ör. 0.127 → "+12,7 puan", -0.037 → "−3,7 puan").
+ */
+export function formatProbabilityPoints(
+  value: number | null | undefined,
+): string {
+  if (value == null || !Number.isFinite(value)) {
+    return EMPTY_VALUE;
+  }
+  const points = value * 100;
+  const absFixed = Math.abs(points).toFixed(1);
+  const isZero = Number(absFixed) === 0;
+  const sign = isZero ? "" : points < 0 ? MINUS_SIGN : "+";
+  return `${sign}${absFixed.replace(".", ",")} puan`;
 }
 
 export function formatPriceDelta(

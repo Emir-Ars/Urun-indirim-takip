@@ -1,5 +1,5 @@
 /**
- * OpenAPI sözleşmesindeki 12 salt okunur GET ucu için tip güvenli fonksiyonlar.
+ * OpenAPI sözleşmesindeki 13 salt okunur GET ucu için tip güvenli fonksiyonlar.
  */
 
 import { ApiError, apiFetch, type ApiFetchOptions } from "./client";
@@ -18,6 +18,7 @@ import type {
   ProductsSummaryQuery,
   ProductSummaryResponse,
   RunsResponse,
+  ShadowPreviewResponse,
   StatusResponse,
 } from "./types";
 
@@ -188,6 +189,17 @@ export async function getPrediction(
   const key = assertProductKey(productKey);
   return apiFetch<PredictionResponse>(
     `/api/v1/products/${encodeURIComponent(key)}/prediction`,
+    options,
+  );
+}
+
+export async function getShadowPreview(
+  productKey: string,
+  options?: ApiFetchOptions,
+): Promise<ShadowPreviewResponse> {
+  const key = assertProductKey(productKey);
+  return apiFetch<ShadowPreviewResponse>(
+    `/api/v1/products/${encodeURIComponent(key)}/shadow-preview`,
     options,
   );
 }

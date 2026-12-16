@@ -21,6 +21,8 @@ export type RunsResponse = JsonGet200<"/api/v1/runs">;
 export type ProductResponse = JsonGet200<"/api/v1/products/{product_key}">;
 export type PredictionResponse =
   JsonGet200<"/api/v1/products/{product_key}/prediction">;
+export type ShadowPreviewResponse =
+  JsonGet200<"/api/v1/products/{product_key}/shadow-preview">;
 
 export type ProductsSummaryQuery = NonNullable<
   paths["/api/v1/products/summary"]["get"]["parameters"]["query"]
@@ -57,3 +59,5 @@ export type PlatformLeader = components["schemas"]["PlatformLeader"];
 export type OverviewCounts = components["schemas"]["OverviewCounts"];
 export type EndpointMetrics = components["schemas"]["EndpointMetrics"];
 export type ForecastResponse = components["schemas"]["ForecastResponse"];
+export type ShadowPreviewForecastResponse =
+  components["schemas"]["ShadowPreviewForecastResponse"];
