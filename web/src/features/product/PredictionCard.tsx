@@ -1,6 +1,11 @@
-import { BrainCircuit, Lock, RefreshCw, ShieldAlert } from "lucide-react";
+import { BrainCircuit, Eye, Lock, RefreshCw, ShieldAlert } from "lucide-react";
 
-import { usePrediction } from "../../api";
+import {
+  usePrediction,
+  useShadowPreview,
+  type PredictionResponse,
+  type ShadowPreviewForecastResponse,
+} from "../../api";
 import { Badge } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
 import {
@@ -9,7 +14,16 @@ import {
   formatMoney,
   formatPredictionReasons,
   formatProbability,
+  formatProbabilityPoints,
 } from "../../lib/format";
+
+const SHADOW_PREVIEW_LABEL = "Gölge Mod · Ön İzleme";
+const SHADOW_PREVIEW_NOTE =
+  "Resmî gösterim onayı 5 Ocak 2027 kesin değerlendirmesine kadar kapalıdır; aşağıda dondurulmuş R2 + Platt modelinin kayıtlı son gölge tahmini ön izleme olarak sunulur.";
+
+function probabilityWidth(probability: number): string {
+  return `${Math.min(100, Math.max(0, Math.round(probability * 100)))}%`;
+}
 
 export interface PredictionCardProps {
   productKey: string;
@@ -21,6 +35,11 @@ export function PredictionCard({
   enabled = true,
 }: PredictionCardProps) {
   const prediction = usePrediction(productKey, { enabled });
+  // Ön izleme yalnız resmî gösterim kapalıyken istenir; resmî tahmin açıkken
+  // ek ağ isteği atılmaz.
+  const shadowPreview = useShadowPreview(productKey, {
+    enabled: enabled && prediction.data?.state === "closed",
+  });
 
   if (!enabled) {
     return null;
@@ -128,18 +147,29 @@ export function PredictionCard({
           </div>
         </div>
       ) : prediction.data.state === "closed" ? (
-        <div className="rounded-xl border border-border-subtle bg-surface-muted/60 p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Lock className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-            <span className="text-sm font-semibold text-ink">
-              Gösterim Kapalı · 5 Ocak 2027 Kesin Değerlendirme Kapısı
-            </span>
-            <Badge tone="info">Dondurulmuş R2 + Platt</Badge>
+        shadowPreview.isPending ? (
+          <div aria-label="Gölge ön izleme yükleniyor" className="space-y-2.5">
+            <div className="h-5 w-40 animate-pulse rounded bg-surface-muted" />
+            <div className="h-12 w-full animate-pulse rounded-xl bg-surface-muted" />
           </div>
-          <p className="mt-2 text-sm text-ink-muted">
-            {formatPredictionReasons(prediction.data.reasons)}
-          </p>
-        </div>
+        ) : shadowPreview.isError ? (
+          <ClosedNotice reasons={prediction.data.reasons} />
+        ) : shadowPreview.data.state === "preview" &&
+          shadowPreview.data.forecast ? (
+          <ShadowPreview forecast={shadowPreview.data.forecast} />
+        ) : shadowPreview.data.state === "insufficient_data" ? (
+          <div className="space-y-2 rounded-xl border border-border-subtle bg-surface-muted/60 p-4">
+            <ShadowPreviewBadge />
+            <p className="text-sm font-semibold text-ink">
+              Bu telefon gölge ön izlemeye dahil edilmedi
+            </p>
+            <p className="text-sm text-ink-muted">
+              {formatPredictionReasons(shadowPreview.data.reasons)}
+            </p>
+          </div>
+        ) : (
+          <ClosedNotice reasons={prediction.data.reasons} />
+        )
       ) : (
         <div className="rounded-xl border border-border-subtle bg-surface-muted/60 p-4">
           <p className="text-sm font-semibold text-ink">
@@ -153,5 +183,93 @@ export function PredictionCard({
         </div>
       )}
     </Card>
+  );
+}
+
+function ClosedNotice({ reasons }: { reasons: PredictionResponse["reasons"] }) {
+  return (
+    <div className="rounded-xl border border-border-subtle bg-surface-muted/60 p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Lock className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+        <span className="text-sm font-semibold text-ink">
+          Gösterim Kapalı · 5 Ocak 2027 Kesin Değerlendirme Kapısı
+        </span>
+        <Badge tone="info">Dondurulmuş R2 + Platt</Badge>
+      </div>
+      <p className="mt-2 text-sm text-ink-muted">
+        {formatPredictionReasons(reasons)}
+      </p>
+    </div>
+  );
+}
+
+function ShadowPreviewBadge() {
+  return (
+    <Badge tone="warning">
+      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+      <span>{SHADOW_PREVIEW_LABEL}</span>
+    </Badge>
+  );
+}
+
+function ShadowPreview({
+  forecast,
+}: {
+  forecast: ShadowPreviewForecastResponse;
+}) {
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2 rounded-xl border border-warning/30 bg-warning/5 p-3">
+        <ShadowPreviewBadge />
+        <p className="text-xs text-ink-muted">{SHADOW_PREVIEW_NOTE}</p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-border-subtle bg-surface p-4">
+          <p className="text-xs font-medium text-ink-muted">
+            7 Gün İçinde En Az %5 Düşüş Olasılığı
+          </p>
+          <p className="mt-1 tabular-nums text-3xl font-bold text-ink">
+            {formatProbability(forecast.probability)}
+          </p>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-muted">
+            <div
+              className="h-full rounded-full bg-ink-muted"
+              style={{ width: probabilityWidth(forecast.probability) }}
+            />
+          </div>
+          <p className="mt-2 text-xs text-ink-muted tabular-nums">
+            Sabit oran R0: {formatProbability(forecast.baseline_probability)} ·
+            Fark: {formatProbabilityPoints(forecast.baseline_diff)}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-border-subtle bg-surface p-4">
+          <p className="text-xs text-ink-muted">
+            Referans 22:00 Fiyatı ({formatIstanbulDate(forecast.anchor_day)})
+          </p>
+          <p className="mt-1 tabular-nums text-lg font-semibold text-ink">
+            {formatMoney(forecast.reference_price_kurus)}
+          </p>
+          <p className="mt-1 text-xs text-ink-muted tabular-nums">
+            Kapsam: {forecast.listing_count} sayfa
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-border-subtle bg-surface p-4">
+          <p className="text-xs text-ink-muted">Hedef 7 Gün Penceresi</p>
+          <p className="mt-1 tabular-nums text-sm font-semibold text-ink">
+            {formatIstanbulDate(forecast.target_start)} –{" "}
+            {formatIstanbulDate(forecast.target_end)}
+          </p>
+          <p className="mt-1 text-xs text-ink-muted tabular-nums">
+            Model: {forecast.model_name} · Kayıt:{" "}
+            {formatIstanbulTime(forecast.recorded_at, {
+              includeSeconds: false,
+            })}
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
