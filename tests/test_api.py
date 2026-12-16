@@ -172,6 +172,7 @@ def test_openapi_describes_routes_models_and_parameter_bounds(stub):
         "/api/v1/runs",
         "/api/v1/products/{product_key}",
         "/api/v1/products/{product_key}/prediction",
+        "/api/v1/products/{product_key}/shadow-preview",
     }
     assert "kuruş" in spec["info"]["description"]
     assert {tag["name"] for tag in spec["tags"]} == {

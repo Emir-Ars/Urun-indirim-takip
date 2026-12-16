@@ -101,6 +101,7 @@ def make_client(dist):
         "/api/v1/status",
         "/api/v1/products/apple_iphone_15_128gb",
         "/api/v1/products/apple_iphone_15_128gb/prediction",
+        "/api/v1/products/apple_iphone_15_128gb/shadow-preview",
     ],
 )
 def test_allowed_api_paths_go_to_fixed_local_api(make_client, path):

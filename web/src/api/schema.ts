@@ -242,6 +242,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products/{product_key}/shadow-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Gölge tahmin ön izlemesi (kesin değerlendirme öncesi)
+         * @description Seçili telefonun resmî gölge kayıtlarındaki en son gününü salt okunur ön izleme olarak döndürür. Resmî gösterim onayı yerine geçmez; istek sırasında model yüklenmez veya eğitim yapılmaz.
+         */
+        get: operations["shadow_preview_api_v1_products__product_key__shadow_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -852,6 +872,71 @@ export interface components {
         RunsResponse: {
             /** Runs */
             runs: components["schemas"]["RunSummaryItem"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+        };
+        /** ShadowPreviewForecastResponse */
+        ShadowPreviewForecastResponse: {
+            /** Probability */
+            probability: number;
+            /** Model Name */
+            model_name: string;
+            /**
+             * Anchor Day
+             * Format: date
+             */
+            anchor_day: string;
+            /**
+             * Anchor At
+             * Format: date-time
+             */
+            anchor_at: string;
+            /**
+             * Reference Price Kurus
+             * @description TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)
+             */
+            reference_price_kurus: number;
+            /**
+             * Target Start
+             * Format: date
+             */
+            target_start: string;
+            /**
+             * Target End
+             * Format: date
+             */
+            target_end: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Listing Count */
+            listing_count: number;
+            /**
+             * Baseline Probability
+             * @description Aynı kayıttaki taban oranı (R0) olasılığı
+             */
+            baseline_probability: number;
+            /**
+             * Baseline Diff
+             * @description Model olasılığı ile taban oranı arasındaki fark
+             */
+            baseline_diff: number;
+        };
+        /** ShadowPreviewResponse */
+        ShadowPreviewResponse: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "preview" | "insufficient_data" | "unavailable";
+            /** Reasons */
+            reasons: ("shadow_record_missing" | "history_below_30" | "recent_missing_over_30_percent" | "family_not_in_training")[];
+            forecast: components["schemas"]["ShadowPreviewForecastResponse"] | null;
             /**
              * Generated At
              * Format: date-time
@@ -1678,6 +1763,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PredictionResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    shadow_preview_api_v1_products__product_key__shadow_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ürün anahtarı (ör. apple_iphone_15_128gb) */
+                product_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShadowPreviewResponse"];
                 };
             };
             /** @description Not Found */
