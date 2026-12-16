@@ -179,6 +179,13 @@ Belge kuralları (20 Ekim kullanıcı kararı):
   Her ikisi de yalnız `_test` veritabanına bağlanır. Testlere gerçek
   `DATABASE_URL` ve `API_DATABASE_URL` aktarılmaz. Çıktıda `skipped` sayısı
   0 değilse "bütün testler geçti" denmez.
+- Tam `pytest` (veritabanı testleri dahil) yerel `localhost:5432` PostgreSQL
+  erişimiyle (sandbox dışı, `BypassSandbox: true`) koşulur. Veritabanı
+  erişimi olmayan ortamda yalnız DB dışı testler koşulacaksa aynı komut içinde
+  `TEST_DATABASE_URL` ve `TEST_API_DATABASE_URL` geçici temizlenir (ör.
+  `$env:TEST_DATABASE_URL=''; $env:TEST_API_DATABASE_URL=''; .venv\Scripts\python.exe -m pytest -q`)
+  veya ilgili test dosyaları seçilir. Bağlanamayan test adresi aynı oturumda
+  tekrar denenmeden hata verir (`tests/conftest.py`).
 - `web/` değiştiğinde `web` klasöründe ayrıca `npm run api:types:check`,
   `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test` ve
   `npm run build` çalıştırılır (PowerShell 5.1'de `npm.cmd`).

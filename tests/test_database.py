@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from curl_cffi import requests as curl_requests
-from psycopg import errors, sql
+from psycopg import OperationalError, errors, sql
 
 from app.database.__main__ import main
 from app.database.connection import connect
@@ -23,6 +23,7 @@ from app.database.migrate import (
 )
 from app.scraper.http import PageClient
 from app.settings import Runtime
+import conftest
 from conftest import ensure_test_database
 from tests.support.database import insert
 
@@ -1032,3 +1033,69 @@ def test_real_http_request_is_blocked_in_tests(monkeypatch):
 def test_module_level_curl_request_is_blocked_in_tests():
     with pytest.raises(pytest.fail.Exception, match="internete çıkmaya çalıştı"):
         curl_requests.get("https://127.0.0.1/", timeout=1)
+
+
+def test_failed_test_connection_is_not_retried_in_same_session(monkeypatch):
+    # Aynı oturumda ikinci test erişilemeyen adres için zaman aşımı beklemesin.
+    url_a = "postgresql://localhost/a_test"
+    calls = []
+
+    def fake_connect(url):
+        calls.append(url)
+        raise OperationalError("bağlantı zaman aşımı")
+
+    monkeypatch.setattr(conftest, "_FAILED_TEST_CONNECTIONS", {})
+    monkeypatch.setattr(conftest, "connect", fake_connect)
+
+    with pytest.raises(OperationalError) as first_err:
+        conftest._connect_test(url_a)
+    with pytest.raises(OperationalError) as second_err:
+        conftest._connect_test(url_a)
+
+    assert second_err.value is first_err.value
+    assert calls == [url_a]
+
+
+def test_failed_connection_cache_is_per_url(monkeypatch):
+    # Bir adresin hatası farklı test bağlantısı adresini engellememeli.
+    url_a = "postgresql://localhost/a_test"
+    url_b = "postgresql://localhost/b_test"
+    calls = []
+    fake_conn = object()
+
+    def fake_connect(url):
+        calls.append(url)
+        if url == url_a:
+            raise OperationalError("bağlantı zaman aşımı")
+        return fake_conn
+
+    monkeypatch.setattr(conftest, "_FAILED_TEST_CONNECTIONS", {})
+    monkeypatch.setattr(conftest, "connect", fake_connect)
+
+    with pytest.raises(OperationalError):
+        conftest._connect_test(url_a)
+    assert conftest._connect_test(url_b) is fake_conn
+    with pytest.raises(OperationalError):
+        conftest._connect_test(url_a)
+
+    assert calls == [url_a, url_b]
+
+
+def test_successful_test_connection_is_not_cached(monkeypatch):
+    # Başarılı bağlantılar her test için taze açılmalı, önbelleğe girmemeli.
+    url_a = "postgresql://localhost/a_test"
+    calls = []
+
+    def fake_connect(url):
+        calls.append(url)
+        return object()
+
+    monkeypatch.setattr(conftest, "_FAILED_TEST_CONNECTIONS", {})
+    monkeypatch.setattr(conftest, "connect", fake_connect)
+
+    first = conftest._connect_test(url_a)
+    second = conftest._connect_test(url_a)
+
+    assert first is not second
+    assert calls == [url_a, url_a]
+    assert conftest._FAILED_TEST_CONNECTIONS == {}

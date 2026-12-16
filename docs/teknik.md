@@ -1252,6 +1252,9 @@ okuma bağlantısının kullanıcısı `fiyat_takip_api_test` olmalı. `db` test
 izinlerini yeniden verir; yönetici rolü veya şifre oluşturmaz. Üretim adresleri
 her testte ortamdan silinir. API adresi yoksa rol testleri yerelde atlanır;
 CI'da başarısız olur. CI kendi geçici sunucusunda test hesabını kurar.
+Bağlanamayan bir test adresi (`psycopg.OperationalError`) aynı pytest
+oturumu boyunca önbelleğe alınır; sonraki testler zaman aşımı beklemeden
+anında aynı hatayla `ERROR` verir (atlanmaz, CI davranışı değişmez).
 
 Gerçek HTTPX ağ transport'ları otomatik testlerde kapalıdır;
 MockTransport/ASGI/TestClient süreç içinde çalışır. Yerel API'ye gerçek ağ
