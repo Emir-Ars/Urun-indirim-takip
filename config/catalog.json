@@ -1610,7 +1610,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/apple-iphone-17-pro-1-tb-abis-p-HBCV00009Z403Y",
       "color": "Abis",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "trendyol_985256857",
@@ -1962,7 +1962,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/samsung-galaxy-s25-ultra-256-gb-titanyum-mavi-p-HBCV00007VSHAZ",
       "color": "Mavi Titanyum",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "hepsiburada_hbcv00007vxfp0",
@@ -2626,7 +2626,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/xiaomi-14t-pro-512-gb-12-gb-ram-xiaomi-turkiye-garantili-siyah-p-HBCV00006YA8B0",
       "color": "Siyah",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "trendyol_963232257",
@@ -3098,7 +3098,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/redmi-note-13-pro-5g-256-gb-8-gb-ram-turkiye-garantili-mavi-p-HBCV00008GIZFI",
       "color": "Mavi",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "trendyol_930528176",
@@ -3218,7 +3218,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/xiaomi-14t-pro-512-gb-12-gb-ram-xiaomi-turkiye-garantili-titan-gri-p-HBCV00006YA8AZ",
       "color": "Titan Gri",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "hepsiburada_hbcv00007a36p9",
@@ -3666,7 +3666,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/samsung-galaxy-s23-fe-128-gb-samsung-turkiye-garantili-nane-rengi-p-HBCV000052WYQ2",
       "color": "Nane Rengi",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "hepsiburada_hbcv0000r8zms8",
