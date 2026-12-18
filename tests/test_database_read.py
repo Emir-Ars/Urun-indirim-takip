@@ -725,10 +725,11 @@ def test_platform_lows_10d_window_and_completed_runs_only(world, api_db):
     )
     # Yarıda kalan, süren ve başka ürünün turu sayılmaz.
     add_run(world, inside + timedelta(days=2), {"a": ("offer", 100)}, "interrupted")
-    add_run(world, inside + timedelta(days=3), {"c": ("offer", 200)}, "running")
     add_run(world, inside + timedelta(days=4), {"d": ("offer", 300)})
     # Referans anından sonraki tur da pencerenin dışındadır.
     add_run(world, reference, {"a": ("offer", 400)})
+    # Aynı anda tek süren tur olabilir: süren tur en son açılır.
+    add_run(world, inside + timedelta(days=3), {"c": ("offer", 200)}, "running")
     result = read.read_platform_lows_10d(api_db, 1, reference)
     assert lows(result) == [
         ("hepsiburada", 8800, 1, inside + timedelta(days=1, minutes=2)),
