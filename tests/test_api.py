@@ -173,6 +173,12 @@ def test_openapi_describes_routes_models_and_parameter_bounds(stub):
         "/api/v1/products/{product_key}",
         "/api/v1/products/{product_key}/prediction",
         "/api/v1/products/{product_key}/shadow-preview",
+        "/api/v1/products/{product_key}/offers",
+        "/api/v1/products/{product_key}/history",
+        "/api/v1/products/{product_key}/cimri-history",
+        "/api/v1/products/{product_key}/statistics",
+        "/api/v1/brands",
+        "/api/v1/platforms",
     }
     assert "kuruş" in spec["info"]["description"]
     assert {tag["name"] for tag in spec["tags"]} == {

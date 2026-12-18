@@ -173,6 +173,37 @@ class OverviewSnapshot:
     last_run: RunSummaryRow | None
 
 
+@dataclass(frozen=True)
+class PlatformLow10d:
+    """Bir platformda son 10 gündeki tamamlanmış turların en düşük teklif fiyatı."""
+
+    platform: str
+    platform_name: str
+    low_10d_kurus: int
+    observations: int
+    period_started_at: datetime
+    period_ended_at: datetime
+
+
+@dataclass(frozen=True)
+class ProductStatisticsSnapshot:
+    snapshot: ProductSnapshot
+    platform_lows_10d: tuple[PlatformLow10d, ...]
+
+
+@dataclass(frozen=True)
+class PlatformOfferRow:
+    platform: str
+    platform_name: str
+    offered_products: int
+
+
+@dataclass(frozen=True)
+class PlatformBreakdownSnapshot:
+    summary: tuple[ProductSummaryRow, ...]
+    platforms: tuple[PlatformOfferRow, ...]
+
+
 _PRODUCT_QUERY = (
     "SELECT product_id, product_key, brand, model, storage_gb, active FROM products"
 )
@@ -283,6 +314,48 @@ FROM listing_checks
 WHERE run_id = ANY(%s) AND outcome = 'error' AND error_code IS NOT NULL
 GROUP BY run_id, error_code
 ORDER BY run_id DESC, cnt DESC, error_code
+"""
+
+PLATFORM_LOW_DAYS = 10
+_PLATFORM_LOWS_QUERY = """
+SELECT l.platform, p.name AS platform_name,
+       min(c.current_price) AS low_10d_kurus,
+       count(*) AS observations,
+       min(c.checked_at) AS period_started_at,
+       max(c.checked_at) AS period_ended_at
+FROM listing_checks c
+JOIN collection_runs r ON r.run_id = c.run_id
+JOIN listings l ON l.listing_id = c.listing_id
+JOIN platforms p ON p.key = l.platform
+WHERE c.product_id = %s
+  AND r.status = 'completed'
+  AND c.outcome = 'offer'
+  AND c.current_price IS NOT NULL
+  AND c.checked_at BETWEEN %s AND %s
+GROUP BY l.platform, p.name
+ORDER BY l.platform
+"""
+_PLATFORM_OFFERS_QUERY = """
+WITH latest AS (
+    SELECT DISTINCT ON (v.product_id) v.product_id, v.run_id
+    FROM product_run_prices v
+    JOIN products pr ON pr.product_id = v.product_id
+    WHERE pr.active
+    ORDER BY v.product_id, v.run_id DESC
+),
+offered AS (
+    SELECT li.platform, count(DISTINCT c.product_id) AS offered_products
+    FROM latest lt
+    JOIN listing_checks c ON c.run_id = lt.run_id AND c.product_id = lt.product_id
+    JOIN listings li ON li.listing_id = c.listing_id
+    WHERE c.outcome = 'offer' AND c.current_price IS NOT NULL
+    GROUP BY li.platform
+)
+SELECT pl.key AS platform, pl.name AS platform_name,
+       coalesce(o.offered_products, 0) AS offered_products
+FROM platforms pl
+LEFT JOIN offered o ON o.platform = pl.key
+ORDER BY pl.key
 """
 
 
@@ -515,3 +588,57 @@ def _product_snapshot(
         all_history,
         cimri_history,
     )
+
+
+def _platform_window(reference_at: datetime) -> tuple[datetime, datetime]:
+    if not isinstance(reference_at, datetime) or reference_at.utcoffset() is None:
+        raise ValueError("reference_at saat dilimi bilgisi olan bir zaman olmalı")
+    return reference_at - timedelta(days=PLATFORM_LOW_DAYS), reference_at
+
+
+def _platform_lows(
+    conn, product_id: int, reference_at: datetime
+) -> tuple[PlatformLow10d, ...]:
+    start, end = _platform_window(reference_at)
+    rows = _rows(conn, _PLATFORM_LOWS_QUERY, (product_id, start, end))
+    return tuple(PlatformLow10d(**row) for row in rows)
+
+
+def read_platform_lows_10d(
+    conn: psycopg.Connection, product_id: int, reference_at: datetime
+) -> tuple[PlatformLow10d, ...]:
+    """Ürünün platform bazında `[reference_at - 10 gün, reference_at]` dibini okur.
+
+    Yalnız tamamlanmış turların fiyatlı `offer` kontrolleri sayılır; süren veya
+    yarıda kalan turun fiyatı dibi belirlemez. Gözlemi olmayan platform dönmez.
+    """
+    _platform_window(reference_at)
+    with _read_transaction(conn):
+        return _platform_lows(conn, product_id, reference_at)
+
+
+def read_product_statistics(
+    conn: psycopg.Connection, product_key: str, reference_at: datetime
+) -> ProductStatisticsSnapshot | None:
+    """Ürün görüntüsünü ve platform bazlı 10 günlük dibi aynı veri anından okur."""
+    _platform_window(reference_at)
+    with _read_transaction(conn):
+        snapshot = _product_snapshot(conn, product_key, 30, 1)
+        if snapshot is None:
+            return None
+        lows = _platform_lows(conn, snapshot.product.product_id, reference_at)
+        return ProductStatisticsSnapshot(snapshot, lows)
+
+
+def read_platform_breakdown(conn: psycopg.Connection) -> PlatformBreakdownSnapshot:
+    """Katalog özetini ve platform başına teklif veren ürün sayısını birlikte okur.
+
+    Teklif sayısı, her etkin ürünün son turunda o platformda fiyatlı en az bir
+    `offer` sonucu olup olmadığına bakar; kayıtlı her platform (teklifsiz de) döner.
+    """
+    with _read_transaction(conn):
+        summary = _summary_rows(conn)
+        rows = _rows(conn, _PLATFORM_OFFERS_QUERY)
+        return PlatformBreakdownSnapshot(
+            summary, tuple(PlatformOfferRow(**row) for row in rows)
+        )

@@ -53,6 +53,12 @@ def stub(monkeypatch):
     )
     monkeypatch.setattr(read, "read_product", lambda *args: None)
     monkeypatch.setattr(read, "read_product_identity", lambda *args: None)
+    monkeypatch.setattr(read, "read_product_statistics", lambda *args: None)
+    monkeypatch.setattr(
+        read,
+        "read_platform_breakdown",
+        lambda conn: read.PlatformBreakdownSnapshot((), ()),
+    )
     with TestClient(main.create_app(), raise_server_exceptions=False) as client:
         yield pool, client
     assert pool.opened == pool.closed == 1

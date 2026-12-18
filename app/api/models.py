@@ -5,11 +5,19 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 import unicodedata
 
+from app.api.outliers import NOT_OUTLIER, OutlierFlag, detect_offer_outliers
 from app.api.schemas import (
+    BrandsResponse,
     CompareResponse,
     DeliveryResponse,
+    ListingResponse,
     OverviewResponse,
+    PlatformsResponse,
+    ProductCimriHistoryResponse,
+    ProductHistoryResponse,
+    ProductOffersResponse,
     ProductResponse,
+    ProductStatisticsResponse,
     ProductSummaryResponse,
     RunsResponse,
     SummarySort,
@@ -17,8 +25,11 @@ from app.api.schemas import (
 )
 from app.delivery.state import DeliveryState
 from app.database.read import (
+    ListingResult,
     OverviewSnapshot,
+    PlatformBreakdownSnapshot,
     ProductSnapshot,
+    ProductStatisticsSnapshot,
     ProductSummaryRow,
     RunSummaryRow,
 )
@@ -353,4 +364,202 @@ def delivery_response(
             **details,
             "generated_at": generated_at,
         }
+    )
+
+
+def _offer_flags(
+    checks: tuple[ListingResult, ...], low_30d_kurus: int | None
+) -> dict[str, OutlierFlag]:
+    # Platformlar fiyatlandırmada birbirinden bağımsızdır: her platformun
+    # teklifleri kendi kümesinde değerlendirilir.
+    flags: dict[str, OutlierFlag] = {}
+    platforms = sorted({check.platform for check in checks})
+    for platform in platforms:
+        group = tuple(check for check in checks if check.platform == platform)
+        for check, flag in zip(
+            group, detect_offer_outliers(group, low_30d_kurus=low_30d_kurus)
+        ):
+            flags[check.listing_id] = flag
+    return flags
+
+
+def product_offers_response(
+    snapshot: ProductSnapshot,
+    generated_at: datetime,
+    *,
+    platform: str | None = None,
+    include_outliers: bool = True,
+) -> ProductOffersResponse:
+    """Son turun sayfalarını aykırılık bayraklarıyla döndürür.
+
+    `platform` verilirse yalnız o platformun sayfaları alınır; verilmezse her
+    platform ayrı küme olarak değerlendirilir. `outlier_count` her zaman tespit
+    edilen aykırı sayısıdır; `include_outliers=False` yalnız listeden çıkarır.
+    """
+    checks = tuple(
+        check
+        for check in snapshot.checks
+        if platform is None or check.platform == platform
+    )
+    low_30d = calculate_statistics(snapshot).low_30d.value
+    flags = _offer_flags(checks, low_30d)
+    offers = []
+    for check in checks:
+        flag = flags.get(check.listing_id, NOT_OUTLIER)
+        if flag.is_outlier and not include_outliers:
+            continue
+        offers.append(
+            {
+                **_listing_fields(check),
+                "is_outlier": flag.is_outlier,
+                "outlier_reason": flag.outlier_reason,
+            }
+        )
+    current = snapshot.current
+    return ProductOffersResponse.model_validate(
+        {
+            "product": snapshot.product,
+            "state": snapshot.state,
+            "run_id": current.run_id if current else None,
+            "checked_at": current.last_checked_at if current else None,
+            "best_offer": snapshot.best_offer,
+            "offers": tuple(offers),
+            "total_count": len(checks),
+            "outlier_count": sum(1 for flag in flags.values() if flag.is_outlier),
+            "generated_at": generated_at,
+            "currency": "TRY",
+        }
+    )
+
+
+def _listing_fields(check: ListingResult) -> dict:
+    # Ortak teklif sözleşmesinden geçirilir: iç hata metni gibi alanlar dışarı
+    # verilmez ve iki şema hiçbir zaman ayrışmaz.
+    return ListingResponse.model_validate(check).model_dump()
+
+
+def product_history_response(
+    snapshot: ProductSnapshot, days: int, generated_at: datetime
+) -> ProductHistoryResponse:
+    return ProductHistoryResponse.model_validate(
+        {
+            "product": snapshot.product,
+            "days": days,
+            "points": snapshot.history,
+            "generated_at": generated_at,
+            "currency": "TRY",
+        }
+    )
+
+
+def product_cimri_history_response(
+    snapshot: ProductSnapshot, days: int, generated_at: datetime
+) -> ProductCimriHistoryResponse:
+    return ProductCimriHistoryResponse.model_validate(
+        {
+            "product": snapshot.product,
+            "days": days,
+            "points": snapshot.cimri_history,
+            "generated_at": generated_at,
+            "currency": "TRY",
+        }
+    )
+
+
+def _offer_summary(checks: tuple[ListingResult, ...]) -> dict:
+    total = len(checks)
+    offers = [check for check in checks if check.outcome == "offer"]
+    in_stock = sum(1 for check in offers if check.stock_status == "Stokta Var")
+    critical = sum(1 for check in offers if check.stock_status == "Kritik Stok")
+    sold_out = sum(1 for check in checks if check.outcome == "sold_out")
+    errors = sum(1 for check in checks if check.outcome == "error")
+    scarcity = min(1.0, (sold_out + 0.5 * critical) / total) if total else 0.0
+    return {
+        "total_listings": total,
+        "in_stock_count": in_stock,
+        "critical_stock_count": critical,
+        "sold_out_count": sold_out,
+        "error_count": errors,
+        "scarcity_ratio": scarcity,
+    }
+
+
+def product_statistics_response(
+    data: ProductStatisticsSnapshot, generated_at: datetime
+) -> ProductStatisticsResponse:
+    snapshot = data.snapshot
+    return ProductStatisticsResponse.model_validate(
+        {
+            "product": snapshot.product,
+            "statistics": calculate_statistics(snapshot),
+            "platform_low_10d": data.platform_lows_10d,
+            "offer_summary": _offer_summary(snapshot.checks),
+            "generated_at": generated_at,
+            "currency": "TRY",
+        }
+    )
+
+
+def brands_response(
+    rows: tuple[ProductSummaryRow, ...], generated_at: datetime
+) -> BrandsResponse:
+    brands: dict[str, dict] = {}
+    for row in rows:
+        entry = brands.setdefault(
+            row.product.brand, {"products": 0, "prices": [], "storages": set()}
+        )
+        entry["products"] += 1
+        entry["storages"].add(row.product.storage_gb)
+        if row.state == "offer":
+            entry["prices"].append(row.best_price)
+    ordered = sorted(
+        brands.items(), key=lambda item: (-item[1]["products"], fold_text(item[0]))
+    )
+    return BrandsResponse.model_validate(
+        {
+            "brands": tuple(
+                {
+                    "brand": brand,
+                    "products": entry["products"],
+                    "offers": len(entry["prices"]),
+                    "min_price": min(entry["prices"], default=None),
+                    "max_price": max(entry["prices"], default=None),
+                    "storages_gb": tuple(sorted(entry["storages"])),
+                }
+                for brand, entry in ordered
+            ),
+            "generated_at": generated_at,
+            "currency": "TRY",
+        }
+    )
+
+
+def platforms_response(
+    data: PlatformBreakdownSnapshot, generated_at: datetime
+) -> PlatformsResponse:
+    names = {row.platform: row.platform_name for row in data.platforms}
+    offered = {row.platform: row.offered_products for row in data.platforms}
+    leaders: Counter[str] = Counter()
+    for row in data.summary:
+        if row.state == "offer" and row.platform is not None:
+            leaders[row.platform] += 1
+            names.setdefault(row.platform, row.platform_name or row.platform)
+    items = [
+        {
+            "platform": platform,
+            "platform_name": name,
+            "leader_products": leaders[platform],
+            "offered_products": offered.get(platform, 0),
+        }
+        for platform, name in names.items()
+    ]
+    items.sort(
+        key=lambda item: (
+            -item["leader_products"],
+            -item["offered_products"],
+            item["platform"],
+        )
+    )
+    return PlatformsResponse.model_validate(
+        {"platforms": tuple(items), "generated_at": generated_at, "currency": "TRY"}
     )
