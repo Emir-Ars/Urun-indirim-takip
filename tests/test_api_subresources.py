@@ -183,7 +183,7 @@ def api(stub, monkeypatch):
         calls.append((key, history_days, cimri_days))
         return data if key == KEY else None
 
-    def statistics(conn, key, reference_at):
+    def statistics(conn, key, reference_at=None):
         calls.append((key, reference_at))
         lows = (
             read.PlatformLow10d(
@@ -363,7 +363,8 @@ def test_offers_pass_30_day_low_to_each_platform_group(monkeypatch):
 def test_statistics_returns_platform_lows_and_scarcity(api):
     _, client, calls = api
     body = client.get(f"{BASE}/statistics").json()
-    assert calls == [(KEY, NOW)]
+    # Pencere istek anına değil, ürünün son tamamlanmış turuna sabitlenir.
+    assert calls == [(KEY, None)]
     assert [item["platform"] for item in body["platform_low_10d"]] == [
         "hepsiburada",
         "trendyol",
@@ -504,17 +505,19 @@ def test_real_offers_and_statistics_read_the_test_database(client, world, monkey
         START + timedelta(days=1),
         {"a": ("offer", 10000), "b": "sold_out", "c": ("offer", 8000)},
     )
-    monkeypatch.setattr(main, "utc_now", lambda: START + timedelta(days=11))
+    # İstek anı son turdan 40 gün sonra: eski bir teslim paketindeki gibi.
+    monkeypatch.setattr(main, "utc_now", lambda: START + timedelta(days=40))
     offers = client.get(f"{BASE}/offers").json()
     assert [offer["listing_id"] for offer in offers["offers"]] == ["a", "b", "c"]
     assert offers["outlier_count"] == 0
     assert offers["best_offer"]["listing_id"] == "c"
     statistics = client.get(f"{BASE}/statistics").json()
-    # Pencere [START + 1 gün, START + 11 gün]: ilk turun fiyatları dışarıda.
+    # Pencere son tamamlanmış turdan geriye 10 gündür; istek anı 40 gün sonra
+    # olsa da dip boş kalmaz ve bir gün önceki ilk tur da sayılır.
     assert [
         (item["platform"], item["low_10d_kurus"], item["observations"])
         for item in statistics["platform_low_10d"]
-    ] == [("hepsiburada", 8000, 1), ("trendyol", 10000, 1)]
+    ] == [("hepsiburada", 8000, 1), ("trendyol", 9000, 3)]
     assert statistics["offer_summary"]["sold_out_count"] == 1
     assert statistics["offer_summary"]["critical_stock_count"] == 0
     brands = client.get("/api/v1/brands").json()["brands"]

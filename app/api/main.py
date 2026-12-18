@@ -21,7 +21,7 @@ from starlette.responses import JSONResponse, Response
 
 from app.api import caching, database
 from app.api.metrics import RequestMetrics
-from app.api.routers import predictions, products, system
+from app.api.routers import predictions, products, seller, system
 from app.api.routers.deps import (  # noqa: F401 (geriye dönük uyumlu dışa aktarım)
     PRODUCT_KEY_PATTERN,
     SECURITY_HEADERS,
@@ -66,6 +66,14 @@ OPENAPI_TAGS = [
         "description": (
             "Kayıtlı ve onaylı gölge tahmin durumu; istek sırasında model eğitimi "
             "veya yeniden tahmin yapılmaz."
+        ),
+    },
+    {
+        "name": seller.TAG,
+        "description": (
+            "Satıcı karar destek: çift başabaş, üç bantlı fiyat önerisi, piyasa "
+            "konumu ve gölge ön izleme risk sinyali. Salt okunurdur; fiyatlar "
+            "TRY kuruş cinsinden tam sayıdır."
         ),
     },
 ]
@@ -208,7 +216,7 @@ def create_app() -> FastAPI:
             request_id=_request_id(request),
         )
 
-    for module in (system, products, predictions):
+    for module in (system, products, predictions, seller):
         app.include_router(module.router)
 
     return app

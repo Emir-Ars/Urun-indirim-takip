@@ -211,7 +211,7 @@ _RUN_QUERY = (
     'SELECT run_id, "trigger", status, started_at, finished_at, planned_count, note'
     " FROM collection_runs WHERE status = %s ORDER BY run_id DESC LIMIT 1"
 )
-_CHECK_QUERY = """
+_CHECK_SELECT = """
 SELECT c.run_id, c.listing_id, c.product_id, l.platform,
        p.name AS platform_name, p.active AS platform_active,
        l.url, l.color, l.active AS listing_active,
@@ -221,8 +221,8 @@ SELECT c.run_id, c.listing_id, c.product_id, l.platform,
 FROM listing_checks c
 JOIN listings l ON l.listing_id = c.listing_id
 JOIN platforms p ON p.key = l.platform
-WHERE c.product_id = %s AND c.run_id = %s
 """
+_CHECK_QUERY = _CHECK_SELECT + "WHERE c.product_id = %s AND c.run_id = %s\n"
 _HISTORY_QUERY = """
 SELECT v.*, r.finished_at AS run_finished_at,
        b.checked_at AS best_checked_at,
@@ -356,6 +356,61 @@ SELECT pl.key AS platform, pl.name AS platform_name,
 FROM platforms pl
 LEFT JOIN offered o ON o.platform = pl.key
 ORDER BY pl.key
+"""
+
+# Satıcı özeti için bütün etkin ürünler birkaç toplu sorguyla okunur; tek tek
+# ürün okuması 60 ürün için yüzlerce sorgu demektir.
+_ACTIVE_PRODUCTS_QUERY = _PRODUCT_QUERY + " WHERE active ORDER BY product_id"
+_ACTIVE_HISTORY_QUERY = """
+SELECT v.*, r.finished_at AS run_finished_at,
+       b.checked_at AS best_checked_at,
+       pages.last_checked_at, pages.planned_listing_ids
+FROM product_run_prices v
+JOIN products pr ON pr.product_id = v.product_id AND pr.active
+JOIN collection_runs r ON r.run_id = v.run_id
+JOIN (
+    SELECT product_id, run_id, max(checked_at) AS last_checked_at,
+           array_agg(listing_id ORDER BY listing_id) AS planned_listing_ids
+    FROM listing_checks
+    WHERE product_id IN (SELECT product_id FROM products WHERE active)
+    GROUP BY product_id, run_id
+) pages ON pages.run_id = v.run_id AND pages.product_id = v.product_id
+LEFT JOIN listing_checks b ON b.run_id = v.run_id
+    AND b.product_id = v.product_id AND b.listing_id = v.best_listing_id
+ORDER BY v.product_id, v.run_id
+"""
+_BATCH_CHECK_QUERY = (
+    _CHECK_SELECT + """JOIN unnest(%s::integer[], %s::bigint[]) AS w(product_id, run_id)
+    ON w.product_id = c.product_id AND w.run_id = c.run_id
+ORDER BY c.product_id, c.listing_id
+"""
+)
+_BATCH_BEST_CHECK_QUERY = (
+    _CHECK_SELECT + """JOIN unnest(%s::integer[], %s::bigint[], %s::text[])
+    AS w(product_id, run_id, listing_id)
+    ON w.product_id = c.product_id AND w.run_id = c.run_id
+   AND w.listing_id = c.listing_id
+ORDER BY c.product_id
+"""
+)
+_BATCH_PLATFORM_LOWS_QUERY = """
+SELECT w.product_id, l.platform, p.name AS platform_name,
+       min(c.current_price) AS low_10d_kurus,
+       count(*) AS observations,
+       min(c.checked_at) AS period_started_at,
+       max(c.checked_at) AS period_ended_at
+FROM unnest(%s::integer[], %s::timestamptz[], %s::timestamptz[])
+    AS w(product_id, start_at, end_at)
+JOIN listing_checks c ON c.product_id = w.product_id
+    AND c.checked_at BETWEEN w.start_at AND w.end_at
+JOIN collection_runs r ON r.run_id = c.run_id
+JOIN listings l ON l.listing_id = c.listing_id
+JOIN platforms p ON p.key = l.platform
+WHERE r.status = 'completed'
+  AND c.outcome = 'offer'
+  AND c.current_price IS NOT NULL
+GROUP BY w.product_id, l.platform, p.name
+ORDER BY w.product_id, l.platform
 """
 
 
@@ -617,16 +672,37 @@ def read_platform_lows_10d(
         return _platform_lows(conn, product_id, reference_at)
 
 
+def _latest_reference(snapshot: ProductSnapshot) -> datetime | None:
+    """Ürünün son tamamlanan turunun zamanı (en geç kontrol, yoksa tur bitişi)."""
+    current = snapshot.current
+    if current is None:
+        return None
+    return current.last_checked_at or current.run_finished_at
+
+
 def read_product_statistics(
-    conn: psycopg.Connection, product_key: str, reference_at: datetime
+    conn: psycopg.Connection,
+    product_key: str,
+    reference_at: datetime | None = None,
 ) -> ProductStatisticsSnapshot | None:
-    """Ürün görüntüsünü ve platform bazlı 10 günlük dibi aynı veri anından okur."""
-    _platform_window(reference_at)
+    """Ürün görüntüsünü ve platform bazlı 10 günlük dibi aynı veri anından okur.
+
+    `reference_at` verilmezse pencere ürünün son tamamlanan turuna sabitlenir;
+    böylece eski bir teslim paketinde de dip, istek anına göre boş düşmez.
+    Ürünün hiç turu yoksa dip boş döner.
+    """
+    if reference_at is not None:
+        _platform_window(reference_at)
     with _read_transaction(conn):
         snapshot = _product_snapshot(conn, product_key, 30, 1)
         if snapshot is None:
             return None
-        lows = _platform_lows(conn, snapshot.product.product_id, reference_at)
+        reference = reference_at or _latest_reference(snapshot)
+        lows = (
+            _platform_lows(conn, snapshot.product.product_id, reference)
+            if reference is not None
+            else ()
+        )
         return ProductStatisticsSnapshot(snapshot, lows)
 
 
@@ -641,4 +717,116 @@ def read_platform_breakdown(conn: psycopg.Connection) -> PlatformBreakdownSnapsh
         rows = _rows(conn, _PLATFORM_OFFERS_QUERY)
         return PlatformBreakdownSnapshot(
             summary, tuple(PlatformOfferRow(**row) for row in rows)
+        )
+
+
+def read_seller_overview(
+    conn: psycopg.Connection,
+) -> tuple[ProductStatisticsSnapshot, ...]:
+    """Bütün etkin ürünlerin satıcı özeti girdilerini tek işlemde okur.
+
+    Her ürün için `read_product_statistics(conn, key)` ile aynı görüntüyü
+    (30 günlük geçmiş penceresi, son tur teklifleri, son başarılı teklif ve
+    son tura sabitlenmiş platform 10 günlük dibi) verir; yalnız Cimri geçmişi
+    okunmaz. Sorgu sayısı ürün sayısından bağımsızdır.
+    """
+    with _read_transaction(conn):
+        products = tuple(Product(**row) for row in _rows(conn, _ACTIVE_PRODUCTS_QUERY))
+        histories: dict[int, list[ProductRun]] = {}
+        for row in _rows(conn, _ACTIVE_HISTORY_QUERY):
+            row["planned_listing_ids"] = tuple(row["planned_listing_ids"])
+            histories.setdefault(row["product_id"], []).append(ProductRun(**row))
+        currents = {key: runs[-1] for key, runs in histories.items()}
+        checks: dict[int, list[ListingResult]] = {}
+        if currents:
+            ids = list(currents)
+            for row in _rows(
+                conn,
+                _BATCH_CHECK_QUERY,
+                (ids, [currents[key].run_id for key in ids]),
+            ):
+                checks.setdefault(row["product_id"], []).append(ListingResult(**row))
+        successful = {
+            key: next(run for run in reversed(runs) if run.best_price is not None)
+            for key, runs in histories.items()
+            if any(run.best_price is not None for run in runs)
+        }
+        older = {key: run for key, run in successful.items() if run != currents[key]}
+        older_best: dict[int, ListingResult] = {}
+        if older:
+            ids = list(older)
+            for row in _rows(
+                conn,
+                _BATCH_BEST_CHECK_QUERY,
+                (
+                    ids,
+                    [older[key].run_id for key in ids],
+                    [older[key].best_listing_id for key in ids],
+                ),
+            ):
+                older_best[row["product_id"]] = ListingResult(**row)
+        snapshots: list[ProductSnapshot] = []
+        for product in products:
+            all_history = tuple(histories.get(product.product_id, ()))
+            current = all_history[-1] if all_history else None
+            product_checks = tuple(checks.get(product.product_id, ()))
+            best_offer = next(
+                (
+                    check
+                    for check in product_checks
+                    if current is not None
+                    and check.listing_id == current.best_listing_id
+                ),
+                None,
+            )
+            if product.product_id not in successful:
+                last_successful_offer = None
+            elif product.product_id in older:
+                last_successful_offer = older_best[product.product_id]
+            else:
+                last_successful_offer = best_offer
+            history = ()
+            if current is not None:
+                start = current.run_started_at - timedelta(days=30)
+                history = tuple(
+                    run
+                    for run in all_history
+                    if start <= run.run_started_at <= current.run_started_at
+                )
+            snapshots.append(
+                ProductSnapshot(
+                    product,
+                    current,
+                    product_checks,
+                    best_offer,
+                    last_successful_offer,
+                    history,
+                    all_history,
+                    (),
+                )
+            )
+        windows = [
+            (snapshot.product.product_id, _latest_reference(snapshot))
+            for snapshot in snapshots
+        ]
+        windows = [(key, ref) for key, ref in windows if ref is not None]
+        lows: dict[int, list[PlatformLow10d]] = {}
+        if windows:
+            rows = _rows(
+                conn,
+                _BATCH_PLATFORM_LOWS_QUERY,
+                (
+                    [key for key, _ in windows],
+                    [_platform_window(ref)[0] for _, ref in windows],
+                    [ref for _, ref in windows],
+                ),
+            )
+            for row in rows:
+                product_id = row.pop("product_id")
+                lows.setdefault(product_id, []).append(PlatformLow10d(**row))
+        return tuple(
+            ProductStatisticsSnapshot(
+                snapshot, tuple(lows.get(snapshot.product.product_id, ()))
+            )
+            for snapshot in snapshots
         )
