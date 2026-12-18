@@ -11,6 +11,7 @@ from psycopg.rows import dict_row
 
 from app.database import read, runs
 from app.price_statistics import calculate_statistics
+from tests.support.database import insert
 from tests.support.read_world import KEY, START, add_market, add_run, close_run
 
 
@@ -442,6 +443,9 @@ GETTERS = (
     read.list_products,
     read.read_run_status,
     lambda conn: read.read_product(conn, KEY),
+    lambda conn: read.read_platform_lows_10d(conn, 1, START),
+    lambda conn: read.read_product_statistics(conn, KEY, START),
+    read.read_platform_breakdown,
 )
 
 
@@ -701,3 +705,106 @@ def test_statistics_follow_product_completed_runs_not_other_or_open_runs(world, 
     assert result.scope_ended_at == latest_at
     assert result.low_30d.value == 10000
     assert result.high_in_scope.value == 12000
+
+
+def lows(result):
+    return [
+        (row.platform, row.low_10d_kurus, row.observations, row.period_started_at)
+        for row in result
+    ]
+
+
+def test_platform_lows_10d_window_and_completed_runs_only(world, api_db):
+    reference = START + timedelta(days=11)
+    # Pencerenin dışında: 10 günden eski tamamlanmış tur.
+    add_run(world, START, {"a": ("offer", 5000), "c": ("offer", 5100)})
+    inside = START + timedelta(days=2)
+    add_run(world, inside, {"a": ("offer", 9000), "b": "sold_out", "c": "error"})
+    add_run(
+        world, inside + timedelta(days=1), {"a": ("offer", 9500), "c": ("offer", 8800)}
+    )
+    # Yarıda kalan, süren ve başka ürünün turu sayılmaz.
+    add_run(world, inside + timedelta(days=2), {"a": ("offer", 100)}, "interrupted")
+    add_run(world, inside + timedelta(days=3), {"c": ("offer", 200)}, "running")
+    add_run(world, inside + timedelta(days=4), {"d": ("offer", 300)})
+    # Referans anından sonraki tur da pencerenin dışındadır.
+    add_run(world, reference, {"a": ("offer", 400)})
+    result = read.read_platform_lows_10d(api_db, 1, reference)
+    assert lows(result) == [
+        ("hepsiburada", 8800, 1, inside + timedelta(days=1, minutes=2)),
+        ("trendyol", 9000, 2, inside + timedelta(minutes=1)),
+    ]
+    trendyol = result[1]
+    assert trendyol.platform_name == "Trendyol"
+    assert trendyol.period_ended_at == inside + timedelta(days=1, minutes=1)
+    assert read.read_platform_lows_10d(api_db, 2, reference) == (
+        read.PlatformLow10d(
+            "trendyol",
+            "Trendyol",
+            300,
+            1,
+            inside + timedelta(days=4, minutes=1),
+            inside + timedelta(days=4, minutes=1),
+        ),
+    )
+    assert read.read_platform_lows_10d(api_db, 3, reference) == ()
+
+
+def test_platform_lows_10d_window_boundaries_are_inclusive(world, api_db):
+    add_run(world, START, {"a": ("offer", 7000)})
+    checked = START + timedelta(minutes=1)
+    exact = read.read_platform_lows_10d(api_db, 1, checked + timedelta(days=10))
+    assert lows(exact) == [("trendyol", 7000, 1, checked)]
+    assert lows(read.read_platform_lows_10d(api_db, 1, checked)) == lows(exact)
+    late = checked + timedelta(days=10, microseconds=1)
+    assert read.read_platform_lows_10d(api_db, 1, late) == ()
+    early = checked - timedelta(microseconds=1)
+    assert read.read_platform_lows_10d(api_db, 1, early) == ()
+
+
+@pytest.mark.parametrize("reference", [START.replace(tzinfo=None), "2024-11-01", None])
+def test_platform_lows_reject_naive_reference_before_using_connection(reference):
+    with pytest.raises(ValueError, match="saat dilimi"):
+        read.read_platform_lows_10d(object(), 1, reference)
+    with pytest.raises(ValueError, match="saat dilimi"):
+        read.read_product_statistics(object(), KEY, reference)
+
+
+def test_product_statistics_match_product_read_and_lows(world, api_db):
+    add_run(world, START, {"a": ("offer", 9000), "b": ("offer", 9900), "c": "sold_out"})
+    reference = START + timedelta(days=1)
+    result = read.read_product_statistics(api_db, KEY, reference)
+    assert result.snapshot == read.read_product(api_db, KEY, 30, 1)
+    assert result.platform_lows_10d == read.read_platform_lows_10d(api_db, 1, reference)
+    assert lows(result.platform_lows_10d) == [
+        ("trendyol", 9000, 2, START + timedelta(minutes=1))
+    ]
+    assert read.read_product_statistics(api_db, "unknown", reference) is None
+
+
+def test_platform_breakdown_counts_latest_offers_of_active_products(world, api_db):
+    insert(world, "platforms", key="n11", name="N11", active=True)
+    add_run(world, START, {"a": ("offer", 9000), "c": ("offer", 9500), "d": "error"})
+    # Son turda Hepsiburada tükenmiş: yalnız son tur sayılır.
+    add_run(
+        world,
+        START + timedelta(days=1),
+        {
+            "a": ("offer", 9100),
+            "c": "sold_out",
+            "d": ("offer", 30000),
+            "e": ("offer", 1),
+        },
+    )
+    # Süren tur ve pasif ürün sayılmaz.
+    add_run(world, START + timedelta(days=2), {"c": ("offer", 100)}, "running")
+    result = read.read_platform_breakdown(api_db)
+    assert result.summary == read.read_products_summary(api_db)
+    assert [
+        (row.platform, row.platform_name, row.offered_products)
+        for row in result.platforms
+    ] == [
+        ("hepsiburada", "Hepsiburada", 0),
+        ("n11", "N11", 0),
+        ("trendyol", "Trendyol", 2),
+    ]

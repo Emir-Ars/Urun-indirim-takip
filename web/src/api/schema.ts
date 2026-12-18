@@ -102,6 +102,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Son toplama turları özeti
+         * @description Son turların teklif/tükendi/hata sayıları ve hata kodu dağılımını döndürür; iç notlar ve ham hata metinleri dahil edilmez.
+         */
+        get: operations["recent_runs_api_v1_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products": {
         parameters: {
             query?: never;
@@ -182,7 +202,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/runs": {
+    "/api/v1/brands": {
         parameters: {
             query?: never;
             header?: never;
@@ -190,10 +210,30 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Son toplama turları özeti
-         * @description Son turların teklif/tükendi/hata sayıları ve hata kodu dağılımını döndürür; iç notlar ve ham hata metinleri dahil edilmez.
+         * Marka kırılımı: ürün, teklif, fiyat aralığı ve kapasiteler
+         * @description Etkin telefonları markaya göre toplar: ürün ve güncel teklif sayısı, en ucuz fiyatların en düşüğü/en yükseği ve depolama kapasiteleri. Katalog özetiyle aynı tek salt okunur sorgudan hesaplanır.
          */
-        get: operations["recent_runs_api_v1_runs_get"];
+        get: operations["brands_api_v1_brands_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platforms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform kırılımı: fiyat liderliği ve teklif veren ürünler
+         * @description Her kayıtlı platform için en ucuz teklifin o platformda olduğu ürün sayısını ve son turunda o platformda fiyatlı teklifi olan ürün sayısını tek salt okunur işlemde döndürür.
+         */
+        get: operations["platforms_api_v1_platforms_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -214,6 +254,86 @@ export interface paths {
          * @description Seçili telefonun son tur sonuçlarını, kendi fiyat geçmişini, ayrı Cimri geçmişini ve fiyat istatistiklerini döndürür.
          */
         get: operations["product_api_v1_products__product_key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{product_key}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Son turun teklifleri ve aykırı fiyat işaretleri
+         * @description Seçili telefonun son turdaki bütün sayfalarını döndürür. Fiyatlı teklifler her platformda ayrı değerlendirilir: 5+ teklifte Hampel/MAD, 2–4 teklifte oran kuralıyla aşağı yönlü aykırı fiyatlar işaretlenir; hiçbir teklif silinmez.
+         */
+        get: operations["product_offers_api_v1_products__product_key__offers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{product_key}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kendi fiyat geçmişi (tur bazında)
+         * @description Seçili telefonun son turundan geriye `days` gün içindeki tur bazlı en ucuz fiyat geçmişini döndürür.
+         */
+        get: operations["product_history_api_v1_products__product_key__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{product_key}/cimri-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cimri günlük fiyat geçmişi
+         * @description Seçili telefonun son Cimri gününden geriye `days` gün içindeki ayrı Cimri fiyat geçmişini döndürür; kendi toplanan fiyatlarla karışmaz.
+         */
+        get: operations["product_cimri_history_api_v1_products__product_key__cimri_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{product_key}/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fiyat istatistikleri, platform bazlı 10 günlük dip ve kıtlık oranı
+         * @description 30 günlük istatistikleri, istek anından geriye 10 gün içindeki tamamlanmış turlarda platform bazlı en düşük fiyatı ve son turun stok/kıtlık özetini aynı veri anından döndürür.
+         */
+        get: operations["product_statistics_api_v1_products__product_key__statistics_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -266,6 +386,36 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BrandBreakdownItem */
+        BrandBreakdownItem: {
+            /** Brand */
+            brand: string;
+            /**
+             * Products
+             * @description Etkin ürün sayısı
+             */
+            products: number;
+            /**
+             * Offers
+             * @description Bu markada güncel teklifi olan ürün sayısı
+             */
+            offers: number;
+            /**
+             * Min Price
+             * @description Markadaki en düşük güncel fiyat
+             */
+            min_price: number | null;
+            /**
+             * Max Price
+             * @description Markadaki ürünlerin en ucuz fiyatlarının en yükseği
+             */
+            max_price: number | null;
+            /**
+             * Storages Gb
+             * @description Markadaki depolama kapasiteleri (GB, artan)
+             */
+            storages_gb: number[];
+        };
         /** BrandCount */
         BrandCount: {
             /** Brand */
@@ -277,6 +427,25 @@ export interface components {
              * @description Bu markada güncel teklifi olan ürün sayısı
              */
             offers: number;
+        };
+        /** BrandsResponse */
+        BrandsResponse: {
+            /**
+             * Brands
+             * @description Ürün sayısına göre azalan; eşitlikte marka adı sırası
+             */
+            brands: components["schemas"]["BrandBreakdownItem"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Currency
+             * @default TRY
+             * @constant
+             */
+            currency: "TRY";
         };
         /** CompareResponse */
         CompareResponse: {
@@ -604,6 +773,84 @@ export interface components {
              */
             generated_at: string;
         };
+        /** OfferSummaryResponse */
+        OfferSummaryResponse: {
+            /**
+             * Total Listings
+             * @description Son turda planlanan sayfa sayısı
+             */
+            total_listings: number;
+            /**
+             * In Stock Count
+             * @description Teklifi 'Stokta Var' olan sayfalar
+             */
+            in_stock_count: number;
+            /**
+             * Critical Stock Count
+             * @description Teklifi 'Kritik Stok' olanlar
+             */
+            critical_stock_count: number;
+            /** Sold Out Count */
+            sold_out_count: number;
+            /** Error Count */
+            error_count: number;
+            /**
+             * Scarcity Ratio
+             * @description Kıtlık oranı: min(1, (tükendi + 0,5 × kritik stok) / toplam); sayfa yoksa 0
+             */
+            scarcity_ratio: number;
+        };
+        /** OfferWithOutlierResponse */
+        OfferWithOutlierResponse: {
+            /** Run Id */
+            run_id: number;
+            /** Listing Id */
+            listing_id: string;
+            /** Product Id */
+            product_id: number;
+            /** Platform */
+            platform: string;
+            /** Platform Name */
+            platform_name: string;
+            /** Platform Active */
+            platform_active: boolean;
+            /** Url */
+            url: string;
+            /** Offer Url */
+            offer_url: string | null;
+            /** Color */
+            color: string;
+            /** Listing Active */
+            listing_active: boolean;
+            /** Checked At */
+            checked_at: string | null;
+            /** Outcome */
+            outcome: ("offer" | "sold_out" | "error") | null;
+            /** Current Price */
+            current_price: number | null;
+            /** Original Price */
+            original_price: number | null;
+            /** Seller Name */
+            seller_name: string | null;
+            /** Seller Rating */
+            seller_rating: number | null;
+            /** Seller Rating Scale */
+            seller_rating_scale: number | null;
+            /** Stock Status */
+            stock_status: ("Stokta Var" | "Kritik Stok" | "Tükendi") | null;
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Is Outlier
+             * @description Fiyat, aynı kümedeki tekliflere göre aşağı yönlü aykırıysa true
+             */
+            is_outlier: boolean;
+            /**
+             * Outlier Reason
+             * @description hampel_low: 5+ teklifte Hampel/MAD kuralı; ratio_low: 2–4 teklifte en düşük fiyat ikinciye veya 30 günlük dibe göre fazla düşük
+             */
+            outlier_reason: ("hampel_low" | "ratio_low") | null;
+        };
         /** OverviewCounts */
         OverviewCounts: {
             /**
@@ -655,6 +902,23 @@ export interface components {
              */
             currency: "TRY";
         };
+        /** PlatformBreakdownItem */
+        PlatformBreakdownItem: {
+            /** Platform */
+            platform: string;
+            /** Platform Name */
+            platform_name: string;
+            /**
+             * Leader Products
+             * @description En ucuz teklifi bu platformda olan etkin ürün sayısı
+             */
+            leader_products: number;
+            /**
+             * Offered Products
+             * @description Son turunda bu platformda fiyatlı teklifi olan etkin ürün sayısı
+             */
+            offered_products: number;
+        };
         /** PlatformLeader */
         PlatformLeader: {
             /** Platform */
@@ -666,6 +930,54 @@ export interface components {
              * @description En ucuz teklifin bu platformda olduğu ürün sayısı
              */
             products: number;
+        };
+        /** PlatformLow10dResponse */
+        PlatformLow10dResponse: {
+            /** Platform */
+            platform: string;
+            /** Platform Name */
+            platform_name: string;
+            /**
+             * Low 10D Kurus
+             * @description Son 10 günde tamamlanmış turlardaki en düşük teklif fiyatı
+             */
+            low_10d_kurus: number;
+            /**
+             * Observations
+             * @description Pencere içindeki fiyatlı teklif kontrolü sayısı
+             */
+            observations: number;
+            /**
+             * Period Started At
+             * Format: date-time
+             * @description Pencere içindeki ilk gözlem (pencere istek anından geriye 10 gün)
+             */
+            period_started_at: string;
+            /**
+             * Period Ended At
+             * Format: date-time
+             * @description Pencere içindeki son gözlem
+             */
+            period_ended_at: string;
+        };
+        /** PlatformsResponse */
+        PlatformsResponse: {
+            /**
+             * Platforms
+             * @description Fiyat liderliğine, sonra teklif veren ürün sayısına göre azalan; eşitlikte platform anahtarı sırası
+             */
+            platforms: components["schemas"]["PlatformBreakdownItem"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Currency
+             * @default TRY
+             * @constant
+             */
+            currency: "TRY";
         };
         /** PredictionResponse */
         PredictionResponse: {
@@ -701,6 +1013,94 @@ export interface components {
              */
             active: boolean;
         };
+        /** ProductCimriHistoryResponse */
+        ProductCimriHistoryResponse: {
+            product: components["schemas"]["Product"];
+            /** Days */
+            days: number;
+            /**
+             * Points
+             * @description Son Cimri gününden geriye istenen gün aralığındaki günlük fiyatlar
+             */
+            points: components["schemas"]["MarketResponse"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Currency
+             * @default TRY
+             * @constant
+             */
+            currency: "TRY";
+        };
+        /** ProductHistoryResponse */
+        ProductHistoryResponse: {
+            product: components["schemas"]["Product"];
+            /** Days */
+            days: number;
+            /**
+             * Points
+             * @description Ürünün son turundan geriye istenen gün aralığındaki turlar
+             */
+            points: components["schemas"]["HistoryResponse"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Currency
+             * @default TRY
+             * @constant
+             */
+            currency: "TRY";
+        };
+        /** ProductOffersResponse */
+        ProductOffersResponse: {
+            product: components["schemas"]["Product"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "offer" | "sold_out" | "unverified" | "no_history";
+            /**
+             * Run Id
+             * @description Ürünün son toplama turu
+             */
+            run_id: number | null;
+            /**
+             * Checked At
+             * @description Son turda bu ürünün en geç kontrol edildiği zaman
+             */
+            checked_at: string | null;
+            /** @description Ürünün son turdaki kayıtlı en ucuz teklifi; platform süzgecinden ve aykırılık işaretinden bağımsızdır */
+            best_offer: components["schemas"]["ListingResponse"] | null;
+            /** Offers */
+            offers: components["schemas"]["OfferWithOutlierResponse"][];
+            /**
+             * Total Count
+             * @description Platform süzgecinden sonra, aykırılar çıkarılmadan önceki sayfa sayısı
+             */
+            total_count: number;
+            /**
+             * Outlier Count
+             * @description Tespit edilen aykırı teklif sayısı; include_outliers=false ile aykırılar listeden çıkarılsa da bu sayı korunur
+             */
+            outlier_count: number;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Currency
+             * @default TRY
+             * @constant
+             */
+            currency: "TRY";
+        };
         /** ProductResponse */
         ProductResponse: {
             product: components["schemas"]["Product"];
@@ -734,6 +1134,28 @@ export interface components {
             price_age_seconds: number | null;
             /** Is Stale */
             is_stale: boolean | null;
+        };
+        /** ProductStatisticsResponse */
+        ProductStatisticsResponse: {
+            product: components["schemas"]["Product"];
+            statistics: components["schemas"]["StatisticsResponse"];
+            /**
+             * Platform Low 10D
+             * @description Fiyat Etiketi Yönetmeliği'nin 10 gün kuralına uygun, platform bazlı son 10 günlük en düşük fiyat
+             */
+            platform_low_10d: components["schemas"]["PlatformLow10dResponse"][];
+            offer_summary: components["schemas"]["OfferSummaryResponse"];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Currency
+             * @default TRY
+             * @constant
+             */
+            currency: "TRY";
         };
         /** ProductSummaryItem */
         ProductSummaryItem: {
@@ -1315,6 +1737,74 @@ export interface operations {
             };
         };
     };
+    recent_runs_api_v1_runs_get: {
+        parameters: {
+            query?: {
+                /** @description Listelenecek en son toplama turu sayısı (1–100) */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     products_api_v1_products_get: {
         parameters: {
             query?: never;
@@ -1603,12 +2093,9 @@ export interface operations {
             };
         };
     };
-    recent_runs_api_v1_runs_get: {
+    brands_api_v1_brands_get: {
         parameters: {
-            query?: {
-                /** @description Listelenecek en son toplama turu sayısı (1–100) */
-                limit?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -1621,7 +2108,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunsResponse"];
+                    "application/json": components["schemas"]["BrandsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    platforms_api_v1_platforms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformsResponse"];
                 };
             };
             /** @description Not Found */
@@ -1695,6 +2247,289 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    product_offers_api_v1_products__product_key__offers_get: {
+        parameters: {
+            query?: {
+                /** @description Yalnız bu platformun sayfaları (ör. trendyol, hepsiburada); verilmezse her platform ayrı küme olarak değerlendirilir */
+                platform?: string | null;
+                /** @description false ise aykırı işaretli teklifler listeden çıkarılır; outlier_count yine tespit edilen sayıyı verir */
+                include_outliers?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Ürün anahtarı (ör. apple_iphone_15_128gb) */
+                product_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOffersResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    product_history_api_v1_products__product_key__history_get: {
+        parameters: {
+            query?: {
+                /** @description Son kayıtlı veriden geriye gün aralığı (1–366) */
+                days?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Ürün anahtarı (ör. apple_iphone_15_128gb) */
+                product_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductHistoryResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    product_cimri_history_api_v1_products__product_key__cimri_history_get: {
+        parameters: {
+            query?: {
+                /** @description Son kayıtlı veriden geriye gün aralığı (1–366) */
+                days?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Ürün anahtarı (ör. apple_iphone_15_128gb) */
+                product_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductCimriHistoryResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    product_statistics_api_v1_products__product_key__statistics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ürün anahtarı (ör. apple_iphone_15_128gb) */
+                product_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductStatisticsResponse"];
                 };
             };
             /** @description Not Found */

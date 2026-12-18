@@ -498,3 +498,226 @@ class MetricsResponse(APIModel):
         ):
             raise ValueError("Metrik sayıları tutarsız")
         return self
+
+
+OutlierReason = Literal["hampel_low", "ratio_low"]
+
+
+class OfferWithOutlierResponse(ListingResponse):
+    is_outlier: bool = Field(
+        description="Fiyat, aynı kümedeki tekliflere göre aşağı yönlü aykırıysa true"
+    )
+    outlier_reason: OutlierReason | None = Field(
+        description=(
+            "hampel_low: 5+ teklifte Hampel/MAD kuralı; ratio_low: 2–4 teklifte "
+            "en düşük fiyat ikinciye veya 30 günlük dibe göre fazla düşük"
+        )
+    )
+
+    @model_validator(mode="after")
+    def consistent_flag(self):
+        if (self.outlier_reason is not None) != self.is_outlier or (
+            self.is_outlier and (self.outcome != "offer" or self.current_price is None)
+        ):
+            raise ValueError("Aykırılık bayrağı ve gerekçesi tutarsız")
+        return self
+
+
+class ProductOffersResponse(APIModel):
+    product: Product
+    state: SummaryState
+    run_id: int | None = Field(description="Ürünün son toplama turu")
+    checked_at: UTCDateTime | None = Field(
+        description="Son turda bu ürünün en geç kontrol edildiği zaman"
+    )
+    best_offer: ListingResponse | None = Field(
+        description=(
+            "Ürünün son turdaki kayıtlı en ucuz teklifi; platform süzgecinden ve "
+            "aykırılık işaretinden bağımsızdır"
+        )
+    )
+    offers: tuple[OfferWithOutlierResponse, ...]
+    total_count: Count = Field(
+        description=(
+            "Platform süzgecinden sonra, aykırılar çıkarılmadan önceki sayfa sayısı"
+        )
+    )
+    outlier_count: Count = Field(
+        description=(
+            "Tespit edilen aykırı teklif sayısı; include_outliers=false ile "
+            "aykırılar listeden çıkarılsa da bu sayı korunur"
+        )
+    )
+    generated_at: UTCDateTime
+    currency: Literal["TRY"] = "TRY"
+
+    @model_validator(mode="after")
+    def consistent_counts(self):
+        listed = sum(1 for offer in self.offers if offer.is_outlier)
+        with_outliers = len(self.offers) == self.total_count and (
+            listed == self.outlier_count
+        )
+        without_outliers = (
+            listed == 0 and len(self.offers) == self.total_count - self.outlier_count
+        )
+        if self.outlier_count > self.total_count or not (
+            with_outliers or without_outliers
+        ):
+            raise ValueError("Teklif ve aykırı sayıları tutarsız")
+        return self
+
+
+class ProductHistoryResponse(APIModel):
+    product: Product
+    days: Annotated[int, Field(ge=1, le=366)]
+    points: tuple[HistoryResponse, ...] = Field(
+        description="Ürünün son turundan geriye istenen gün aralığındaki turlar"
+    )
+    generated_at: UTCDateTime
+    currency: Literal["TRY"] = "TRY"
+
+
+class ProductCimriHistoryResponse(APIModel):
+    product: Product
+    days: Annotated[int, Field(ge=1, le=366)]
+    points: tuple[MarketResponse, ...] = Field(
+        description="Son Cimri gününden geriye istenen gün aralığındaki günlük fiyatlar"
+    )
+    generated_at: UTCDateTime
+    currency: Literal["TRY"] = "TRY"
+
+
+class PlatformLow10dResponse(APIModel):
+    platform: str = Field(min_length=1)
+    platform_name: str = Field(min_length=1)
+    low_10d_kurus: Price = Field(
+        description="Son 10 günde tamamlanmış turlardaki en düşük teklif fiyatı"
+    )
+    observations: Annotated[int, Field(gt=0)] = Field(
+        description="Pencere içindeki fiyatlı teklif kontrolü sayısı"
+    )
+    period_started_at: UTCDateTime = Field(
+        description="Pencere içindeki ilk gözlem (pencere istek anından geriye 10 gün)"
+    )
+    period_ended_at: UTCDateTime = Field(description="Pencere içindeki son gözlem")
+
+    @model_validator(mode="after")
+    def ordered_period(self):
+        if self.period_started_at > self.period_ended_at:
+            raise ValueError("Dönem başlangıcı bitişten sonra")
+        return self
+
+
+class OfferSummaryResponse(APIModel):
+    total_listings: Count = Field(description="Son turda planlanan sayfa sayısı")
+    in_stock_count: Count = Field(description="Teklifi 'Stokta Var' olan sayfalar")
+    critical_stock_count: Count = Field(description="Teklifi 'Kritik Stok' olanlar")
+    sold_out_count: Count
+    error_count: Count
+    scarcity_ratio: Annotated[FiniteFloat, Field(ge=0, le=1)] = Field(
+        description=(
+            "Kıtlık oranı: min(1, (tükendi + 0,5 × kritik stok) / toplam); "
+            "sayfa yoksa 0"
+        )
+    )
+
+    @model_validator(mode="after")
+    def consistent_counts(self):
+        counted = (
+            self.in_stock_count
+            + self.critical_stock_count
+            + self.sold_out_count
+            + self.error_count
+        )
+        expected = (
+            min(
+                1.0,
+                (self.sold_out_count + 0.5 * self.critical_stock_count)
+                / self.total_listings,
+            )
+            if self.total_listings
+            else 0.0
+        )
+        if counted > self.total_listings or abs(self.scarcity_ratio - expected) > 1e-9:
+            raise ValueError("Teklif özeti sayıları tutarsız")
+        return self
+
+
+class ProductStatisticsResponse(APIModel):
+    product: Product
+    statistics: StatisticsResponse
+    platform_low_10d: tuple[PlatformLow10dResponse, ...] = Field(
+        description=(
+            "Fiyat Etiketi Yönetmeliği'nin 10 gün kuralına uygun, platform bazlı "
+            "son 10 günlük en düşük fiyat"
+        )
+    )
+    offer_summary: OfferSummaryResponse
+    generated_at: UTCDateTime
+    currency: Literal["TRY"] = "TRY"
+
+    @model_validator(mode="after")
+    def distinct_platforms(self):
+        platforms = [item.platform for item in self.platform_low_10d]
+        if len(set(platforms)) != len(platforms):
+            raise ValueError("Aynı platform iki kez olamaz")
+        return self
+
+
+class BrandBreakdownItem(APIModel):
+    brand: str = Field(min_length=1)
+    products: Annotated[int, Field(gt=0)] = Field(description="Etkin ürün sayısı")
+    offers: Count = Field(description="Bu markada güncel teklifi olan ürün sayısı")
+    min_price: Price | None = Field(description="Markadaki en düşük güncel fiyat")
+    max_price: Price | None = Field(
+        description="Markadaki ürünlerin en ucuz fiyatlarının en yükseği"
+    )
+    storages_gb: tuple[int, ...] = Field(
+        description="Markadaki depolama kapasiteleri (GB, artan)"
+    )
+
+    @model_validator(mode="after")
+    def consistent_prices(self):
+        if (
+            self.offers > self.products
+            or (self.min_price is None) != (self.offers == 0)
+            or (self.max_price is None) != (self.offers == 0)
+            or (
+                self.min_price is not None
+                and self.max_price is not None
+                and self.min_price > self.max_price
+            )
+            or list(self.storages_gb) != sorted(set(self.storages_gb))
+        ):
+            raise ValueError("Marka özeti tutarsız")
+        return self
+
+
+class BrandsResponse(APIModel):
+    brands: tuple[BrandBreakdownItem, ...] = Field(
+        description="Ürün sayısına göre azalan; eşitlikte marka adı sırası"
+    )
+    generated_at: UTCDateTime
+    currency: Literal["TRY"] = "TRY"
+
+
+class PlatformBreakdownItem(APIModel):
+    platform: str = Field(min_length=1)
+    platform_name: str = Field(min_length=1)
+    leader_products: Count = Field(
+        description="En ucuz teklifi bu platformda olan etkin ürün sayısı"
+    )
+    offered_products: Count = Field(
+        description="Son turunda bu platformda fiyatlı teklifi olan etkin ürün sayısı"
+    )
+
+
+class PlatformsResponse(APIModel):
+    platforms: tuple[PlatformBreakdownItem, ...] = Field(
+        description=(
+            "Fiyat liderliğine, sonra teklif veren ürün sayısına göre azalan; "
+            "eşitlikte platform anahtarı sırası"
+        )
+    )
+    generated_at: UTCDateTime
+    currency: Literal["TRY"] = "TRY"

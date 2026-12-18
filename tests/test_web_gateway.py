@@ -102,6 +102,12 @@ def make_client(dist):
         "/api/v1/products/apple_iphone_15_128gb",
         "/api/v1/products/apple_iphone_15_128gb/prediction",
         "/api/v1/products/apple_iphone_15_128gb/shadow-preview",
+        "/api/v1/products/apple_iphone_15_128gb/offers",
+        "/api/v1/products/apple_iphone_15_128gb/history",
+        "/api/v1/products/apple_iphone_15_128gb/cimri-history",
+        "/api/v1/products/apple_iphone_15_128gb/statistics",
+        "/api/v1/brands",
+        "/api/v1/platforms",
     ],
 )
 def test_allowed_api_paths_go_to_fixed_local_api(make_client, path):
@@ -117,6 +123,24 @@ def test_allowed_api_paths_go_to_fixed_local_api(make_client, path):
     )
     assert sent.url.path == path
     assert sent.method == "GET"
+
+
+@pytest.mark.parametrize(
+    "path_and_query",
+    [
+        "/api/v1/products/apple_iphone_15_128gb/offers"
+        "?platform=trendyol&include_outliers=false",
+        "/api/v1/products/apple_iphone_15_128gb/history?days=7",
+        "/api/v1/products/apple_iphone_15_128gb/cimri-history?days=90",
+    ],
+)
+def test_subresource_queries_are_forwarded_unchanged(make_client, path_and_query):
+    client, upstream = make_client()
+    client.get(path_and_query)
+    path, query = path_and_query.split("?")
+    [sent] = upstream.requests
+    assert sent.url.path == path
+    assert sent.url.query == query.encode()
 
 
 def test_query_string_is_passed_unchanged(make_client):
