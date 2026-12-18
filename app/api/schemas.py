@@ -597,7 +597,10 @@ class PlatformLow10dResponse(APIModel):
         description="Pencere içindeki fiyatlı teklif kontrolü sayısı"
     )
     period_started_at: UTCDateTime = Field(
-        description="Pencere içindeki ilk gözlem (pencere istek anından geriye 10 gün)"
+        description=(
+            "Pencere içindeki ilk gözlem (pencere ürünün son tamamlanmış "
+            "turundan geriye 10 gün)"
+        )
     )
     period_ended_at: UTCDateTime = Field(description="Pencere içindeki son gözlem")
 
@@ -721,3 +724,340 @@ class PlatformsResponse(APIModel):
     )
     generated_at: UTCDateTime
     currency: Literal["TRY"] = "TRY"
+
+
+# --- Satıcı karar destek sözleşmeleri ---------------------------------------
+
+Kurus = Annotated[int, Field(description="TRY kuruş; negatif olabilir")]
+Ratio = Annotated[FiniteFloat, Field(ge=0, le=1)]
+SellerStrategy = Literal["fast", "balanced", "margin"]
+ConfidenceLevel = Literal["high", "medium", "low"]
+SellerShadowState = Literal["preview", "insufficient_data", "unavailable"]
+SellerShadowReason = Literal[
+    "shadow_record_missing",
+    "history_below_30",
+    "recent_missing_over_30_percent",
+    "family_not_in_training",
+    "shadow_read_error",
+]
+SellerWarningCode = Literal[
+    "cost_missing",
+    "price_war_below_floor",
+    "target_below_floor",
+    "high_drop_risk",
+    "single_competitor",
+    "no_active_competitors",
+    "high_scarcity",
+    "cross_platform_gap",
+    "credit_threshold_40k",
+    "ten_day_rule_reference",
+    "stale_data",
+]
+
+
+class SellerWarningResponse(APIModel):
+    code: SellerWarningCode
+    severity: Literal["info", "warning", "critical"]
+    message: str = Field(min_length=1, description="Türkçe kısa açıklama")
+
+
+class SellerTariffResponse(APIModel):
+    platform: str | None = Field(
+        description="Seçilen platform; verilmezse bütün platformlar birlikte"
+    )
+    tariff_key: str = Field(
+        min_length=1, description="Kullanılan varsayılan tarife (bilinmeyen: default)"
+    )
+    commission_rate: Annotated[FiniteFloat, Field(ge=0, le=0.5)]
+    commission_includes_vat: bool
+    effective_commission_rate: Annotated[FiniteFloat, Field(ge=0, le=1)] = Field(
+        description="KDV dahil fiyata uygulanan etkin komisyon oranı"
+    )
+    shipping_inc_vat_kurus: Count
+    service_fee_inc_vat_kurus: Count
+    is_same_day_ship: bool
+    return_risk_rate: Annotated[FiniteFloat, Field(ge=0, le=0.3)]
+    min_net_margin: Annotated[FiniteFloat, Field(ge=0, le=0.5)]
+    vat_rate: Ratio
+    withholding_rate: Ratio = Field(description="E-ticaret stopaj oranı (KDV hariç)")
+
+
+class SellerEconomicsResponse(APIModel):
+    price_kurus: Price
+    commission_kurus: Kurus
+    shipping_kurus: Count
+    service_fee_kurus: Count
+    withholding_kurus: Kurus
+    net_payout_kurus: Kurus = Field(
+        description="Komisyon, kargo, hizmet bedeli ve stopaj sonrası hakediş"
+    )
+    net_profit_ex_vat_kurus: Kurus | None = Field(
+        description="KDV hariç net kâr; maliyet yoksa null"
+    )
+    net_margin_pct: FiniteFloat | None = Field(
+        description=(
+            "KDV hariç net kâr / KDV hariç ciro (0,12 = %12); maliyet yoksa null"
+        )
+    )
+    cash_surplus_kurus: Kurus | None = Field(
+        description="Hakediş eksi KDV dahil maliyet; maliyet yoksa null"
+    )
+
+
+class SellerBreakevenResponse(APIModel):
+    floor_econ_kurus: Price | None = Field(
+        description="Ekonomik başabaş (KDV ve iade riski dahil); maliyet yoksa null"
+    )
+    floor_cash_kurus: Price | None = Field(
+        description="Nakit başabaş (stopaj dahil, öneri tabanı); maliyet yoksa null"
+    )
+    target_economics: SellerEconomicsResponse | None = Field(
+        description="Hedef fiyat verildiyse o fiyattaki ekonomi"
+    )
+
+
+class SellerBreakdownResponse(APIModel):
+    anchor_kurus: Kurus
+    scarcity_premium_kurus: Kurus
+    drop_risk_adjustment_kurus: Kurus
+    volatility_buffer_kurus: Kurus
+    gap_recovery_kurus: Kurus
+    positioning_kurus: Kurus
+    raw_kurus: Kurus = Field(
+        description="Taban/tavan ve yuvarlamadan önceki ham fiyat (en az 1 TL)"
+    )
+
+    @model_validator(mode="after")
+    def consistent_total(self):
+        parts = (
+            self.anchor_kurus
+            + self.scarcity_premium_kurus
+            + self.drop_risk_adjustment_kurus
+            + self.volatility_buffer_kurus
+            + self.gap_recovery_kurus
+            + self.positioning_kurus
+        )
+        # Ham fiyat 1 TL'nin altına inmez; kırılım bu sınıra kadar toplanır.
+        if self.raw_kurus != max(100, parts):
+            raise ValueError("Katkı kırılımı ham fiyatla tutarsız")
+        return self
+
+
+class SellerPositionResponse(APIModel):
+    price_kurus: Price
+    rank: Annotated[int, Field(ge=1)] = Field(
+        description="Temiz rakipler arasındaki sıra (1 = en ucuz)"
+    )
+    total_active_competitors: Count
+    cheaper_count: Count
+    diff_vs_min_kurus: Kurus | None
+    diff_vs_min_pct: FiniteFloat | None = Field(
+        description="En ucuz temiz rakibe göre oran (0,02 = %2)"
+    )
+
+    @model_validator(mode="after")
+    def consistent_rank(self):
+        if (
+            self.cheaper_count > self.total_active_competitors
+            or self.rank != self.cheaper_count + 1
+        ):
+            raise ValueError("Piyasa konumu tutarsız")
+        return self
+
+
+class SellerBandResponse(APIModel):
+    strategy: SellerStrategy
+    recommended_price_kurus: Price = Field(description="Sonu 99 kuruşla biten öneri")
+    diff_vs_target_kurus: Kurus | None
+    economics: SellerEconomicsResponse
+    breakdown: SellerBreakdownResponse
+    position: SellerPositionResponse
+    rationale: str = Field(min_length=1)
+
+
+class SellerBandsResponse(APIModel):
+    fast: SellerBandResponse
+    balanced: SellerBandResponse
+    margin: SellerBandResponse
+
+    @model_validator(mode="after")
+    def monotonic(self):
+        if not (
+            self.fast.strategy == "fast"
+            and self.balanced.strategy == "balanced"
+            and self.margin.strategy == "margin"
+            and self.fast.recommended_price_kurus
+            <= self.balanced.recommended_price_kurus
+            <= self.margin.recommended_price_kurus
+        ):
+            raise ValueError("Bantlar hızlı ≤ dengeli ≤ marj sırasında olmalı")
+        return self
+
+
+class SellerMarketSummaryResponse(APIModel):
+    platform: str | None
+    p1_kurus: Price | None = Field(description="En ucuz temiz teklif")
+    p2_kurus: Price | None = Field(description="İkinci en ucuz temiz teklif")
+    p_med_kurus: Price | None = Field(description="Temiz tekliflerin medyanı")
+    low_30d_kurus: Price | None
+    high_30d_kurus: Price | None
+    volatility_30d: FiniteFloat | None = Field(
+        description="Günlük log değişimlerin standart sapması (yüzde)"
+    )
+    scarcity_ratio: Ratio
+    clean_count: Count = Field(description="Aykırılar dışındaki fiyatlı teklif sayısı")
+    outlier_count: Count
+    platform_low_10d: tuple[PlatformLow10dResponse, ...]
+
+
+class SellerConfidenceResponse(APIModel):
+    score: Annotated[int, Field(ge=0, le=100)]
+    level: ConfidenceLevel
+    c_n: Ratio = Field(description="Temiz teklif sayısı bileşeni")
+    c_fresh: Ratio = Field(description="Veri tazeliği bileşeni")
+    c_disp: Ratio = Field(description="Fiyat dağınıklığı bileşeni")
+    c_plat: Ratio = Field(description="Platform çeşitliliği bileşeni")
+    c_hist: Ratio = Field(description="Geçmiş uzunluğu bileşeni")
+
+
+class SellerRiskSignalResponse(APIModel):
+    state: SellerShadowState
+    reasons: tuple[SellerShadowReason, ...]
+    probability: Ratio | None = Field(
+        description="Piyasa dibinin 7 günde %5+ düşme olasılığı (gölge ön izleme)"
+    )
+    baseline_probability: Ratio | None
+    baseline_diff: Annotated[FiniteFloat, Field(ge=-1, le=1)] | None
+    natural_frequency_out_of_10: Annotated[int, Field(ge=0, le=10)] | None
+    natural_frequency_text: str | None
+    anchor_day: date | None
+    target_start: date | None
+    target_end: date | None
+    is_shadow_preview: bool = Field(
+        description="Olasılık resmî onaylı tahmin değil, gölge ön izlemedir"
+    )
+
+    @model_validator(mode="after")
+    def consistent_state(self):
+        values = (
+            self.probability,
+            self.baseline_probability,
+            self.baseline_diff,
+            self.natural_frequency_out_of_10,
+            self.natural_frequency_text,
+            self.anchor_day,
+            self.target_start,
+            self.target_end,
+        )
+        if self.state == "preview":
+            if any(value is None for value in values) or self.reasons:
+                raise ValueError("Ön izleme olasılığı eksik")
+        elif any(value is not None for value in values) or not self.reasons:
+            raise ValueError("Ön izleme yokken olasılık verilemez")
+        return self
+
+
+class SellerPricingAdviceResponse(APIModel):
+    product: Product
+    state: SummaryState
+    applied_tariff: SellerTariffResponse
+    market_summary: SellerMarketSummaryResponse
+    offers: tuple[OfferWithOutlierResponse, ...]
+    breakeven: SellerBreakevenResponse
+    bands: SellerBandsResponse | None = Field(
+        description="Rakip ve geçmiş fiyatı yoksa null"
+    )
+    recommended_strategy: Literal["balanced"] = "balanced"
+    confidence: SellerConfidenceResponse
+    risk_signal: SellerRiskSignalResponse
+    warnings: tuple[SellerWarningResponse, ...]
+    generated_at: UTCDateTime
+    currency: Literal["TRY"] = "TRY"
+
+
+class SellerOverviewItem(APIModel):
+    product: Product
+    state: SummaryState
+    market_min_kurus: Price | None = Field(description="En ucuz temiz teklif")
+    market_median_kurus: Price | None = Field(description="Temiz tekliflerin medyanı")
+    recommended_fast_kurus: Price | None
+    recommended_balanced_kurus: Price | None
+    recommended_margin_kurus: Price | None
+    scarcity_ratio: Ratio
+    active_competitor_count: Count
+    outlier_count: Count
+    drop_probability: Ratio | None = Field(
+        description="Gölge ön izleme olasılığı; gösterilemiyorsa null"
+    )
+    shadow_state: SellerShadowState
+    shadow_reasons: tuple[SellerShadowReason, ...]
+    natural_frequency_out_of_10: Annotated[int, Field(ge=0, le=10)] | None
+    confidence_score: Annotated[int, Field(ge=0, le=100)]
+    confidence_level: ConfidenceLevel
+    platform_low_10d: Price | None = Field(
+        description="Platformlar arasındaki en düşük 10 günlük dip"
+    )
+    warning_codes: tuple[SellerWarningCode, ...]
+    is_stale: bool | None
+    checked_at: UTCDateTime | None
+
+    @model_validator(mode="after")
+    def consistent_item(self):
+        bands = (
+            self.recommended_fast_kurus,
+            self.recommended_balanced_kurus,
+            self.recommended_margin_kurus,
+        )
+        if (
+            (self.drop_probability is not None) != (self.shadow_state == "preview")
+            or bool(self.shadow_reasons) != (self.shadow_state != "preview")
+            or (self.natural_frequency_out_of_10 is None)
+            != (self.drop_probability is None)
+            or len({value is None for value in bands}) != 1
+            or (
+                bands[0] is not None
+                and not bands[0] <= bands[1] <= bands[2]  # type: ignore[operator]
+            )
+        ):
+            raise ValueError("Satıcı özet satırı tutarsız")
+        return self
+
+
+class SellerOverviewTotals(APIModel):
+    total_products: Count
+    ready_advice_count: Count = Field(description="Fiyat bandı üretilebilen ürünler")
+    high_drop_risk_count: Count = Field(description="Düşüş olasılığı %50 ve üzeri")
+    high_scarcity_count: Count = Field(description="Kıtlık oranı 0,70 ve üzeri")
+    stale_count: Count = Field(description="En ucuz fiyatı 18 saatten eski ürünler")
+
+
+class SellerOverviewResponse(APIModel):
+    items: tuple[SellerOverviewItem, ...] = Field(description="Katalog sırasında")
+    totals: SellerOverviewTotals
+    generated_at: UTCDateTime
+    currency: Literal["TRY"] = "TRY"
+
+    @model_validator(mode="after")
+    def consistent_totals(self):
+        items = self.items
+        expected = (
+            len(items),
+            sum(1 for item in items if item.recommended_balanced_kurus is not None),
+            sum(
+                1
+                for item in items
+                if item.drop_probability is not None and item.drop_probability >= 0.5
+            ),
+            sum(1 for item in items if item.scarcity_ratio >= 0.7),
+            sum(1 for item in items if item.is_stale),
+        )
+        totals = self.totals
+        if expected != (
+            totals.total_products,
+            totals.ready_advice_count,
+            totals.high_drop_risk_count,
+            totals.high_scarcity_count,
+            totals.stale_count,
+        ):
+            raise ValueError("Satıcı özeti toplamları tutarsız")
+        return self

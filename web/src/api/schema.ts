@@ -331,7 +331,7 @@ export interface paths {
         };
         /**
          * Fiyat istatistikleri, platform bazlı 10 günlük dip ve kıtlık oranı
-         * @description 30 günlük istatistikleri, istek anından geriye 10 gün içindeki tamamlanmış turlarda platform bazlı en düşük fiyatı ve son turun stok/kıtlık özetini aynı veri anından döndürür.
+         * @description 30 günlük istatistikleri, ürünün son tamamlanmış turundan geriye 10 gün içindeki tamamlanmış turlarda platform bazlı en düşük fiyatı ve son turun stok/kıtlık özetini aynı veri anından döndürür.
          */
         get: operations["product_statistics_api_v1_products__product_key__statistics_get"];
         put?: never;
@@ -374,6 +374,46 @@ export interface paths {
          * @description Seçili telefonun resmî gölge kayıtlarındaki en son gününü salt okunur ön izleme olarak döndürür. Resmî gösterim onayı yerine geçmez; istek sırasında model yüklenmez veya eğitim yapılmaz.
          */
         get: operations["shadow_preview_api_v1_products__product_key__shadow_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Satıcı özeti: piyasa, öneri bandı ve risk
+         * @description Bütün etkin ürünler için en ucuz ve medyan temiz rakip fiyatı, varsayılan tarifeyle maliyetsiz üç fiyat bandı, kıtlık, güven skoru, gölge ön izleme düşüş olasılığı ve uyarı kodlarını tek veri anından döndürür. Gölge kaydı okunamazsa olasılıklar null olur.
+         */
+        get: operations["seller_overview_api_v1_seller_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/products/{product_key}/pricing-advice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Çift başabaş ve üç bantlı fiyat önerisi
+         * @description Seçili telefon için platform tarifesiyle ekonomik ve nakit başabaşı, hızlı/dengeli/marj fiyat bantlarını, katkı kırılımını, piyasa konumunu, güven skorunu, gölge ön izleme risk sinyalini ve uyarıları döndürür. Tarife alanları verilmezse platform varsayılanı kullanılır.
+         */
+        get: operations["seller_pricing_advice_api_v1_seller_products__product_key__pricing_advice_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -950,7 +990,7 @@ export interface components {
             /**
              * Period Started At
              * Format: date-time
-             * @description Pencere içindeki ilk gözlem (pencere istek anından geriye 10 gün)
+             * @description Pencere içindeki ilk gözlem (pencere ürünün son tamamlanmış turundan geriye 10 gün)
              */
             period_started_at: string;
             /**
@@ -1299,6 +1339,462 @@ export interface components {
              * Format: date-time
              */
             generated_at: string;
+        };
+        /** SellerBandResponse */
+        SellerBandResponse: {
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "fast" | "balanced" | "margin";
+            /**
+             * Recommended Price Kurus
+             * @description Sonu 99 kuruşla biten öneri
+             */
+            recommended_price_kurus: number;
+            /** Diff Vs Target Kurus */
+            diff_vs_target_kurus: number | null;
+            economics: components["schemas"]["SellerEconomicsResponse"];
+            breakdown: components["schemas"]["SellerBreakdownResponse"];
+            position: components["schemas"]["SellerPositionResponse"];
+            /** Rationale */
+            rationale: string;
+        };
+        /** SellerBandsResponse */
+        SellerBandsResponse: {
+            fast: components["schemas"]["SellerBandResponse"];
+            balanced: components["schemas"]["SellerBandResponse"];
+            margin: components["schemas"]["SellerBandResponse"];
+        };
+        /** SellerBreakdownResponse */
+        SellerBreakdownResponse: {
+            /**
+             * Anchor Kurus
+             * @description TRY kuruş; negatif olabilir
+             */
+            anchor_kurus: number;
+            /**
+             * Scarcity Premium Kurus
+             * @description TRY kuruş; negatif olabilir
+             */
+            scarcity_premium_kurus: number;
+            /**
+             * Drop Risk Adjustment Kurus
+             * @description TRY kuruş; negatif olabilir
+             */
+            drop_risk_adjustment_kurus: number;
+            /**
+             * Volatility Buffer Kurus
+             * @description TRY kuruş; negatif olabilir
+             */
+            volatility_buffer_kurus: number;
+            /**
+             * Gap Recovery Kurus
+             * @description TRY kuruş; negatif olabilir
+             */
+            gap_recovery_kurus: number;
+            /**
+             * Positioning Kurus
+             * @description TRY kuruş; negatif olabilir
+             */
+            positioning_kurus: number;
+            /**
+             * Raw Kurus
+             * @description Taban/tavan ve yuvarlamadan önceki ham fiyat (en az 1 TL)
+             */
+            raw_kurus: number;
+        };
+        /** SellerBreakevenResponse */
+        SellerBreakevenResponse: {
+            /**
+             * Floor Econ Kurus
+             * @description Ekonomik başabaş (KDV ve iade riski dahil); maliyet yoksa null
+             */
+            floor_econ_kurus: number | null;
+            /**
+             * Floor Cash Kurus
+             * @description Nakit başabaş (stopaj dahil, öneri tabanı); maliyet yoksa null
+             */
+            floor_cash_kurus: number | null;
+            /** @description Hedef fiyat verildiyse o fiyattaki ekonomi */
+            target_economics: components["schemas"]["SellerEconomicsResponse"] | null;
+        };
+        /** SellerConfidenceResponse */
+        SellerConfidenceResponse: {
+            /** Score */
+            score: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "high" | "medium" | "low";
+            /**
+             * C N
+             * @description Temiz teklif sayısı bileşeni
+             */
+            c_n: number;
+            /**
+             * C Fresh
+             * @description Veri tazeliği bileşeni
+             */
+            c_fresh: number;
+            /**
+             * C Disp
+             * @description Fiyat dağınıklığı bileşeni
+             */
+            c_disp: number;
+            /**
+             * C Plat
+             * @description Platform çeşitliliği bileşeni
+             */
+            c_plat: number;
+            /**
+             * C Hist
+             * @description Geçmiş uzunluğu bileşeni
+             */
+            c_hist: number;
+        };
+        /** SellerEconomicsResponse */
+        SellerEconomicsResponse: {
+            /**
+             * Price Kurus
+             * @description TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)
+             */
+            price_kurus: number;
+            /**
+             * Commission Kurus
+             * @description TRY kuruş; negatif olabilir
+             */
+            commission_kurus: number;
+            /** Shipping Kurus */
+            shipping_kurus: number;
+            /** Service Fee Kurus */
+            service_fee_kurus: number;
+            /**
+             * Withholding Kurus
+             * @description TRY kuruş; negatif olabilir
+             */
+            withholding_kurus: number;
+            /**
+             * Net Payout Kurus
+             * @description Komisyon, kargo, hizmet bedeli ve stopaj sonrası hakediş
+             */
+            net_payout_kurus: number;
+            /**
+             * Net Profit Ex Vat Kurus
+             * @description KDV hariç net kâr; maliyet yoksa null
+             */
+            net_profit_ex_vat_kurus: number | null;
+            /**
+             * Net Margin Pct
+             * @description KDV hariç net kâr / KDV hariç ciro (0,12 = %12); maliyet yoksa null
+             */
+            net_margin_pct: number | null;
+            /**
+             * Cash Surplus Kurus
+             * @description Hakediş eksi KDV dahil maliyet; maliyet yoksa null
+             */
+            cash_surplus_kurus: number | null;
+        };
+        /** SellerMarketSummaryResponse */
+        SellerMarketSummaryResponse: {
+            /** Platform */
+            platform: string | null;
+            /**
+             * P1 Kurus
+             * @description En ucuz temiz teklif
+             */
+            p1_kurus: number | null;
+            /**
+             * P2 Kurus
+             * @description İkinci en ucuz temiz teklif
+             */
+            p2_kurus: number | null;
+            /**
+             * P Med Kurus
+             * @description Temiz tekliflerin medyanı
+             */
+            p_med_kurus: number | null;
+            /** Low 30D Kurus */
+            low_30d_kurus: number | null;
+            /** High 30D Kurus */
+            high_30d_kurus: number | null;
+            /**
+             * Volatility 30D
+             * @description Günlük log değişimlerin standart sapması (yüzde)
+             */
+            volatility_30d: number | null;
+            /** Scarcity Ratio */
+            scarcity_ratio: number;
+            /**
+             * Clean Count
+             * @description Aykırılar dışındaki fiyatlı teklif sayısı
+             */
+            clean_count: number;
+            /** Outlier Count */
+            outlier_count: number;
+            /** Platform Low 10D */
+            platform_low_10d: components["schemas"]["PlatformLow10dResponse"][];
+        };
+        /** SellerOverviewItem */
+        SellerOverviewItem: {
+            product: components["schemas"]["Product"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "offer" | "sold_out" | "unverified" | "no_history";
+            /**
+             * Market Min Kurus
+             * @description En ucuz temiz teklif
+             */
+            market_min_kurus: number | null;
+            /**
+             * Market Median Kurus
+             * @description Temiz tekliflerin medyanı
+             */
+            market_median_kurus: number | null;
+            /** Recommended Fast Kurus */
+            recommended_fast_kurus: number | null;
+            /** Recommended Balanced Kurus */
+            recommended_balanced_kurus: number | null;
+            /** Recommended Margin Kurus */
+            recommended_margin_kurus: number | null;
+            /** Scarcity Ratio */
+            scarcity_ratio: number;
+            /** Active Competitor Count */
+            active_competitor_count: number;
+            /** Outlier Count */
+            outlier_count: number;
+            /**
+             * Drop Probability
+             * @description Gölge ön izleme olasılığı; gösterilemiyorsa null
+             */
+            drop_probability: number | null;
+            /**
+             * Shadow State
+             * @enum {string}
+             */
+            shadow_state: "preview" | "insufficient_data" | "unavailable";
+            /** Shadow Reasons */
+            shadow_reasons: ("shadow_record_missing" | "history_below_30" | "recent_missing_over_30_percent" | "family_not_in_training" | "shadow_read_error")[];
+            /** Natural Frequency Out Of 10 */
+            natural_frequency_out_of_10: number | null;
+            /** Confidence Score */
+            confidence_score: number;
+            /**
+             * Confidence Level
+             * @enum {string}
+             */
+            confidence_level: "high" | "medium" | "low";
+            /**
+             * Platform Low 10D
+             * @description Platformlar arasındaki en düşük 10 günlük dip
+             */
+            platform_low_10d: number | null;
+            /** Warning Codes */
+            warning_codes: ("cost_missing" | "price_war_below_floor" | "target_below_floor" | "high_drop_risk" | "single_competitor" | "no_active_competitors" | "high_scarcity" | "cross_platform_gap" | "credit_threshold_40k" | "ten_day_rule_reference" | "stale_data")[];
+            /** Is Stale */
+            is_stale: boolean | null;
+            /** Checked At */
+            checked_at: string | null;
+        };
+        /** SellerOverviewResponse */
+        SellerOverviewResponse: {
+            /**
+             * Items
+             * @description Katalog sırasında
+             */
+            items: components["schemas"]["SellerOverviewItem"][];
+            totals: components["schemas"]["SellerOverviewTotals"];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Currency
+             * @default TRY
+             * @constant
+             */
+            currency: "TRY";
+        };
+        /** SellerOverviewTotals */
+        SellerOverviewTotals: {
+            /** Total Products */
+            total_products: number;
+            /**
+             * Ready Advice Count
+             * @description Fiyat bandı üretilebilen ürünler
+             */
+            ready_advice_count: number;
+            /**
+             * High Drop Risk Count
+             * @description Düşüş olasılığı %50 ve üzeri
+             */
+            high_drop_risk_count: number;
+            /**
+             * High Scarcity Count
+             * @description Kıtlık oranı 0,70 ve üzeri
+             */
+            high_scarcity_count: number;
+            /**
+             * Stale Count
+             * @description En ucuz fiyatı 18 saatten eski ürünler
+             */
+            stale_count: number;
+        };
+        /** SellerPositionResponse */
+        SellerPositionResponse: {
+            /**
+             * Price Kurus
+             * @description TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)
+             */
+            price_kurus: number;
+            /**
+             * Rank
+             * @description Temiz rakipler arasındaki sıra (1 = en ucuz)
+             */
+            rank: number;
+            /** Total Active Competitors */
+            total_active_competitors: number;
+            /** Cheaper Count */
+            cheaper_count: number;
+            /** Diff Vs Min Kurus */
+            diff_vs_min_kurus: number | null;
+            /**
+             * Diff Vs Min Pct
+             * @description En ucuz temiz rakibe göre oran (0,02 = %2)
+             */
+            diff_vs_min_pct: number | null;
+        };
+        /** SellerPricingAdviceResponse */
+        SellerPricingAdviceResponse: {
+            product: components["schemas"]["Product"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "offer" | "sold_out" | "unverified" | "no_history";
+            applied_tariff: components["schemas"]["SellerTariffResponse"];
+            market_summary: components["schemas"]["SellerMarketSummaryResponse"];
+            /** Offers */
+            offers: components["schemas"]["OfferWithOutlierResponse"][];
+            breakeven: components["schemas"]["SellerBreakevenResponse"];
+            /** @description Rakip ve geçmiş fiyatı yoksa null */
+            bands: components["schemas"]["SellerBandsResponse"] | null;
+            /**
+             * Recommended Strategy
+             * @default balanced
+             * @constant
+             */
+            recommended_strategy: "balanced";
+            confidence: components["schemas"]["SellerConfidenceResponse"];
+            risk_signal: components["schemas"]["SellerRiskSignalResponse"];
+            /** Warnings */
+            warnings: components["schemas"]["SellerWarningResponse"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Currency
+             * @default TRY
+             * @constant
+             */
+            currency: "TRY";
+        };
+        /** SellerRiskSignalResponse */
+        SellerRiskSignalResponse: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "preview" | "insufficient_data" | "unavailable";
+            /** Reasons */
+            reasons: ("shadow_record_missing" | "history_below_30" | "recent_missing_over_30_percent" | "family_not_in_training" | "shadow_read_error")[];
+            /**
+             * Probability
+             * @description Piyasa dibinin 7 günde %5+ düşme olasılığı (gölge ön izleme)
+             */
+            probability: number | null;
+            /** Baseline Probability */
+            baseline_probability: number | null;
+            /** Baseline Diff */
+            baseline_diff: number | null;
+            /** Natural Frequency Out Of 10 */
+            natural_frequency_out_of_10: number | null;
+            /** Natural Frequency Text */
+            natural_frequency_text: string | null;
+            /** Anchor Day */
+            anchor_day: string | null;
+            /** Target Start */
+            target_start: string | null;
+            /** Target End */
+            target_end: string | null;
+            /**
+             * Is Shadow Preview
+             * @description Olasılık resmî onaylı tahmin değil, gölge ön izlemedir
+             */
+            is_shadow_preview: boolean;
+        };
+        /** SellerTariffResponse */
+        SellerTariffResponse: {
+            /**
+             * Platform
+             * @description Seçilen platform; verilmezse bütün platformlar birlikte
+             */
+            platform: string | null;
+            /**
+             * Tariff Key
+             * @description Kullanılan varsayılan tarife (bilinmeyen: default)
+             */
+            tariff_key: string;
+            /** Commission Rate */
+            commission_rate: number;
+            /** Commission Includes Vat */
+            commission_includes_vat: boolean;
+            /**
+             * Effective Commission Rate
+             * @description KDV dahil fiyata uygulanan etkin komisyon oranı
+             */
+            effective_commission_rate: number;
+            /** Shipping Inc Vat Kurus */
+            shipping_inc_vat_kurus: number;
+            /** Service Fee Inc Vat Kurus */
+            service_fee_inc_vat_kurus: number;
+            /** Is Same Day Ship */
+            is_same_day_ship: boolean;
+            /** Return Risk Rate */
+            return_risk_rate: number;
+            /** Min Net Margin */
+            min_net_margin: number;
+            /** Vat Rate */
+            vat_rate: number;
+            /**
+             * Withholding Rate
+             * @description E-ticaret stopaj oranı (KDV hariç)
+             */
+            withholding_rate: number;
+        };
+        /** SellerWarningResponse */
+        SellerWarningResponse: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "cost_missing" | "price_war_below_floor" | "target_below_floor" | "high_drop_risk" | "single_competitor" | "no_active_competitors" | "high_scarcity" | "cross_platform_gap" | "credit_threshold_40k" | "ten_day_rule_reference" | "stale_data";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "warning" | "critical";
+            /**
+             * Message
+             * @description Türkçe kısa açıklama
+             */
+            message: string;
         };
         /** ShadowPreviewForecastResponse */
         ShadowPreviewForecastResponse: {
@@ -2666,6 +3162,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShadowPreviewResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    seller_overview_api_v1_seller_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOverviewResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    seller_pricing_advice_api_v1_seller_products__product_key__pricing_advice_get: {
+        parameters: {
+            query?: {
+                /** @description En ucuz teklifin platform anahtarı (ör. trendyol, hepsiburada) */
+                platform?: string | null;
+                /** @description TRY kuruş, KDV dahil */
+                target_price_kurus?: number | null;
+                /** @description TRY kuruş, KDV dahil */
+                cost_inc_vat_kurus?: number | null;
+                /** @description TRY kuruş, KDV dahil; verilmezse platform varsayılanı */
+                shipping_inc_vat_kurus?: number | null;
+                /** @description TRY kuruş, KDV dahil; verilmezse platform varsayılanı */
+                service_fee_inc_vat_kurus?: number | null;
+                /** @description Komisyon oranı (0,07 = %7) */
+                commission_rate?: number | null;
+                /** @description Komisyon oranı KDV dahil fiyata mı uygulanır */
+                commission_includes_vat?: boolean;
+                /** @description Aynı gün kargo (Trendyol hizmet bedeli indirimi) */
+                is_same_day_ship?: boolean;
+                /** @description İade riski oranı */
+                return_risk_rate?: number;
+                /** @description İstenen en düşük net marj */
+                min_net_margin?: number;
+                /** @description Yenilenmiş ürün (kredi eşiği uyarısı verilmez) */
+                is_refurbished?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Ürün anahtarı (ör. apple_iphone_15_128gb) */
+                product_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerPricingAdviceResponse"];
                 };
             };
             /** @description Not Found */

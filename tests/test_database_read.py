@@ -1,6 +1,6 @@
 """Salt okunur ürün sorguları: gerçek test hesabı, bağımsız beklenen sonuçlar."""
 
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -445,7 +445,9 @@ GETTERS = (
     lambda conn: read.read_product(conn, KEY),
     lambda conn: read.read_platform_lows_10d(conn, 1, START),
     lambda conn: read.read_product_statistics(conn, KEY, START),
+    lambda conn: read.read_product_statistics(conn, KEY),
     read.read_platform_breakdown,
+    read.read_seller_overview,
 )
 
 
@@ -767,8 +769,10 @@ def test_platform_lows_10d_window_boundaries_are_inclusive(world, api_db):
 def test_platform_lows_reject_naive_reference_before_using_connection(reference):
     with pytest.raises(ValueError, match="saat dilimi"):
         read.read_platform_lows_10d(object(), 1, reference)
-    with pytest.raises(ValueError, match="saat dilimi"):
-        read.read_product_statistics(object(), KEY, reference)
+    if reference is not None:
+        # İstatistikte referans isteğe bağlıdır; verilirse yine doğrulanır.
+        with pytest.raises(ValueError, match="saat dilimi"):
+            read.read_product_statistics(object(), KEY, reference)
 
 
 def test_product_statistics_match_product_read_and_lows(world, api_db):
@@ -781,6 +785,76 @@ def test_product_statistics_match_product_read_and_lows(world, api_db):
         ("trendyol", 9000, 2, START + timedelta(minutes=1))
     ]
     assert read.read_product_statistics(api_db, "unknown", reference) is None
+
+
+def test_product_statistics_anchor_ten_day_window_to_last_completed_run(world, api_db):
+    add_run(world, START, {"a": ("offer", 8000)})
+    last = START + timedelta(days=20)
+    add_run(world, last, {"a": ("offer", 9500), "c": ("offer", 9700)})
+    # Süren tur pencereyi kaydırmaz.
+    add_run(world, last + timedelta(days=5), {"a": ("offer", 100)}, "running")
+    result = read.read_product_statistics(api_db, KEY)
+    # İstek anı ne kadar ileride olursa olsun pencere son tamamlanmış tura
+    # sabitlenir: 20 gün önceki 8000 sayılmaz, son turun fiyatları sayılır.
+    assert lows(result.platform_lows_10d) == [
+        ("hepsiburada", 9700, 1, last + timedelta(minutes=2)),
+        ("trendyol", 9500, 1, last + timedelta(minutes=1)),
+    ]
+    assert result.snapshot == read.read_product(api_db, KEY, 30, 1)
+    far_future = last + timedelta(days=400)
+    assert read.read_product_statistics(api_db, KEY, far_future).platform_lows_10d == ()
+
+
+def test_product_statistics_without_runs_have_no_platform_lows(world, api_db):
+    result = read.read_product_statistics(api_db, "samsung_s24_256gb")
+    assert result.snapshot.current is None
+    assert result.platform_lows_10d == ()
+
+
+def test_seller_overview_matches_per_product_statistics(world, api_db):
+    add_run(world, START, {"a": ("offer", 9000), "b": ("offer", 9900), "d": "error"})
+    add_run(
+        world,
+        START + timedelta(days=1),
+        {"a": "sold_out", "b": "error", "c": ("offer", 9500), "e": ("offer", 1)},
+    )
+    add_run(world, START + timedelta(days=2), {"a": ("offer", 1)}, "running")
+    add_market(world, date(2024, 10, 30), 9400)
+    rows = read.read_seller_overview(api_db)
+    # Pasif ürün (poco) dönmez; katalog sırası korunur.
+    assert [row.snapshot.product.product_id for row in rows] == [1, 2]
+    for row in rows:
+        key = row.snapshot.product.product_key
+        expected = read.read_product_statistics(api_db, key)
+        assert row.platform_lows_10d == expected.platform_lows_10d
+        assert row.snapshot == replace(expected.snapshot, cimri_history=())
+    first = rows[0].snapshot
+    # Son turda en ucuz teklif yoksa son başarılı teklif önceki turdan gelir.
+    assert first.best_offer.listing_id == "c"
+    assert first.last_successful_offer.listing_id == "c"
+    assert rows[1].snapshot.best_offer is None
+    assert rows[1].snapshot.last_successful_offer is None
+
+
+def test_seller_overview_reads_older_successful_offer(world, api_db):
+    add_run(world, START, {"a": ("offer", 9000), "d": ("offer", 20000)})
+    add_run(world, START + timedelta(days=1), {"a": "sold_out", "d": "error"})
+    rows = read.read_seller_overview(api_db)
+    for row in rows:
+        expected = read.read_product_statistics(
+            api_db, row.snapshot.product.product_key
+        )
+        assert row.snapshot == replace(expected.snapshot, cimri_history=())
+    assert rows[0].snapshot.best_offer is None
+    assert rows[0].snapshot.last_successful_offer.current_price == 9000
+    assert rows[1].snapshot.last_successful_offer.current_price == 20000
+
+
+def test_seller_overview_without_runs_is_empty_per_product(world, api_db):
+    rows = read.read_seller_overview(api_db)
+    assert [row.snapshot.product.product_id for row in rows] == [1, 2]
+    assert all(row.snapshot.current is None for row in rows)
+    assert all(row.platform_lows_10d == () for row in rows)
 
 
 def test_platform_breakdown_counts_latest_offers_of_active_products(world, api_db):

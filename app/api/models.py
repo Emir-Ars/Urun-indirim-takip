@@ -20,6 +20,9 @@ from app.api.schemas import (
     ProductStatisticsResponse,
     ProductSummaryResponse,
     RunsResponse,
+    SellerOverviewResponse,
+    SellerPricingAdviceResponse,
+    ShadowPreviewResponse,
     SummarySort,
     SummaryState,
 )
@@ -33,7 +36,19 @@ from app.database.read import (
     ProductSummaryRow,
     RunSummaryRow,
 )
-from app.price_statistics import calculate_statistics
+from app.price_statistics import ProductStatistics, calculate_statistics
+from app.seller.pricing import (
+    Band,
+    Economics,
+    MarketInputs,
+    PlatformLow,
+    PricingAdvice,
+    Tariff,
+    build_pricing_advice,
+    natural_frequency,
+    natural_frequency_text,
+    resolve_tariff,
+)
 
 STALE_AFTER = timedelta(hours=18)
 
@@ -562,4 +577,355 @@ def platforms_response(
     )
     return PlatformsResponse.model_validate(
         {"platforms": tuple(items), "generated_at": generated_at, "currency": "TRY"}
+    )
+
+
+# --- Satıcı karar destek ----------------------------------------------------
+
+SHADOW_READ_ERROR = "shadow_read_error"
+
+
+@dataclass(frozen=True)
+class SellerQuery:
+    """Fiyat önerisi isteğinin isteğe bağlı tarife ve satıcı girdileri."""
+
+    platform: str | None = None
+    target_price_kurus: int | None = None
+    cost_inc_vat_kurus: int | None = None
+    shipping_inc_vat_kurus: int | None = None
+    service_fee_inc_vat_kurus: int | None = None
+    commission_rate: float | None = None
+    commission_includes_vat: bool | None = None
+    is_same_day_ship: bool = False
+    return_risk_rate: float = 0.0
+    min_net_margin: float = 0.0
+    is_refurbished: bool = False
+
+    def tariff(self) -> Tariff:
+        return resolve_tariff(
+            self.platform,
+            commission_rate=self.commission_rate,
+            commission_includes_vat=self.commission_includes_vat,
+            shipping_kurus=self.shipping_inc_vat_kurus,
+            service_fee_kurus=self.service_fee_inc_vat_kurus,
+            is_same_day_ship=self.is_same_day_ship,
+            return_risk_rate=self.return_risk_rate,
+            min_net_margin=self.min_net_margin,
+        )
+
+
+def _seller_market(
+    data: ProductStatisticsSnapshot,
+    stats: ProductStatistics,
+    generated_at: datetime,
+    drop_probability: float | None,
+) -> MarketInputs:
+    snapshot = data.snapshot
+    high = None
+    history_days = 0.0
+    start, end = stats.scope_started_at, stats.scope_ended_at
+    if start is not None and end is not None:
+        # İstatistik yalnız kapsam boyunca tepeyi verir; tavan için 30 günlük
+        # dip ile aynı pencere (aynı sayfa kümesi, son 30 gün) kullanılır.
+        window_start = max(start, end - timedelta(days=30))
+        high = max(
+            (
+                run.best_price
+                for run in snapshot.all_history
+                if window_start <= run.run_started_at <= end
+                and run.best_price is not None
+            ),
+            default=None,
+        )
+        history_days = (end - start).total_seconds() / 86400
+    checked_at = snapshot.best_offer.checked_at if snapshot.best_offer else None
+    # Veri yaşı tam saate indirilir: güven skoru her saniye değişmez ve aynı
+    # veri saat içinde aynı ETag'i üretir (304 ile yeniden doğrulanabilir).
+    age_hours = (
+        float(max(0, int((generated_at - checked_at).total_seconds() // 3600)))
+        if checked_at is not None
+        else None
+    )
+    return MarketInputs(
+        offers=snapshot.checks,
+        low_30d_kurus=stats.low_30d.value,
+        high_30d_kurus=high,
+        volatility_30d=stats.volatility_30d.value,
+        history_days=history_days,
+        price_age_hours=age_hours,
+        platform_lows_10d=tuple(
+            PlatformLow(low.platform, low.low_10d_kurus)
+            for low in data.platform_lows_10d
+        ),
+        drop_probability=drop_probability,
+    )
+
+
+def _risk_signal(preview: ShadowPreviewResponse | None) -> dict:
+    """Gölge ön izlemeyi satıcı risk sinyaline çevirir; okunamazsa güvenli düşer."""
+    empty = {
+        "probability": None,
+        "baseline_probability": None,
+        "baseline_diff": None,
+        "natural_frequency_out_of_10": None,
+        "natural_frequency_text": None,
+        "anchor_day": None,
+        "target_start": None,
+        "target_end": None,
+        "is_shadow_preview": True,
+    }
+    if preview is None:
+        return {**empty, "state": "unavailable", "reasons": (SHADOW_READ_ERROR,)}
+    forecast = preview.forecast
+    if forecast is None:
+        return {**empty, "state": preview.state, "reasons": preview.reasons}
+    probability = forecast.probability
+    return {
+        "state": "preview",
+        "reasons": (),
+        "probability": probability,
+        "baseline_probability": forecast.baseline_probability,
+        "baseline_diff": forecast.baseline_diff,
+        "natural_frequency_out_of_10": natural_frequency(probability),
+        "natural_frequency_text": natural_frequency_text(probability),
+        "anchor_day": forecast.anchor_day,
+        "target_start": forecast.target_start,
+        "target_end": forecast.target_end,
+        "is_shadow_preview": True,
+    }
+
+
+def _advice(
+    data: ProductStatisticsSnapshot,
+    preview: ShadowPreviewResponse | None,
+    generated_at: datetime,
+    query: SellerQuery,
+) -> tuple[PricingAdvice, dict]:
+    signal = _risk_signal(preview)
+    stats = calculate_statistics(data.snapshot)
+    market = _seller_market(data, stats, generated_at, signal["probability"])
+    advice = build_pricing_advice(
+        market,
+        query.tariff(),
+        cost_kurus=query.cost_inc_vat_kurus,
+        target_price_kurus=query.target_price_kurus,
+        is_refurbished=query.is_refurbished,
+    )
+    return advice, signal
+
+
+def seller_overview_response(
+    rows: tuple[ProductStatisticsSnapshot, ...],
+    previews: dict[int, ShadowPreviewResponse] | None,
+    generated_at: datetime,
+) -> SellerOverviewResponse:
+    """Bütün etkin ürünler için varsayılan tarifeyle, maliyetsiz satıcı özeti.
+
+    `previews` None ise gölge kayıtları okunamamıştır; olasılıklar boş kalır
+    ve uç yine 200 döner.
+    """
+    items = []
+    for data in rows:
+        snapshot = data.snapshot
+        preview = (
+            previews.get(snapshot.product.product_id) if previews is not None else None
+        )
+        advice, signal = _advice(data, preview, generated_at, SellerQuery())
+        summary = advice.summary
+        bands = advice.bands
+        checked_at = snapshot.best_offer.checked_at if snapshot.best_offer else None
+        age = generated_at - checked_at if checked_at is not None else None
+        lows = [low.low_10d_kurus for low in data.platform_lows_10d]
+        items.append(
+            {
+                "product": snapshot.product,
+                "state": snapshot.state,
+                "market_min_kurus": summary.p1,
+                "market_median_kurus": (
+                    round(summary.p_med) if summary.p_med is not None else None
+                ),
+                **{
+                    f"recommended_{strategy}_kurus": (
+                        bands[strategy].recommended_price_kurus if bands else None
+                    )
+                    for strategy in ("fast", "balanced", "margin")
+                },
+                "scarcity_ratio": summary.scarcity_ratio,
+                "active_competitor_count": summary.clean_count,
+                "outlier_count": summary.outlier_count,
+                "drop_probability": signal["probability"],
+                "shadow_state": signal["state"],
+                "shadow_reasons": signal["reasons"],
+                "natural_frequency_out_of_10": signal["natural_frequency_out_of_10"],
+                "confidence_score": advice.confidence.score,
+                "confidence_level": advice.confidence.level,
+                "platform_low_10d": min(lows, default=None),
+                "warning_codes": advice.warning_codes,
+                "is_stale": age >= STALE_AFTER if age is not None else None,
+                "checked_at": checked_at,
+            }
+        )
+    totals = {
+        "total_products": len(items),
+        "ready_advice_count": sum(
+            1 for item in items if item["recommended_balanced_kurus"] is not None
+        ),
+        "high_drop_risk_count": sum(
+            1
+            for item in items
+            if item["drop_probability"] is not None and item["drop_probability"] >= 0.5
+        ),
+        "high_scarcity_count": sum(
+            1 for item in items if item["scarcity_ratio"] >= 0.7
+        ),
+        "stale_count": sum(1 for item in items if item["is_stale"]),
+    }
+    return SellerOverviewResponse.model_validate(
+        {
+            "items": tuple(items),
+            "totals": totals,
+            "generated_at": generated_at,
+            "currency": "TRY",
+        }
+    )
+
+
+def _economics(value: Economics) -> dict:
+    return {
+        "price_kurus": value.price_kurus,
+        "commission_kurus": value.commission_kurus,
+        "shipping_kurus": value.shipping_kurus,
+        "service_fee_kurus": value.service_fee_kurus,
+        "withholding_kurus": value.withholding_kurus,
+        "net_payout_kurus": value.net_payout_kurus,
+        "net_profit_ex_vat_kurus": value.net_profit_ex_vat_kurus,
+        "net_margin_pct": value.net_margin_pct,
+        "cash_surplus_kurus": value.cash_surplus_kurus,
+    }
+
+
+def _band(band: Band) -> dict:
+    breakdown = band.breakdown
+    position = band.position
+    return {
+        "strategy": band.strategy,
+        "recommended_price_kurus": band.recommended_price_kurus,
+        "diff_vs_target_kurus": band.diff_vs_target_kurus,
+        "economics": _economics(band.economics),
+        "breakdown": {
+            "anchor_kurus": breakdown.anchor_kurus,
+            "scarcity_premium_kurus": breakdown.scarcity_premium_kurus,
+            "drop_risk_adjustment_kurus": breakdown.drop_risk_adjustment_kurus,
+            "volatility_buffer_kurus": breakdown.volatility_buffer_kurus,
+            "gap_recovery_kurus": breakdown.gap_recovery_kurus,
+            "positioning_kurus": breakdown.positioning_kurus,
+            "raw_kurus": breakdown.raw_kurus,
+        },
+        "position": {
+            "price_kurus": position.price_kurus,
+            "rank": position.rank,
+            "total_active_competitors": position.total_active_competitors,
+            "cheaper_count": position.cheaper_count,
+            "diff_vs_min_kurus": position.diff_vs_min_kurus,
+            "diff_vs_min_pct": position.diff_vs_min_pct,
+        },
+        "rationale": band.rationale,
+    }
+
+
+def seller_pricing_advice_response(
+    data: ProductStatisticsSnapshot,
+    preview: ShadowPreviewResponse | None,
+    generated_at: datetime,
+    query: SellerQuery,
+) -> SellerPricingAdviceResponse:
+    """Tek ürünün çift başabaş, üç bant ve risk sinyali cevabı.
+
+    Geçersiz tarife veya satıcı girdisi `ValueError` fırlatır (422).
+    """
+    advice, signal = _advice(data, preview, generated_at, query)
+    tariff = advice.tariff
+    summary = advice.summary
+    snapshot = data.snapshot
+    offers = []
+    for check in summary.offers:
+        flag = summary.flags.get(check.listing_id, NOT_OUTLIER)
+        offers.append(
+            {
+                **_listing_fields(check),
+                "is_outlier": flag.is_outlier,
+                "outlier_reason": flag.outlier_reason,
+            }
+        )
+    bands = advice.bands
+    return SellerPricingAdviceResponse.model_validate(
+        {
+            "product": snapshot.product,
+            "state": snapshot.state,
+            "applied_tariff": {
+                "platform": tariff.platform,
+                "tariff_key": tariff.tariff_key,
+                "commission_rate": tariff.commission_rate,
+                "commission_includes_vat": tariff.commission_includes_vat,
+                "effective_commission_rate": tariff.effective_commission_rate,
+                "shipping_inc_vat_kurus": tariff.shipping_kurus,
+                "service_fee_inc_vat_kurus": tariff.service_fee_kurus,
+                "is_same_day_ship": tariff.is_same_day_ship,
+                "return_risk_rate": tariff.return_risk_rate,
+                "min_net_margin": tariff.min_net_margin,
+                "vat_rate": tariff.vat_rate,
+                "withholding_rate": tariff.withholding_rate,
+            },
+            "market_summary": {
+                "platform": summary.platform,
+                "p1_kurus": summary.p1,
+                "p2_kurus": summary.p2,
+                "p_med_kurus": (
+                    round(summary.p_med) if summary.p_med is not None else None
+                ),
+                "low_30d_kurus": summary.low_30d_kurus,
+                "high_30d_kurus": summary.high_30d_kurus,
+                "volatility_30d": summary.volatility_30d,
+                "scarcity_ratio": summary.scarcity_ratio,
+                "clean_count": summary.clean_count,
+                "outlier_count": summary.outlier_count,
+                "platform_low_10d": tuple(
+                    low
+                    for low in data.platform_lows_10d
+                    if query.platform is None or low.platform == query.platform
+                ),
+            },
+            "offers": tuple(offers),
+            "breakeven": {
+                "floor_econ_kurus": advice.breakeven.floor_econ_kurus,
+                "floor_cash_kurus": advice.breakeven.floor_cash_kurus,
+                "target_economics": (
+                    _economics(advice.target_economics)
+                    if advice.target_economics is not None
+                    else None
+                ),
+            },
+            "bands": (
+                {strategy: _band(band) for strategy, band in bands.items()}
+                if bands
+                else None
+            ),
+            "recommended_strategy": advice.recommended_strategy,
+            "confidence": {
+                "score": advice.confidence.score,
+                "level": advice.confidence.level,
+                "c_n": advice.confidence.c_n,
+                "c_fresh": advice.confidence.c_fresh,
+                "c_disp": advice.confidence.c_disp,
+                "c_plat": advice.confidence.c_plat,
+                "c_hist": advice.confidence.c_hist,
+            },
+            "risk_signal": signal,
+            "warnings": tuple(
+                {"code": item.code, "severity": item.severity, "message": item.message}
+                for item in advice.warnings
+            ),
+            "generated_at": generated_at,
+            "currency": "TRY",
+        }
     )

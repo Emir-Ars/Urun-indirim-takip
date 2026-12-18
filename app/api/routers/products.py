@@ -313,9 +313,9 @@ def product_cimri_history(
     response_model=ProductStatisticsResponse,
     summary="Fiyat istatistikleri, platform bazlı 10 günlük dip ve kıtlık oranı",
     description=(
-        "30 günlük istatistikleri, istek anından geriye 10 gün içindeki "
-        "tamamlanmış turlarda platform bazlı en düşük fiyatı ve son turun "
-        "stok/kıtlık özetini aynı veri anından döndürür."
+        "30 günlük istatistikleri, ürünün son tamamlanmış turundan geriye "
+        "10 gün içindeki tamamlanmış turlarda platform bazlı en düşük fiyatı "
+        "ve son turun stok/kıtlık özetini aynı veri anından döndürür."
     ),
 )
 def product_statistics(
@@ -324,7 +324,9 @@ def product_statistics(
 ) -> ProductStatisticsResponse | JSONResponse:
     generated_at = request_time(request)
     with ready_connection(request) as conn:
-        data = read.read_product_statistics(conn, product_key, generated_at)
+        # 10 günlük pencere istek anına değil son tamamlanmış tura sabitlenir;
+        # eski veri paketlerinde (ör. Docker teslim kopyası) pencere boş kalmaz.
+        data = read.read_product_statistics(conn, product_key)
     if data is None:
         return product_not_found(request)
     return product_statistics_response(data, generated_at)

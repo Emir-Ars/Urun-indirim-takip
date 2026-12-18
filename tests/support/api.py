@@ -54,6 +54,7 @@ def stub(monkeypatch):
     monkeypatch.setattr(read, "read_product", lambda *args: None)
     monkeypatch.setattr(read, "read_product_identity", lambda *args: None)
     monkeypatch.setattr(read, "read_product_statistics", lambda *args: None)
+    monkeypatch.setattr(read, "read_seller_overview", lambda conn: ())
     monkeypatch.setattr(
         read,
         "read_platform_breakdown",
