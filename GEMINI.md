@@ -1,10 +1,7 @@
-# Claude Code talimatları
+# Yerel ajan talimatları (Antigravity / Gemini)
 
-Ortak talimatlar (Claude Code ve Codex) `AGENTS.md` dosyasındadır; çalışma
-kuralları yalnız orada değiştirilir. Bu dosya yereldir, Git'e gönderilmez.
+Ortak kurallar `AGENTS.md` dosyasındadır; çalışma kuralları yalnız orada değiştirilir.
 
 @AGENTS.md
-
-@proje_plani.md
 
 @DEVAM.md
