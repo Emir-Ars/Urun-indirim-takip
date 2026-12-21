@@ -1580,7 +1580,7 @@
           "Ürünler"
         ],
         "summary": "Fiyat istatistikleri, platform bazlı 10 günlük dip ve kıtlık oranı",
-        "description": "30 günlük istatistikleri, istek anından geriye 10 gün içindeki tamamlanmış turlarda platform bazlı en düşük fiyatı ve son turun stok/kıtlık özetini aynı veri anından döndürür.",
+        "description": "30 günlük istatistikleri, ürünün son tamamlanmış turundan geriye 10 gün içindeki tamamlanmış turlarda platform bazlı en düşük fiyatı ve son turun stok/kıtlık özetini aynı veri anından döndürür.",
         "operationId": "product_statistics_api_v1_products__product_key__statistics_get",
         "parameters": [
           {
@@ -1778,6 +1778,349 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ShadowPreviewResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/seller/overview": {
+      "get": {
+        "tags": [
+          "Satıcı"
+        ],
+        "summary": "Satıcı özeti: piyasa, öneri bandı ve risk",
+        "description": "Bütün etkin ürünler için en ucuz ve medyan temiz rakip fiyatı, varsayılan tarifeyle maliyetsiz üç fiyat bandı, kıtlık, güven skoru, gölge ön izleme düşüş olasılığı ve uyarı kodlarını tek veri anından döndürür. Gölge kaydı okunamazsa olasılıklar null olur.",
+        "operationId": "seller_overview_api_v1_seller_overview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerOverviewResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/seller/products/{product_key}/pricing-advice": {
+      "get": {
+        "tags": [
+          "Satıcı"
+        ],
+        "summary": "Çift başabaş ve üç bantlı fiyat önerisi",
+        "description": "Seçili telefon için platform tarifesiyle ekonomik ve nakit başabaşı, hızlı/dengeli/marj fiyat bantlarını, katkı kırılımını, piyasa konumunu, güven skorunu, gölge ön izleme risk sinyalini ve uyarıları döndürür. Tarife alanları verilmezse platform varsayılanı kullanılır.",
+        "operationId": "seller_pricing_advice_api_v1_seller_products__product_key__pricing_advice_get",
+        "parameters": [
+          {
+            "name": "product_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "description": "Ürün anahtarı (ör. apple_iphone_15_128gb)",
+              "title": "Product Key"
+            },
+            "description": "Ürün anahtarı (ör. apple_iphone_15_128gb)"
+          },
+          {
+            "name": "platform",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32,
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "En ucuz teklifin platform anahtarı (ör. trendyol, hepsiburada)",
+              "title": "Platform"
+            },
+            "description": "En ucuz teklifin platform anahtarı (ör. trendyol, hepsiburada)"
+          },
+          {
+            "name": "target_price_kurus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "TRY kuruş, KDV dahil",
+              "title": "Target Price Kurus"
+            },
+            "description": "TRY kuruş, KDV dahil"
+          },
+          {
+            "name": "cost_inc_vat_kurus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000000000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "TRY kuruş, KDV dahil",
+              "title": "Cost Inc Vat Kurus"
+            },
+            "description": "TRY kuruş, KDV dahil"
+          },
+          {
+            "name": "shipping_inc_vat_kurus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000000,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "TRY kuruş, KDV dahil; verilmezse platform varsayılanı",
+              "title": "Shipping Inc Vat Kurus"
+            },
+            "description": "TRY kuruş, KDV dahil; verilmezse platform varsayılanı"
+          },
+          {
+            "name": "service_fee_inc_vat_kurus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000000,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "TRY kuruş, KDV dahil; verilmezse platform varsayılanı",
+              "title": "Service Fee Inc Vat Kurus"
+            },
+            "description": "TRY kuruş, KDV dahil; verilmezse platform varsayılanı"
+          },
+          {
+            "name": "commission_rate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 0.5,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Komisyon oranı (0,07 = %7)",
+              "title": "Commission Rate"
+            },
+            "description": "Komisyon oranı (0,07 = %7)"
+          },
+          {
+            "name": "commission_includes_vat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Komisyon oranı KDV dahil fiyata mı uygulanır",
+              "default": true,
+              "title": "Commission Includes Vat"
+            },
+            "description": "Komisyon oranı KDV dahil fiyata mı uygulanır"
+          },
+          {
+            "name": "is_same_day_ship",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Aynı gün kargo (Trendyol hizmet bedeli indirimi)",
+              "default": false,
+              "title": "Is Same Day Ship"
+            },
+            "description": "Aynı gün kargo (Trendyol hizmet bedeli indirimi)"
+          },
+          {
+            "name": "return_risk_rate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 0.3,
+              "minimum": 0.0,
+              "description": "İade riski oranı",
+              "default": 0.0,
+              "title": "Return Risk Rate"
+            },
+            "description": "İade riski oranı"
+          },
+          {
+            "name": "min_net_margin",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 0.5,
+              "minimum": 0.0,
+              "description": "İstenen en düşük net marj",
+              "default": 0.0,
+              "title": "Min Net Margin"
+            },
+            "description": "İstenen en düşük net marj"
+          },
+          {
+            "name": "is_refurbished",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Yenilenmiş ürün (kredi eşiği uyarısı verilmez)",
+              "default": false,
+              "title": "Is Refurbished"
+            },
+            "description": "Yenilenmiş ürün (kredi eşiği uyarısı verilmez)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerPricingAdviceResponse"
                 }
               }
             }
@@ -3343,7 +3686,7 @@
             "type": "string",
             "format": "date-time",
             "title": "Period Started At",
-            "description": "Pencere içindeki ilk gözlem (pencere istek anından geriye 10 gün)"
+            "description": "Pencere içindeki ilk gözlem (pencere ürünün son tamamlanmış turundan geriye 10 gün)"
           },
           "period_ended_at": {
             "type": "string",
@@ -4294,6 +4637,1236 @@
         ],
         "title": "RunsResponse"
       },
+      "SellerBandResponse": {
+        "properties": {
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "balanced",
+              "margin"
+            ],
+            "title": "Strategy"
+          },
+          "recommended_price_kurus": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Recommended Price Kurus",
+            "description": "Sonu 99 kuruşla biten öneri"
+          },
+          "diff_vs_target_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "TRY kuruş; negatif olabilir"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Vs Target Kurus"
+          },
+          "economics": {
+            "$ref": "#/components/schemas/SellerEconomicsResponse"
+          },
+          "breakdown": {
+            "$ref": "#/components/schemas/SellerBreakdownResponse"
+          },
+          "position": {
+            "$ref": "#/components/schemas/SellerPositionResponse"
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Rationale"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "strategy",
+          "recommended_price_kurus",
+          "diff_vs_target_kurus",
+          "economics",
+          "breakdown",
+          "position",
+          "rationale"
+        ],
+        "title": "SellerBandResponse"
+      },
+      "SellerBandsResponse": {
+        "properties": {
+          "fast": {
+            "$ref": "#/components/schemas/SellerBandResponse"
+          },
+          "balanced": {
+            "$ref": "#/components/schemas/SellerBandResponse"
+          },
+          "margin": {
+            "$ref": "#/components/schemas/SellerBandResponse"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fast",
+          "balanced",
+          "margin"
+        ],
+        "title": "SellerBandsResponse"
+      },
+      "SellerBreakdownResponse": {
+        "properties": {
+          "anchor_kurus": {
+            "type": "integer",
+            "title": "Anchor Kurus",
+            "description": "TRY kuruş; negatif olabilir"
+          },
+          "scarcity_premium_kurus": {
+            "type": "integer",
+            "title": "Scarcity Premium Kurus",
+            "description": "TRY kuruş; negatif olabilir"
+          },
+          "drop_risk_adjustment_kurus": {
+            "type": "integer",
+            "title": "Drop Risk Adjustment Kurus",
+            "description": "TRY kuruş; negatif olabilir"
+          },
+          "volatility_buffer_kurus": {
+            "type": "integer",
+            "title": "Volatility Buffer Kurus",
+            "description": "TRY kuruş; negatif olabilir"
+          },
+          "gap_recovery_kurus": {
+            "type": "integer",
+            "title": "Gap Recovery Kurus",
+            "description": "TRY kuruş; negatif olabilir"
+          },
+          "positioning_kurus": {
+            "type": "integer",
+            "title": "Positioning Kurus",
+            "description": "TRY kuruş; negatif olabilir"
+          },
+          "raw_kurus": {
+            "type": "integer",
+            "title": "Raw Kurus",
+            "description": "Taban/tavan ve yuvarlamadan önceki ham fiyat (en az 1 TL)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "anchor_kurus",
+          "scarcity_premium_kurus",
+          "drop_risk_adjustment_kurus",
+          "volatility_buffer_kurus",
+          "gap_recovery_kurus",
+          "positioning_kurus",
+          "raw_kurus"
+        ],
+        "title": "SellerBreakdownResponse"
+      },
+      "SellerBreakevenResponse": {
+        "properties": {
+          "floor_econ_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Econ Kurus",
+            "description": "Ekonomik başabaş (KDV ve iade riski dahil); maliyet yoksa null"
+          },
+          "floor_cash_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Cash Kurus",
+            "description": "Nakit başabaş (stopaj dahil, öneri tabanı); maliyet yoksa null"
+          },
+          "target_economics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SellerEconomicsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hedef fiyat verildiyse o fiyattaki ekonomi"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "floor_econ_kurus",
+          "floor_cash_kurus",
+          "target_economics"
+        ],
+        "title": "SellerBreakevenResponse"
+      },
+      "SellerConfidenceResponse": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Level"
+          },
+          "c_n": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "C N",
+            "description": "Temiz teklif sayısı bileşeni"
+          },
+          "c_fresh": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "C Fresh",
+            "description": "Veri tazeliği bileşeni"
+          },
+          "c_disp": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "C Disp",
+            "description": "Fiyat dağınıklığı bileşeni"
+          },
+          "c_plat": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "C Plat",
+            "description": "Platform çeşitliliği bileşeni"
+          },
+          "c_hist": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "C Hist",
+            "description": "Geçmiş uzunluğu bileşeni"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "score",
+          "level",
+          "c_n",
+          "c_fresh",
+          "c_disp",
+          "c_plat",
+          "c_hist"
+        ],
+        "title": "SellerConfidenceResponse"
+      },
+      "SellerEconomicsResponse": {
+        "properties": {
+          "price_kurus": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Price Kurus",
+            "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+          },
+          "commission_kurus": {
+            "type": "integer",
+            "title": "Commission Kurus",
+            "description": "TRY kuruş; negatif olabilir"
+          },
+          "shipping_kurus": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Shipping Kurus"
+          },
+          "service_fee_kurus": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Service Fee Kurus"
+          },
+          "withholding_kurus": {
+            "type": "integer",
+            "title": "Withholding Kurus",
+            "description": "TRY kuruş; negatif olabilir"
+          },
+          "net_payout_kurus": {
+            "type": "integer",
+            "title": "Net Payout Kurus",
+            "description": "Komisyon, kargo, hizmet bedeli ve stopaj sonrası hakediş"
+          },
+          "net_profit_ex_vat_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "TRY kuruş; negatif olabilir"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Profit Ex Vat Kurus",
+            "description": "KDV hariç net kâr; maliyet yoksa null"
+          },
+          "net_margin_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Margin Pct",
+            "description": "KDV hariç net kâr / KDV hariç ciro (0,12 = %12); maliyet yoksa null"
+          },
+          "cash_surplus_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "TRY kuruş; negatif olabilir"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash Surplus Kurus",
+            "description": "Hakediş eksi KDV dahil maliyet; maliyet yoksa null"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "price_kurus",
+          "commission_kurus",
+          "shipping_kurus",
+          "service_fee_kurus",
+          "withholding_kurus",
+          "net_payout_kurus",
+          "net_profit_ex_vat_kurus",
+          "net_margin_pct",
+          "cash_surplus_kurus"
+        ],
+        "title": "SellerEconomicsResponse"
+      },
+      "SellerMarketSummaryResponse": {
+        "properties": {
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "p1_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P1 Kurus",
+            "description": "En ucuz temiz teklif"
+          },
+          "p2_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P2 Kurus",
+            "description": "İkinci en ucuz temiz teklif"
+          },
+          "p_med_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Med Kurus",
+            "description": "Temiz tekliflerin medyanı"
+          },
+          "low_30d_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low 30D Kurus"
+          },
+          "high_30d_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High 30D Kurus"
+          },
+          "volatility_30d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volatility 30D",
+            "description": "Günlük log değişimlerin standart sapması (yüzde)"
+          },
+          "scarcity_ratio": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Scarcity Ratio"
+          },
+          "clean_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Clean Count",
+            "description": "Aykırılar dışındaki fiyatlı teklif sayısı"
+          },
+          "outlier_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Outlier Count"
+          },
+          "platform_low_10d": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformLow10dResponse"
+            },
+            "type": "array",
+            "title": "Platform Low 10D"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "platform",
+          "p1_kurus",
+          "p2_kurus",
+          "p_med_kurus",
+          "low_30d_kurus",
+          "high_30d_kurus",
+          "volatility_30d",
+          "scarcity_ratio",
+          "clean_count",
+          "outlier_count",
+          "platform_low_10d"
+        ],
+        "title": "SellerMarketSummaryResponse"
+      },
+      "SellerOverviewItem": {
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "offer",
+              "sold_out",
+              "unverified",
+              "no_history"
+            ],
+            "title": "State"
+          },
+          "market_min_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Min Kurus",
+            "description": "En ucuz temiz teklif"
+          },
+          "market_median_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Median Kurus",
+            "description": "Temiz tekliflerin medyanı"
+          },
+          "recommended_fast_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Fast Kurus"
+          },
+          "recommended_balanced_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Balanced Kurus"
+          },
+          "recommended_margin_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Margin Kurus"
+          },
+          "scarcity_ratio": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Scarcity Ratio"
+          },
+          "active_competitor_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Active Competitor Count"
+          },
+          "outlier_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Outlier Count"
+          },
+          "drop_probability": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drop Probability",
+            "description": "Gölge ön izleme olasılığı; gösterilemiyorsa null"
+          },
+          "shadow_state": {
+            "type": "string",
+            "enum": [
+              "preview",
+              "insufficient_data",
+              "unavailable"
+            ],
+            "title": "Shadow State"
+          },
+          "shadow_reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "shadow_record_missing",
+                "history_below_30",
+                "recent_missing_over_30_percent",
+                "family_not_in_training",
+                "shadow_read_error"
+              ]
+            },
+            "type": "array",
+            "title": "Shadow Reasons"
+          },
+          "natural_frequency_out_of_10": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Natural Frequency Out Of 10"
+          },
+          "confidence_score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Confidence Score"
+          },
+          "confidence_level": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Confidence Level"
+          },
+          "platform_low_10d": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Low 10D",
+            "description": "Platformlar arasındaki en düşük 10 günlük dip"
+          },
+          "warning_codes": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "cost_missing",
+                "price_war_below_floor",
+                "target_below_floor",
+                "high_drop_risk",
+                "single_competitor",
+                "no_active_competitors",
+                "high_scarcity",
+                "cross_platform_gap",
+                "credit_threshold_40k",
+                "ten_day_rule_reference",
+                "stale_data"
+              ]
+            },
+            "type": "array",
+            "title": "Warning Codes"
+          },
+          "is_stale": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Stale"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "product",
+          "state",
+          "market_min_kurus",
+          "market_median_kurus",
+          "recommended_fast_kurus",
+          "recommended_balanced_kurus",
+          "recommended_margin_kurus",
+          "scarcity_ratio",
+          "active_competitor_count",
+          "outlier_count",
+          "drop_probability",
+          "shadow_state",
+          "shadow_reasons",
+          "natural_frequency_out_of_10",
+          "confidence_score",
+          "confidence_level",
+          "platform_low_10d",
+          "warning_codes",
+          "is_stale",
+          "checked_at"
+        ],
+        "title": "SellerOverviewItem"
+      },
+      "SellerOverviewResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SellerOverviewItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Katalog sırasında"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SellerOverviewTotals"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "currency": {
+            "type": "string",
+            "const": "TRY",
+            "title": "Currency",
+            "default": "TRY"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "totals",
+          "generated_at"
+        ],
+        "title": "SellerOverviewResponse"
+      },
+      "SellerOverviewTotals": {
+        "properties": {
+          "total_products": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Products"
+          },
+          "ready_advice_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Ready Advice Count",
+            "description": "Fiyat bandı üretilebilen ürünler"
+          },
+          "high_drop_risk_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "High Drop Risk Count",
+            "description": "Düşüş olasılığı %50 ve üzeri"
+          },
+          "high_scarcity_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "High Scarcity Count",
+            "description": "Kıtlık oranı 0,70 ve üzeri"
+          },
+          "stale_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Stale Count",
+            "description": "En ucuz fiyatı 18 saatten eski ürünler"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total_products",
+          "ready_advice_count",
+          "high_drop_risk_count",
+          "high_scarcity_count",
+          "stale_count"
+        ],
+        "title": "SellerOverviewTotals"
+      },
+      "SellerPositionResponse": {
+        "properties": {
+          "price_kurus": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Price Kurus",
+            "description": "TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)"
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Rank",
+            "description": "Temiz rakipler arasındaki sıra (1 = en ucuz)"
+          },
+          "total_active_competitors": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Active Competitors"
+          },
+          "cheaper_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cheaper Count"
+          },
+          "diff_vs_min_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "TRY kuruş; negatif olabilir"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Vs Min Kurus"
+          },
+          "diff_vs_min_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Vs Min Pct",
+            "description": "En ucuz temiz rakibe göre oran (0,02 = %2)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "price_kurus",
+          "rank",
+          "total_active_competitors",
+          "cheaper_count",
+          "diff_vs_min_kurus",
+          "diff_vs_min_pct"
+        ],
+        "title": "SellerPositionResponse"
+      },
+      "SellerPricingAdviceResponse": {
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "offer",
+              "sold_out",
+              "unverified",
+              "no_history"
+            ],
+            "title": "State"
+          },
+          "applied_tariff": {
+            "$ref": "#/components/schemas/SellerTariffResponse"
+          },
+          "market_summary": {
+            "$ref": "#/components/schemas/SellerMarketSummaryResponse"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/OfferWithOutlierResponse"
+            },
+            "type": "array",
+            "title": "Offers"
+          },
+          "breakeven": {
+            "$ref": "#/components/schemas/SellerBreakevenResponse"
+          },
+          "bands": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SellerBandsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rakip ve geçmiş fiyatı yoksa null"
+          },
+          "recommended_strategy": {
+            "type": "string",
+            "const": "balanced",
+            "title": "Recommended Strategy",
+            "default": "balanced"
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/SellerConfidenceResponse"
+          },
+          "risk_signal": {
+            "$ref": "#/components/schemas/SellerRiskSignalResponse"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/SellerWarningResponse"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "currency": {
+            "type": "string",
+            "const": "TRY",
+            "title": "Currency",
+            "default": "TRY"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "product",
+          "state",
+          "applied_tariff",
+          "market_summary",
+          "offers",
+          "breakeven",
+          "bands",
+          "confidence",
+          "risk_signal",
+          "warnings",
+          "generated_at"
+        ],
+        "title": "SellerPricingAdviceResponse"
+      },
+      "SellerRiskSignalResponse": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "preview",
+              "insufficient_data",
+              "unavailable"
+            ],
+            "title": "State"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "shadow_record_missing",
+                "history_below_30",
+                "recent_missing_over_30_percent",
+                "family_not_in_training",
+                "shadow_read_error"
+              ]
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "probability": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probability",
+            "description": "Piyasa dibinin 7 günde %5+ düşme olasılığı (gölge ön izleme)"
+          },
+          "baseline_probability": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Probability"
+          },
+          "baseline_diff": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": -1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Diff"
+          },
+          "natural_frequency_out_of_10": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Natural Frequency Out Of 10"
+          },
+          "natural_frequency_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Natural Frequency Text"
+          },
+          "anchor_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor Day"
+          },
+          "target_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Start"
+          },
+          "target_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target End"
+          },
+          "is_shadow_preview": {
+            "type": "boolean",
+            "title": "Is Shadow Preview",
+            "description": "Olasılık resmî onaylı tahmin değil, gölge ön izlemedir"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "state",
+          "reasons",
+          "probability",
+          "baseline_probability",
+          "baseline_diff",
+          "natural_frequency_out_of_10",
+          "natural_frequency_text",
+          "anchor_day",
+          "target_start",
+          "target_end",
+          "is_shadow_preview"
+        ],
+        "title": "SellerRiskSignalResponse"
+      },
+      "SellerTariffResponse": {
+        "properties": {
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform",
+            "description": "Seçilen platform; verilmezse bütün platformlar birlikte"
+          },
+          "tariff_key": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Tariff Key",
+            "description": "Kullanılan varsayılan tarife (bilinmeyen: default)"
+          },
+          "commission_rate": {
+            "type": "number",
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Commission Rate"
+          },
+          "commission_includes_vat": {
+            "type": "boolean",
+            "title": "Commission Includes Vat"
+          },
+          "effective_commission_rate": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Effective Commission Rate",
+            "description": "KDV dahil fiyata uygulanan etkin komisyon oranı"
+          },
+          "shipping_inc_vat_kurus": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Shipping Inc Vat Kurus"
+          },
+          "service_fee_inc_vat_kurus": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Service Fee Inc Vat Kurus"
+          },
+          "is_same_day_ship": {
+            "type": "boolean",
+            "title": "Is Same Day Ship"
+          },
+          "return_risk_rate": {
+            "type": "number",
+            "maximum": 0.3,
+            "minimum": 0.0,
+            "title": "Return Risk Rate"
+          },
+          "min_net_margin": {
+            "type": "number",
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Min Net Margin"
+          },
+          "vat_rate": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Vat Rate"
+          },
+          "withholding_rate": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Withholding Rate",
+            "description": "E-ticaret stopaj oranı (KDV hariç)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "platform",
+          "tariff_key",
+          "commission_rate",
+          "commission_includes_vat",
+          "effective_commission_rate",
+          "shipping_inc_vat_kurus",
+          "service_fee_inc_vat_kurus",
+          "is_same_day_ship",
+          "return_risk_rate",
+          "min_net_margin",
+          "vat_rate",
+          "withholding_rate"
+        ],
+        "title": "SellerTariffResponse"
+      },
+      "SellerWarningResponse": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "cost_missing",
+              "price_war_below_floor",
+              "target_below_floor",
+              "high_drop_risk",
+              "single_competitor",
+              "no_active_competitors",
+              "high_scarcity",
+              "cross_platform_gap",
+              "credit_threshold_40k",
+              "ten_day_rule_reference",
+              "stale_data"
+            ],
+            "title": "Code"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "title": "Severity"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Message",
+            "description": "Türkçe kısa açıklama"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "severity",
+          "message"
+        ],
+        "title": "SellerWarningResponse"
+      },
       "ShadowPreviewForecastResponse": {
         "properties": {
           "probability": {
@@ -4624,6 +6197,10 @@
     {
       "name": "Tahmin",
       "description": "Kayıtlı ve onaylı gölge tahmin durumu; istek sırasında model eğitimi veya yeniden tahmin yapılmaz."
+    },
+    {
+      "name": "Satıcı",
+      "description": "Satıcı karar destek: çift başabaş, üç bantlı fiyat önerisi, piyasa konumu ve gölge ön izleme risk sinyali. Salt okunurdur; fiyatlar TRY kuruş cinsinden tam sayıdır."
     }
   ]
 }

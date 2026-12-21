@@ -276,3 +276,52 @@ def test_schema_rejects_wrong_baseline_diff(case):
     raw["forecast"]["baseline_diff"] = 0.1
     with pytest.raises(ValueError):
         ShadowPreviewResponse.model_validate(raw)
+
+
+# --- Toplu ön izleme (satıcı özeti) -----------------------------------------
+
+
+def test_batch_preview_matches_single_preview_and_reads_source_once(case, monkeypatch):
+    other = case.product.model_copy(
+        update=dict(product_id=case.product.product_id + 1, product_key="diger")
+    )
+    reads = []
+    original = preview.source_snapshot
+
+    def counted(*args):
+        reads.append(args[1])
+        return original(*args)
+
+    monkeypatch.setattr(preview, "source_snapshot", counted)
+    result = preview.preview_for_products(
+        (case.product, case.product, other), case.config, NOW
+    )
+    assert set(result) == {case.product.product_id, other.product_id}
+    assert result[case.product.product_id] == preview.preview_for(
+        case.product, case.config, NOW
+    )
+    missing = ShadowPreviewResponse.model_validate(result[other.product_id])
+    assert missing.state == "unavailable"
+    assert missing.reasons == ("shadow_record_missing",)
+    # Aynı görüntü toplu okumada bir kez, tekli okumada bir kez okunur.
+    assert len(reads) == 2
+
+
+@pytest.mark.parametrize("mode", ["no_dir", "incomplete"])
+def test_batch_preview_without_records_is_unavailable_for_all(case, tmp_path, mode):
+    config = case.config
+    if mode == "no_dir":
+        config = config.model_copy(update=dict(records_dir=str(tmp_path / "none")))
+    else:
+        (case.folder / "manifest.json").unlink()
+    result = preview.preview_for_products((case.product,), config, NOW)
+    assert ShadowPreviewResponse.model_validate(
+        result[case.product.product_id]
+    ).reasons == ("shadow_record_missing",)
+    assert preview.preview_for_products((), config, NOW) == {}
+
+
+def test_batch_preview_raises_on_broken_record(case):
+    (case.folder / "manifest.json").write_bytes(b"{private")
+    with pytest.raises(display.READ_ERRORS):
+        preview.preview_for_products((case.product,), case.config, NOW)

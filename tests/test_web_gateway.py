@@ -108,6 +108,8 @@ def make_client(dist):
         "/api/v1/products/apple_iphone_15_128gb/statistics",
         "/api/v1/brands",
         "/api/v1/platforms",
+        "/api/v1/seller/overview",
+        "/api/v1/seller/products/apple_iphone_15_128gb/pricing-advice",
     ],
 )
 def test_allowed_api_paths_go_to_fixed_local_api(make_client, path):
@@ -132,6 +134,8 @@ def test_allowed_api_paths_go_to_fixed_local_api(make_client, path):
         "?platform=trendyol&include_outliers=false",
         "/api/v1/products/apple_iphone_15_128gb/history?days=7",
         "/api/v1/products/apple_iphone_15_128gb/cimri-history?days=90",
+        "/api/v1/seller/products/apple_iphone_15_128gb/pricing-advice"
+        "?platform=trendyol&cost_inc_vat_kurus=3500000&commission_rate=0.07",
     ],
 )
 def test_subresource_queries_are_forwarded_unchanged(make_client, path_and_query):
@@ -183,9 +187,17 @@ def test_paths_outside_allowlist_never_reach_api(make_client, path):
 
 
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE", "HEAD"])
-def test_api_accepts_only_get(make_client, method):
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/status",
+        "/api/v1/seller/overview",
+        "/api/v1/seller/products/apple_iphone_15_128gb/pricing-advice",
+    ],
+)
+def test_api_accepts_only_get(make_client, method, path):
     client, upstream = make_client()
-    response = client.request(method, "/api/v1/status")
+    response = client.request(method, path)
     assert response.status_code == 405
     assert response.headers["allow"] == "GET"
     if method != "HEAD":

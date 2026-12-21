@@ -68,32 +68,31 @@ def _completed_records(root, config, now):
     return inventory
 
 
-def preview_for(product, config=None, now=None):
-    """Ürünün resmî kayıtlardaki en son gününü kaynak görüntüyle doğrulayıp döndürür."""
-    config = config or load_config()
-    now = now or utc_now()
+def _response(now, state, reasons=(), forecast=None):
+    return dict(state=state, reasons=reasons, forecast=forecast, generated_at=now)
 
-    def response(state, reasons=(), forecast=None):
-        return dict(state=state, reasons=reasons, forecast=forecast, generated_at=now)
 
-    root = resolve_path(config.records_dir)
-    if not root.is_dir():
-        return response("unavailable", (MISSING_RECORD_REASON,))
+def _product_preview(product, root, inventory, now, sources):
+    """Ürünün envanterdeki en son gününü kaynak görüntüyle doğrulayıp döndürür.
+
+    `sources`, `snapshot_sha256` başına doğrulanmış görüntü ve serileri tutar;
+    aynı görüntüyü paylaşan ürünler diski ve seri hesabını yeniden kullanır.
+    """
     matches = [
-        item
-        for item in _completed_records(root, config, now)
-        if item[2]["product_id"] == product.product_id
+        item for item in inventory if item[2]["product_id"] == product.product_id
     ]
     if not matches:
-        return response("unavailable", (MISSING_RECORD_REASON,))
+        return _response(now, "unavailable", (MISSING_RECORD_REASON,))
     folder, manifest, row = max(matches, key=lambda item: item[2]["anchor_day"])
     if row["product_key"] != product.product_key:
         raise ValueError("Resmi kayıt ürün kimliği uyuşmuyor")
     day = date.fromisoformat(row["anchor_day"])
-    preferred = root / "goruntuler" / folder.name.replace(RECORD_PREFIX, "veri_", 1)
-    snapshot = source_snapshot(
-        root, manifest["snapshot_sha256"], preferred / "snapshot.json"
-    )
+    digest = manifest["snapshot_sha256"]
+    if digest not in sources:
+        preferred = root / "goruntuler" / folder.name.replace(RECORD_PREFIX, "veri_", 1)
+        snapshot = source_snapshot(root, digest, preferred / "snapshot.json")
+        sources[digest] = snapshot, build_series(snapshot)[1]
+    snapshot, series = sources[digest]
     recorded_at = parse_utc(manifest["snapshot_captured_at"])
     if snapshot.captured_at != recorded_at:
         raise ValueError("Kaynak görüntü zamanı uyuşmuyor")
@@ -103,7 +102,6 @@ def preview_for(product, config=None, now=None):
     )
     if source_product is None or source_product.product_key != product.product_key:
         raise ValueError("Kaynak görüntü ürün kimliği uyuşmuyor")
-    _, series = build_series(snapshot)
     own = next(
         item
         for item in series
@@ -138,12 +136,13 @@ def preview_for(product, config=None, now=None):
     if recorded != checked or row["missing_days_14"] != missing:
         raise ValueError("Kayıt yeterliliği kaynak görüntüyle uyuşmuyor")
     if not row["showable"]:
-        return response("insufficient_data", tuple(sorted(row["reasons"])))
+        return _response(now, "insufficient_data", tuple(sorted(row["reasons"])))
     choice = manifest["choice"]
     probability = row["probabilities"][choice]
     baseline = row["probabilities"]["r0"]
     anchor = own.days[day]
-    return response(
+    return _response(
+        now,
         "preview",
         forecast=dict(
             probability=probability,
@@ -159,3 +158,40 @@ def preview_for(product, config=None, now=None):
             listing_count=len(anchor["scope"]),
         ),
     )
+
+
+def preview_for(product, config=None, now=None):
+    """Ürünün resmî kayıtlardaki en son gününü kaynak görüntüyle doğrulayıp döndürür."""
+    config = config or load_config()
+    now = now or utc_now()
+    root = resolve_path(config.records_dir)
+    if not root.is_dir():
+        return _response(now, "unavailable", (MISSING_RECORD_REASON,))
+    inventory = _completed_records(root, config, now)
+    return _product_preview(product, root, inventory, now, {})
+
+
+def preview_for_products(products, config=None, now=None):
+    """Birden çok ürünün ön izlemesini tek envanter okumasıyla döndürür.
+
+    Sonuç `product_id` anahtarlıdır ve her değer `preview_for` ile aynıdır.
+    Kayıt klasörü yoksa veya hiç tamamlanmış kayıt yoksa bütün ürünler
+    diske gidilmeden `unavailable` döner. Kaynak görüntü ve seriler
+    `snapshot_sha256` başına bir kez okunur. Doğrulama hatası `preview_for`
+    gibi fırlatılır; çağıran tarafı güvenli düşüşe karar verir.
+    """
+    products = tuple(products)
+    config = config or load_config()
+    now = now or utc_now()
+    root = resolve_path(config.records_dir)
+    inventory = _completed_records(root, config, now) if root.is_dir() else []
+    if not inventory:
+        return {
+            product.product_id: _response(now, "unavailable", (MISSING_RECORD_REASON,))
+            for product in products
+        }
+    sources = {}
+    return {
+        product.product_id: _product_preview(product, root, inventory, now, sources)
+        for product in products
+    }
