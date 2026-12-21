@@ -6,13 +6,19 @@ import psycopg
 
 DATABASE_URL_ENV = "DATABASE_URL"
 API_DATABASE_URL_ENV = "API_DATABASE_URL"
+SELLER_DATABASE_URL_ENV = "SELLER_DATABASE_URL"
+
+_EXAMPLE_USERS = {
+    API_DATABASE_URL_ENV: "fiyat_takip_api",
+    SELLER_DATABASE_URL_ENV: "fiyat_takip_seller",
+}
 
 
 def database_url(env: str = DATABASE_URL_ENV) -> str:
-    """Yazan hesabın (varsayılan) ya da okuma hesabının (`API_DATABASE_URL`) adresi."""
+    """Yazan, okuma (`API_DATABASE_URL`) veya satıcı (`SELLER_DATABASE_URL`) adresi."""
     url = os.getenv(env, "").strip()
     if not url:
-        user = "fiyat_takip_api" if env == API_DATABASE_URL_ENV else "fiyat_takip"
+        user = _EXAMPLE_USERS.get(env, "fiyat_takip")
         raise RuntimeError(
             f"{env} tanımlı değil (ör. "
             f"postgresql://{user}@localhost:5432/fiyat_takip)"

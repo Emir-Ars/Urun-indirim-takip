@@ -33,6 +33,7 @@ def test_output_rejects_existing_and_external_directories(tmp_path, monkeypatch)
 def test_docker_does_not_receive_live_environment(check, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "private-live-url")
     monkeypatch.setenv("API_DATABASE_URL", "private-reader-url")
+    monkeypatch.setenv("SELLER_DATABASE_URL", "private-seller-url")
     monkeypatch.setenv("PGPASSWORD", "private-password")
     monkeypatch.setenv("DOCKER_HOST", "tcp://foreign:2375")
     fresh = docker_check.DockerCheck(check.output / "other", "default")
@@ -41,7 +42,13 @@ def test_docker_does_not_receive_live_environment(check, monkeypatch):
         assert command[:3] == ["docker", "--context", "default"]
         assert not any(
             key in kwargs["env"]
-            for key in ("DATABASE_URL", "API_DATABASE_URL", "PGPASSWORD", "DOCKER_HOST")
+            for key in (
+                "DATABASE_URL",
+                "API_DATABASE_URL",
+                "SELLER_DATABASE_URL",
+                "PGPASSWORD",
+                "DOCKER_HOST",
+            )
         )
         return SimpleNamespace(returncode=0, stdout=b"ok", stderr=b"")
 

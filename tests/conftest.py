@@ -101,6 +101,7 @@ def _no_production_database_url(monkeypatch):
     """
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("API_DATABASE_URL", raising=False)
+    monkeypatch.delenv("SELLER_DATABASE_URL", raising=False)
 
 
 def ensure_test_database(conn) -> str:
@@ -163,6 +164,32 @@ def api_db(request):
             pytest.fail("İki test bağlantısı aynı _test veritabanını kullanmalı")
         migrate(owner)
         setup = Path(__file__).resolve().parents[1] / "scripts/api_okuma_rolu.sql"
+        owner.execute(setup.read_text(encoding="utf-8"))
+        yield conn
+    finally:
+        conn.close()
+
+
+@pytest.fixture
+def seller_db(request):
+    url = os.getenv("TEST_SELLER_DATABASE_URL", "").strip()
+    if not url:
+        if os.getenv("CI"):
+            pytest.fail("CI'da TEST_SELLER_DATABASE_URL tanımlı olmalı")
+        pytest.skip("TEST_SELLER_DATABASE_URL tanımlı değil; satıcı rolü testi atlandı")
+    conn = _connect_test(url)
+    try:
+        name = ensure_test_database(conn)
+        user = conn.execute("SELECT current_user").fetchone()[0]
+        if user != "fiyat_takip_seller_test":
+            pytest.fail(
+                "Satıcı testi yalnız fiyat_takip_seller_test hesabını kullanabilir"
+            )
+        owner = request.getfixturevalue("db")
+        if name != owner.execute("SELECT current_database()").fetchone()[0]:
+            pytest.fail("İki test bağlantısı aynı _test veritabanını kullanmalı")
+        migrate(owner)
+        setup = Path(__file__).resolve().parents[1] / "scripts/satici_rolu.sql"
         owner.execute(setup.read_text(encoding="utf-8"))
         yield conn
     finally:

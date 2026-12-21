@@ -22,6 +22,16 @@ def check_database(conn, expected):
         exclude={"server_version"}
     ):
         raise bundle.DeliveryError("Kaynak/kopya veritabanı parmak izleri uyuşmuyor.")
+    for table in sorted(database.SELLER_TABLES):
+        has_rows = conn.execute(
+            sql.SQL("SELECT EXISTS(SELECT 1 FROM public.{})").format(
+                sql.Identifier(table)
+            )
+        ).fetchone()[0]
+        if has_rows:
+            raise bundle.DeliveryError(
+                "Teslim kopyasında satıcı ve iş tabloları boş olmalı."
+            )
 
 
 def check_files(manifest, root=None):

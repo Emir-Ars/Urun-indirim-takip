@@ -16,6 +16,8 @@ import urllib.request
 from pathlib import Path
 from uuid import uuid4
 
+from app.delivery.database import SELLER_TABLES
+
 ROOT = Path(__file__).resolve().parents[1]
 DATABASE = "teslim_kabul_test"
 
@@ -43,7 +45,13 @@ class DockerCheck:
         self.environment = {
             key: value
             for key, value in os.environ.items()
-            if key not in ("DATABASE_URL", "API_DATABASE_URL", "DOCKER_HOST")
+            if key
+            not in (
+                "DATABASE_URL",
+                "API_DATABASE_URL",
+                "SELLER_DATABASE_URL",
+                "DOCKER_HOST",
+            )
             and not key.startswith(("PG", "DELIVERY_"))
         }
         self.fixture = output / "fixture"
@@ -378,6 +386,10 @@ class DockerCheck:
                 "--no-owner",
                 "--no-privileges",
                 "--schema=public",
+                *(
+                    f"--exclude-table-data=public.{table}"
+                    for table in sorted(SELLER_TABLES)
+                ),
                 binary=True,
             )
         finally:

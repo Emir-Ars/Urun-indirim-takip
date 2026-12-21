@@ -189,6 +189,8 @@ def test_dump_uses_same_snapshot_and_never_passes_password(tmp_path, monkeypatch
 
     monkeypatch.setattr(subprocess, "run", run)
     monkeypatch.setenv("DATABASE_URL", "private")
+    monkeypatch.setenv("API_DATABASE_URL", "private")
+    monkeypatch.setenv("SELLER_DATABASE_URL", "private")
     monkeypatch.setenv("PGPASSWORD", "private")
     conn = SimpleNamespace(
         info=SimpleNamespace(
@@ -199,8 +201,13 @@ def test_dump_uses_same_snapshot_and_never_passes_password(tmp_path, monkeypatch
     args, options = calls[-1]
     assert "--snapshot=snapshot-id" in args
     assert "--format=custom" in args and "--no-password" in args
+    for table in database.SELLER_TABLES:
+        assert f"--exclude-table-data=public.{table}" in args
     assert "default_transaction_read_only=on" in options["env"]["PGOPTIONS"]
-    assert "PGPASSWORD" not in options["env"] and "DATABASE_URL" not in options["env"]
+    assert "PGPASSWORD" not in options["env"]
+    assert "DATABASE_URL" not in options["env"]
+    assert "API_DATABASE_URL" not in options["env"]
+    assert "SELLER_DATABASE_URL" not in options["env"]
     assert "private" not in str(calls)
 
 
@@ -211,6 +218,23 @@ def test_container_guard_blocks_native_target(monkeypatch):
     )
     with pytest.raises(bundle.DeliveryError, match="Docker"):
         database.target_connection("fiyat_takip", "unused")
+
+
+def test_database_proof_ignores_seller_rows_but_target_must_be_empty(world):
+    first = database.fingerprint(world)
+    product_id = world.execute("SELECT product_id FROM products LIMIT 1").fetchone()[0]
+    world.execute(
+        "INSERT INTO seller_listings (product_id, target_price_kurus)"
+        " VALUES (%s, 5500000)",
+        (product_id,),
+    )
+    world.execute(
+        "INSERT INTO scrape_jobs (job_type, dedupe_key, payload)"
+        " VALUES ('onboard_product', 'k1', '{}'::jsonb)"
+    )
+    assert database.fingerprint(world) == first
+    with pytest.raises(bundle.DeliveryError, match="boş olmalı"):
+        prepare.check_database(world, first)
 
 
 def test_database_proof_detects_changed_rows_and_running_turn(world):

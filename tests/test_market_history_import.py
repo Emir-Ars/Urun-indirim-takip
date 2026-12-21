@@ -956,7 +956,7 @@ def test_migration_upgrade_keeps_existing_runs_and_comparability(db, tmp_path):
     view = db.execute(
         "SELECT * FROM product_run_prices ORDER BY product_id, run_id"
     ).fetchall()
-    assert [m.version for m in migrate(db)] == [4, 5]
+    assert [m.version for m in migrate(db)] == [4, 5, 6]
     assert migrate(db) == []
     assert_legacy_rows_unchanged()
     assert (

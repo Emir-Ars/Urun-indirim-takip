@@ -178,12 +178,16 @@ def test_cli_status_and_migrate(db, monkeypatch, capsys):
     assert "002_guards_and_comparability.sql  BEKLİYOR" in out
     assert "003_closed_run_guards.sql  BEKLİYOR" in out
     assert "004_market_history.sql  BEKLİYOR" in out
+    assert "005_listing_offer_url.sql  BEKLİYOR" in out
+    assert "006_seller_and_jobs.sql  BEKLİYOR" in out
     assert main(["migrate"]) == 0
     out = capsys.readouterr().out
     assert "uygulandı: 001_initial.sql" in out
     assert "uygulandı: 002_guards_and_comparability.sql" in out
     assert "uygulandı: 003_closed_run_guards.sql" in out
     assert "uygulandı: 004_market_history.sql" in out
+    assert "uygulandı: 005_listing_offer_url.sql" in out
+    assert "uygulandı: 006_seller_and_jobs.sql" in out
     assert main(["migrate"]) == 0
     assert "Şema güncel" in capsys.readouterr().out
     assert main(["status"]) == 0
@@ -192,6 +196,8 @@ def test_cli_status_and_migrate(db, monkeypatch, capsys):
     assert "002_guards_and_comparability.sql  uygulandı" in out
     assert "003_closed_run_guards.sql  uygulandı" in out
     assert "004_market_history.sql  uygulandı" in out
+    assert "005_listing_offer_url.sql  uygulandı" in out
+    assert "006_seller_and_jobs.sql  uygulandı" in out
 
 
 def test_cli_without_database_url_fails(monkeypatch, capsys):
@@ -201,7 +207,8 @@ def test_cli_without_database_url_fails(monkeypatch, capsys):
 
 
 def test_offer_url_upgrade_keeps_closed_rows_and_guards(db, tmp_path):
-    for migration in load()[:4]:
+    migrations = load()
+    for migration in migrations[:4]:
         write(tmp_path, migration.file_name, migration.sql)
     migrate(db, tmp_path)
     insert(db, "platforms", key="trendyol", name="Trendyol", active=True)
@@ -224,7 +231,9 @@ def test_offer_url_upgrade_keeps_closed_rows_and_guards(db, tmp_path):
         (run_id,),
     )
     before = db.execute("SELECT * FROM listing_checks").fetchone()
-    assert [m.version for m in migrate(db)] == [5]
+    upgrade = migrations[4]
+    write(tmp_path, upgrade.file_name, upgrade.sql)
+    assert [m.version for m in migrate(db, tmp_path)] == [5]
     after = db.execute("SELECT * FROM listing_checks").fetchone()
     assert after[:-1] == before and after[-1] is None
     with pytest.raises(errors.IntegrityConstraintViolation):
@@ -262,6 +271,7 @@ def test_migrate_applies_each_file_once(db):
         "003_closed_run_guards.sql",
         "004_market_history.sql",
         "005_listing_offer_url.sql",
+        "006_seller_and_jobs.sql",
     ]
     assert [m.file_name for m in migrate(db)] == files
     assert migrate(db) == []
@@ -272,6 +282,7 @@ def test_migrate_applies_each_file_once(db):
         (3, "closed_run_guards"),
         (4, "market_history"),
         (5, "listing_offer_url"),
+        (6, "seller_and_jobs"),
     ]
     assert {
         "schema_migrations",
@@ -281,6 +292,11 @@ def test_migrate_applies_each_file_once(db):
         "collection_runs",
         "listing_checks",
         "market_history",
+        "seller_listings",
+        "scrape_jobs",
+        "idempotency_keys",
+        "price_recommendations",
+        "seller_alerts",
     } <= tables(db)
     views = db.execute("SELECT viewname FROM pg_views WHERE schemaname = 'public'")
     assert {row[0] for row in views} == {"product_run_prices"}
@@ -1010,6 +1026,250 @@ def test_database_ending_in_test_is_accepted():
 def test_database_url_is_removed_for_every_test():
     # Kalıcı kullanıcı değişkeni gerçek veritabanını gösteriyor olabilir.
     assert "DATABASE_URL" not in os.environ
+    assert "API_DATABASE_URL" not in os.environ
+    assert "SELLER_DATABASE_URL" not in os.environ
+
+
+def test_seller_database_url_error_mentions_seller_role(monkeypatch):
+    from app.database.connection import SELLER_DATABASE_URL_ENV, database_url
+
+    monkeypatch.delenv(SELLER_DATABASE_URL_ENV, raising=False)
+    with pytest.raises(RuntimeError, match="fiyat_takip_seller"):
+        database_url(SELLER_DATABASE_URL_ENV)
+
+
+# --- 006: Satıcı ve asenkron iş tabloları ---------------------------------------
+
+
+def _insert_seller_listing(conn, **overrides):
+    data = {
+        "product_id": 1,
+        "target_price_kurus": 2500000,
+        "cost_inc_vat_kurus": 2150000,
+        "created_at": NOW,
+        "updated_at": NOW,
+    }
+    data.update(overrides)
+    cols = sql.SQL(", ").join(map(sql.Identifier, data))
+    vals = sql.SQL(", ").join(sql.Placeholder() for _ in data)
+    return conn.execute(
+        sql.SQL("INSERT INTO seller_listings ({}) VALUES ({}) RETURNING id").format(
+            cols, vals
+        ),
+        list(data.values()),
+    ).fetchone()[0]
+
+
+def test_seller_listings_soft_delete_and_active_uniqueness(schema):
+    conn, _ = schema
+    first_id = _insert_seller_listing(conn, platform="trendyol")
+    with pytest.raises(errors.UniqueViolation):
+        _insert_seller_listing(conn, platform=None)
+    # Soft delete sonrası aynı ürün yeniden eklenebilir.
+    conn.execute(
+        "UPDATE seller_listings SET deleted_at = %s, updated_at = %s WHERE id = %s",
+        (NOW + timedelta(minutes=5), NOW + timedelta(minutes=5), first_id),
+    )
+    second_id = _insert_seller_listing(conn, platform=None)
+    assert second_id != first_id
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        pytest.param({"target_price_kurus": 0}, id="sifir-hedef"),
+        pytest.param({"cost_inc_vat_kurus": 0}, id="sifir-maliyet"),
+        pytest.param({"commission_rate_override": 0.5001}, id="komisyon-ust"),
+        pytest.param({"commission_rate_override": -0.0001}, id="komisyon-alt"),
+        pytest.param({"return_risk_rate": 0.3001}, id="iade-ust"),
+        pytest.param({"min_net_margin": 0.5001}, id="marj-ust"),
+        pytest.param({"strategy_mode": "aggressive"}, id="bilinmeyen-strateji"),
+        pytest.param({"version": 0}, id="sifir-surum"),
+        pytest.param(
+            {"updated_at": NOW - timedelta(seconds=1)},
+            id="guncelleme-olusturmadan-once",
+        ),
+        pytest.param(
+            {"deleted_at": NOW - timedelta(seconds=1)}, id="silinme-olusturmadan-once"
+        ),
+    ],
+)
+def test_seller_listings_rejects_invalid_values(schema, changes):
+    conn, _ = schema
+    with pytest.raises(errors.CheckViolation):
+        _insert_seller_listing(conn, **changes)
+
+
+def test_seller_listings_enforces_product_and_platform_fks(schema):
+    conn, _ = schema
+    with pytest.raises(errors.ForeignKeyViolation):
+        _insert_seller_listing(conn, product_id=999)
+    with pytest.raises(errors.ForeignKeyViolation):
+        _insert_seller_listing(conn, platform="bilinmeyen")
+
+
+def _insert_scrape_job(conn, **overrides):
+    data = {
+        "job_type": "onboard_product",
+        "dedupe_key": "apple:iphone 16:256",
+        "payload": '{"brand":"Apple","model":"iPhone 16","storage_gb":256}',
+        "status": "queued",
+        "created_at": NOW,
+    }
+    data.update(overrides)
+    cols = sql.SQL(", ").join(map(sql.Identifier, data))
+    vals = sql.SQL(", ").join(sql.Placeholder() for _ in data)
+    return conn.execute(
+        sql.SQL("INSERT INTO scrape_jobs ({}) VALUES ({}) RETURNING id").format(
+            cols, vals
+        ),
+        list(data.values()),
+    ).fetchone()[0]
+
+
+def test_scrape_jobs_dedupe_active_and_allow_requeue_after_terminal(schema):
+    conn, _ = schema
+    job_id = _insert_scrape_job(conn)
+    with pytest.raises(errors.UniqueViolation):
+        _insert_scrape_job(conn)
+    conn.execute(
+        "UPDATE scrape_jobs SET status = 'running', worker_id = 'w1',"
+        " attempt = 1, started_at = %s, lease_expires_at = %s WHERE id = %s",
+        (NOW, NOW + timedelta(minutes=2), job_id),
+    )
+    with pytest.raises(errors.UniqueViolation):
+        _insert_scrape_job(conn)
+    conn.execute(
+        "UPDATE scrape_jobs SET status = 'succeeded', stage = 'done',"
+        " progress_pct = 100, completed_at = %s WHERE id = %s",
+        (NOW + timedelta(minutes=1), job_id),
+    )
+    next_id = _insert_scrape_job(conn)
+    assert next_id != job_id
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        pytest.param({"status": "running"}, id="running-eksik-worker-ve-lease"),
+        pytest.param({"status": "succeeded"}, id="terminal-zamansiz"),
+        pytest.param(
+            {"status": "queued", "completed_at": NOW}, id="aktif-bitis-zamanli"
+        ),
+        pytest.param({"attempt": 4, "max_attempts": 3}, id="deneme-sinirini-asti"),
+        pytest.param({"progress_pct": 101}, id="yuzde-ust"),
+        pytest.param({"payload": "[]"}, id="payload-nesne-degil"),
+    ],
+)
+def test_scrape_jobs_rejects_invalid_states(schema, changes):
+    conn, _ = schema
+    with pytest.raises(errors.CheckViolation):
+        _insert_scrape_job(conn, **changes)
+
+
+def test_idempotency_keys_three_state_constraints(schema):
+    conn, _ = schema
+    digest = "a" * 64
+    conn.execute(
+        "INSERT INTO idempotency_keys"
+        " (idempotency_key, request_hash, state, created_at, expires_at)"
+        " VALUES ('k1', %s, 'in_flight', %s, %s)",
+        (digest, NOW, NOW + timedelta(hours=24)),
+    )
+    conn.execute(
+        "UPDATE idempotency_keys SET state = 'completed', status_code = 202"
+        " WHERE idempotency_key = 'k1'"
+    )
+    with pytest.raises(errors.CheckViolation):
+        conn.execute(
+            "INSERT INTO idempotency_keys"
+            " (idempotency_key, request_hash, state, status_code,"
+            " created_at, expires_at)"
+            " VALUES ('k2', %s, 'in_flight', 202, %s, %s)",
+            (digest, NOW, NOW + timedelta(hours=24)),
+        )
+    with pytest.raises(errors.CheckViolation):
+        conn.execute(
+            "INSERT INTO idempotency_keys"
+            " (idempotency_key, request_hash, state, status_code,"
+            " created_at, expires_at)"
+            " VALUES ('k3', %s, 'completed', NULL, %s, %s)",
+            (digest, NOW, NOW + timedelta(hours=24)),
+        )
+    with pytest.raises(errors.CheckViolation):
+        conn.execute(
+            "INSERT INTO idempotency_keys"
+            " (idempotency_key, request_hash, state, created_at, expires_at)"
+            " VALUES ('k4', 'not-a-hash', 'in_flight', %s, %s)",
+            (NOW, NOW + timedelta(hours=24)),
+        )
+    with pytest.raises(errors.CheckViolation):
+        conn.execute(
+            "INSERT INTO idempotency_keys"
+            " (idempotency_key, request_hash, state, created_at, expires_at)"
+            " VALUES ('k5', %s, 'in_flight', %s, %s)",
+            (digest, NOW, NOW),
+        )
+
+
+def test_price_recommendations_monotonicity_and_bounds(schema):
+    conn, _ = schema
+    listing_id = _insert_seller_listing(conn)
+    conn.execute(
+        "INSERT INTO price_recommendations"
+        " (listing_id, p_fast_kurus, p_balanced_kurus, p_margin_kurus,"
+        " confidence_score, breakdown_json, seller_feedback)"
+        " VALUES (%s, 2449900, 2489900, 2569900, 93, '{}'::jsonb, 'applied')",
+        (listing_id,),
+    )
+    for fast, balanced, margin, score, feedback in (
+        (2500000, 2489900, 2569900, 80, None),
+        (2449900, 2580000, 2569900, 80, None),
+        (2449900, 2489900, 2569900, 101, None),
+        (2449900, 2489900, 2569900, 80, "unknown"),
+    ):
+        with pytest.raises(errors.CheckViolation):
+            conn.execute(
+                "INSERT INTO price_recommendations"
+                " (listing_id, p_fast_kurus, p_balanced_kurus, p_margin_kurus,"
+                " confidence_score, breakdown_json, seller_feedback)"
+                " VALUES (%s, %s, %s, %s, %s, '{}'::jsonb, %s)",
+                (listing_id, fast, balanced, margin, score, feedback),
+            )
+
+
+def test_seller_alerts_status_and_resolution_time_consistency(schema):
+    conn, _ = schema
+    listing_id = _insert_seller_listing(conn)
+    conn.execute(
+        "INSERT INTO seller_alerts"
+        " (listing_id, alert_type, severity, payload, status, created_at)"
+        " VALUES (%s, 'price_war', 'critical', '{}'::jsonb, 'open', %s)",
+        (listing_id, NOW),
+    )
+    with pytest.raises(errors.CheckViolation):
+        conn.execute(
+            "INSERT INTO seller_alerts"
+            " (listing_id, alert_type, severity, payload, status,"
+            " created_at, resolved_at)"
+            " VALUES (%s, 'price_war', 'critical', '{}'::jsonb, 'open', %s, %s)",
+            (listing_id, NOW, NOW),
+        )
+    with pytest.raises(errors.CheckViolation):
+        conn.execute(
+            "INSERT INTO seller_alerts"
+            " (listing_id, alert_type, severity, payload, status, created_at)"
+            " VALUES (%s, 'price_war', 'critical', '{}'::jsonb, 'dismissed', %s)",
+            (listing_id, NOW),
+        )
+    with pytest.raises(errors.CheckViolation):
+        conn.execute(
+            "INSERT INTO seller_alerts"
+            " (listing_id, alert_type, severity, payload, status,"
+            " created_at, resolved_at)"
+            " VALUES (%s, 'price_war', 'critical', '{}'::jsonb, 'resolved', %s, %s)",
+            (listing_id, NOW, NOW - timedelta(seconds=1)),
+        )
 
 
 def test_real_http_request_is_blocked_in_tests(monkeypatch):

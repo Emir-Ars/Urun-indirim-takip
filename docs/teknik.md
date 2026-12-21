@@ -145,7 +145,7 @@ iletilir, API'de CORS yoktur), `npm run typecheck`, `npm run lint`
 ### Kurulum ve zamanlayıcı: `scripts/`
 
 `*_kur.ps1` görevleri kurar (`-Kaldir` siler), `api_okuma_rolu.sql`
-SELECT rolünü hazırlar. `yerel_web.ps1` canlı veritabanıyla yerel API (`8000`) ve
+SELECT rolünü, `satici_rolu.sql` satıcı/iş kuyruğu rolünü hazırlar. `yerel_web.ps1` canlı veritabanıyla yerel API (`8000`) ve
 web ağ geçidini (`8504`) tek komutla açar (`-KisayolOlustur` masaüstü kısayolu ekler).
 `teslim.ps1` [Docker paket ve servis girişidir](docker_teknik.md#docker-tek-komutla-kullanım).
 
@@ -1189,7 +1189,7 @@ Pazaryeri erişimi yalnız `app/scraper/http.py` ve curl_cffi üzerinden sürer.
 
 ### Okuma hesabının bir kerelik kurulumu
 
-Önce 001–005 uygulanmış olmalıdır. `scripts/api_okuma_rolu.sql` yönetici
+Önce 001–006 uygulanmış olmalıdır. `scripts/api_okuma_rolu.sql` yönetici
 hesabıyla çalışır; yeni tablo/migration yoktur. `fiyat_takip` DB'sinde
 `fiyat_takip_api`, `_test` DB'sinde `fiyat_takip_api_test` seçilir. Diğer DB
 adları reddedilir. Script tekrar çalışabilir; mevcut rolün yönetici/üye/sahip
@@ -1243,11 +1243,29 @@ Gerçek API ayrı `API_DATABASE_URL` değeriyle çalışır:
 `postgresql://fiyat_takip_api@localhost:5432/fiyat_takip`. `DATABASE_URL`'e
 dönüş yoktur.
 
+### Satıcı ve iş kuyruğu rolü (`006_seller_and_jobs.sql`)
+
+`006_seller_and_jobs.sql` beş yeni tablo ekler: `seller_listings`,
+`scrape_jobs`, `idempotency_keys`, `price_recommendations` ve `seller_alerts`
+(parasal alanlar TRY kuruş tam sayı `integer`, oranlar `numeric(5,4)`, zamanlar
+UTC `timestamptz` + `isfinite`). `fiyat_takip_api` rolü bu beş tabloya erişemez.
+
+`scripts/satici_rolu.sql` yönetici hesabıyla çalışır; `fiyat_takip` DB'sinde
+`fiyat_takip_seller`, `_test` DB'sinde `fiyat_takip_seller_test` rolünü kurar.
+İzin sınırı: mevcut 8 piyasa/sistem nesnesinde yalnız `SELECT`;
+`seller_listings`, `scrape_jobs`, `price_recommendations` ve `seller_alerts`
+tablolarında `SELECT, INSERT, UPDATE` (hard `DELETE` yok); `idempotency_keys`
+tablosunda `SELECT, INSERT, UPDATE, DELETE`; üç kimlik sekansında `USAGE,
+SELECT`. Şema/tablo oluşturma, `TRUNCATE` ve piyasa tablolarına yazma yasaktır.
+Adresler `SELLER_DATABASE_URL` ve `TEST_SELLER_DATABASE_URL` ortam
+değişkenlerindedir (parola yalnız `%APPDATA%\postgresql\pgpass.conf` içindedir).
+
 ### Test ortamı ve sınırı
 
-Tam testler `dev,web,ml` kurulumu, `TEST_DATABASE_URL` ve rol testleri için
-`TEST_API_DATABASE_URL` ister. Her iki bağlantı aynı `_test` DB olmalı;
-okuma bağlantısının kullanıcısı `fiyat_takip_api_test` olmalı. `db` test başında
+Tam testler `dev,web,ml` kurulumu, `TEST_DATABASE_URL`, rol testleri için
+`TEST_API_DATABASE_URL` ve satıcı rolü testleri için `TEST_SELLER_DATABASE_URL`
+ister. Bağlantılar aynı `_test` DB olmalı; okuma bağlantısı
+`fiyat_takip_api_test`, satıcı bağlantısı `fiyat_takip_seller_test` olmalı. `db` test başında
 şemayı boşalttığı için `api_db`, mevcut test rolüne yeni şemanın SELECT
 izinlerini yeniden verir; yönetici rolü veya şifre oluşturmaz. Üretim adresleri
 her testte ortamdan silinir. API adresi yoksa rol testleri yerelde atlanır;
@@ -2083,7 +2101,9 @@ yedek, [dışa aktarma](docker_teknik.md#dışa-aktarma-ve-paket-sözleşmesi) p
 Her yedek klasöründe iki bölüm vardır:
 
 - `paket/`: Export paketi. Veritabanının `public` şemasının tam dökümü
-  (`database.dump`), `config/` dosyaları, dondurulan modelin
+  (`database.dump`; 8 piyasa/sistem tablosunun verisi + `006` satıcı ve iş
+  tablolarının yalnız boş şeması — kişisel alış maliyetleri ve iş kuyruğu
+  pakete taşınmaz), `config/` dosyaları, dondurulan modelin
   etiket/girdi/bölme/model kanıtları, manifesti tamamlanmış tahmin ve
   değerlendirme klasörleri ve bunların görüntüleri. Her dosyanın SHA-256'sı
   `manifest.json` içindedir.

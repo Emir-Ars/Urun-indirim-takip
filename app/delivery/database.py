@@ -25,9 +25,20 @@ TABLES = {
     "market_history": "product_id, source, day",
     "product_run_prices": "run_id, product_id",
 }
+# 006 ile gelen satıcı ve iş kuyruğu tabloları teslim şemasında tanınır; ancak
+# verileri (alış maliyeti, iş kuyruğu) dışarı verilen teslim paketine taşınmaz.
+SELLER_TABLES = frozenset(
+    {
+        "seller_listings",
+        "scrape_jobs",
+        "idempotency_keys",
+        "price_recommendations",
+        "seller_alerts",
+    }
+)
 OWNER = "fiyat_takip_owner"
-# 001–005'in PostgreSQL 17 kataloğu; sahiplik ve ACL ayrıca doğrulanır.
-SCHEMA_SHA256 = "a6d766d193c0f5ee9e55d3145d646fb276c1d2ade9d3bcc53f4f12cef841e4e3"
+# 001–006'nın PostgreSQL 17 kataloğu; sahiplik ve ACL ayrıca doğrulanır.
+SCHEMA_SHA256 = "98143d62fa7b1762f9a0132b1adf96b05c961cece9f67504b49c65618cd41111"
 
 
 def schema_sha256(conn):
@@ -92,7 +103,7 @@ def fingerprint(conn):
             "AND c.relkind IN ('r','p','v','m','f')"
         )
     }
-    if relations != set(TABLES):
+    if relations != set(TABLES) | SELLER_TABLES:
         raise DeliveryError("Veritabanının tablo/görünüm kapsamı uyumsuz.")
     structure = schema_sha256(conn)
     if structure != SCHEMA_SHA256:
@@ -164,7 +175,7 @@ def dump_database(conn, executable, destination, snapshot):
         key: value
         for key, value in os.environ.items()
         if not key.upper().startswith("PG")
-        and key not in ("DATABASE_URL", "API_DATABASE_URL")
+        and key not in ("DATABASE_URL", "API_DATABASE_URL", "SELLER_DATABASE_URL")
     }
     environment.update(
         PGHOST=conn.info.host,
@@ -180,6 +191,10 @@ def dump_database(conn, executable, destination, snapshot):
             "--no-owner",
             "--no-privileges",
             "--schema=public",
+            *(
+                f"--exclude-table-data=public.{table}"
+                for table in sorted(SELLER_TABLES)
+            ),
             "--lock-wait-timeout=5s",
             "--snapshot=" + snapshot,
             "--file=" + str(destination),
