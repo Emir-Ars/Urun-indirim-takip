@@ -5,6 +5,7 @@ import { ComparePage } from "./pages/ComparePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
+import { SellerPage } from "./pages/SellerPage";
 import { SystemPage } from "./pages/SystemPage";
 
 export function AppRoutes() {
@@ -14,6 +15,8 @@ export function AppRoutes() {
         <Route index element={<OverviewPage />} />
         <Route path="telefon/:productKey" element={<ProductDetailPage />} />
         <Route path="karsilastir" element={<ComparePage />} />
+        <Route path="satici" element={<SellerPage />} />
+        <Route path="satici/:productKey" element={<SellerPage />} />
         <Route path="sistem" element={<SystemPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

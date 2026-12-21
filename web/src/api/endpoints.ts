@@ -1,5 +1,5 @@
 /**
- * OpenAPI sözleşmesindeki 13 salt okunur GET ucu için tip güvenli fonksiyonlar.
+ * OpenAPI sözleşmesindeki salt okunur GET uçları için tip güvenli fonksiyonlar.
  */
 
 import { ApiError, apiFetch, type ApiFetchOptions } from "./client";
@@ -18,6 +18,9 @@ import type {
   ProductsSummaryQuery,
   ProductSummaryResponse,
   RunsResponse,
+  SellerOverviewResponse,
+  SellerPricingAdviceQuery,
+  SellerPricingAdviceResponse,
   ShadowPreviewResponse,
   StatusResponse,
 } from "./types";
@@ -49,14 +52,20 @@ function assertPositiveIntInRange(
 
 function withQuery(
   path: string,
-  entries: ReadonlyArray<readonly [string, string | number | null | undefined]>,
+  entries: ReadonlyArray<
+    readonly [string, string | number | boolean | null | undefined]
+  >,
 ): string {
   const params = new URLSearchParams();
   for (const [key, value] of entries) {
     if (value === undefined || value === null || value === "") {
       continue;
     }
-    params.set(key, String(value));
+    // FastAPI bool sorgu parametresi "true"/"false" metnini kabul eder.
+    params.set(
+      key,
+      typeof value === "boolean" ? (value ? "true" : "false") : String(value),
+    );
   }
   const query = params.toString();
   return query ? `${path}?${query}` : path;
@@ -202,4 +211,35 @@ export async function getShadowPreview(
     `/api/v1/products/${encodeURIComponent(key)}/shadow-preview`,
     options,
   );
+}
+
+export function getSellerOverview(
+  options?: ApiFetchOptions,
+): Promise<SellerOverviewResponse> {
+  return apiFetch<SellerOverviewResponse>("/api/v1/seller/overview", options);
+}
+
+export async function getSellerPricingAdvice(
+  productKey: string,
+  query: SellerPricingAdviceQuery = {},
+  options?: ApiFetchOptions,
+): Promise<SellerPricingAdviceResponse> {
+  const key = assertProductKey(productKey);
+  const url = withQuery(
+    `/api/v1/seller/products/${encodeURIComponent(key)}/pricing-advice`,
+    [
+      ["platform", query.platform?.trim()],
+      ["target_price_kurus", query.target_price_kurus],
+      ["cost_inc_vat_kurus", query.cost_inc_vat_kurus],
+      ["shipping_inc_vat_kurus", query.shipping_inc_vat_kurus],
+      ["service_fee_inc_vat_kurus", query.service_fee_inc_vat_kurus],
+      ["commission_rate", query.commission_rate],
+      ["commission_includes_vat", query.commission_includes_vat],
+      ["is_same_day_ship", query.is_same_day_ship],
+      ["return_risk_rate", query.return_risk_rate],
+      ["min_net_margin", query.min_net_margin],
+      ["is_refurbished", query.is_refurbished],
+    ],
+  );
+  return apiFetch<SellerPricingAdviceResponse>(url, options);
 }

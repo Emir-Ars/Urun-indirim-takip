@@ -1,5 +1,5 @@
 /**
- * Merkezi query key fabrikası ve 13 salt okunur API ucu için TanStack Query
+ * Merkezi query key fabrikası ve salt okunur API uçları için TanStack Query
  * hook'ları.
  */
 
@@ -18,6 +18,8 @@ import {
   getProducts,
   getProductsSummary,
   getRuns,
+  getSellerOverview,
+  getSellerPricingAdvice,
   getShadowPreview,
   getStatus,
 } from "./endpoints";
@@ -36,6 +38,9 @@ import type {
   ProductsSummaryQuery,
   ProductSummaryResponse,
   RunsResponse,
+  SellerOverviewResponse,
+  SellerPricingAdviceQuery,
+  SellerPricingAdviceResponse,
   ShadowPreviewResponse,
   StatusResponse,
 } from "./types";
@@ -58,6 +63,11 @@ export const queryKeys = {
     ["api", "prediction", productKey] as const,
   shadowPreview: (productKey: string) =>
     ["api", "shadow-preview", productKey] as const,
+  sellerOverview: () => ["api", "seller", "overview"] as const,
+  sellerPricingAdvice: (
+    productKey: string,
+    query: SellerPricingAdviceQuery = {},
+  ) => ["api", "seller", "pricing-advice", productKey, query] as const,
 };
 
 export interface QueryToggleOptions {
@@ -222,6 +232,33 @@ export function useShadowPreview(
     queryFn: ({ signal }) => getShadowPreview(productKey, { signal }),
     // Ön izleme yalnız ek bilgidir; hata olursa beklemeden kapalı karta düşülür.
     retry: false,
+    enabled: (options?.enabled ?? true) && productKey.length > 0,
+  });
+}
+
+export function useSellerOverview(
+  options?: QueryToggleOptions,
+): UseQueryResult<SellerOverviewResponse, ApiError> {
+  return useQuery<SellerOverviewResponse, ApiError>({
+    queryKey: queryKeys.sellerOverview(),
+    queryFn: ({ signal }) => getSellerOverview({ signal }),
+    enabled: options?.enabled,
+  });
+}
+
+export function useSellerPricingAdvice(
+  productKey: string,
+  query: SellerPricingAdviceQuery = {},
+  options?: QueryToggleOptions,
+): UseQueryResult<SellerPricingAdviceResponse, ApiError> {
+  return useQuery<SellerPricingAdviceResponse, ApiError>({
+    queryKey: queryKeys.sellerPricingAdvice(productKey, query),
+    queryFn: ({ signal }) =>
+      getSellerPricingAdvice(productKey, query, { signal }),
+    // Aynı telefonda simülatör girdileri değişirken ekran sıçramaz; başka
+    // telefona geçildiğinde önceki telefonun önerisi gösterilmez.
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[3] === productKey ? previousData : undefined,
     enabled: (options?.enabled ?? true) && productKey.length > 0,
   });
 }

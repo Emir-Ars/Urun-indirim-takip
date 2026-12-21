@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Store } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 
@@ -98,9 +98,18 @@ export function ProductDetailPage() {
           <span>Genel Bakışa Dön</span>
         </Link>
         {product.data ? (
-          <span className="font-mono text-[11px]">
-            {product.data.product.product_key}
-          </span>
+          <div className="flex items-center gap-3">
+            <Link
+              to={`/satici/${product.data.product.product_key}`}
+              className="inline-flex items-center gap-1.5 font-medium text-ink-muted transition-colors hover:text-accent"
+            >
+              <Store className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Satıcı Simülatörü</span>
+            </Link>
+            <span className="font-mono text-[11px]">
+              {product.data.product.product_key}
+            </span>
+          </div>
         ) : null}
       </div>
 

@@ -23,6 +23,9 @@ export type PredictionResponse =
   JsonGet200<"/api/v1/products/{product_key}/prediction">;
 export type ShadowPreviewResponse =
   JsonGet200<"/api/v1/products/{product_key}/shadow-preview">;
+export type SellerOverviewResponse = JsonGet200<"/api/v1/seller/overview">;
+export type SellerPricingAdviceResponse =
+  JsonGet200<"/api/v1/seller/products/{product_key}/pricing-advice">;
 
 export type ProductsSummaryQuery = NonNullable<
   paths["/api/v1/products/summary"]["get"]["parameters"]["query"]
@@ -39,6 +42,10 @@ export interface CompareQuery {
   history_days?: number;
   cimri_days?: number;
 }
+
+export type SellerPricingAdviceQuery = NonNullable<
+  paths["/api/v1/seller/products/{product_key}/pricing-advice"]["get"]["parameters"]["query"]
+>;
 
 export type RunsQuery = NonNullable<
   paths["/api/v1/runs"]["get"]["parameters"]["query"]
@@ -61,3 +68,28 @@ export type EndpointMetrics = components["schemas"]["EndpointMetrics"];
 export type ForecastResponse = components["schemas"]["ForecastResponse"];
 export type ShadowPreviewForecastResponse =
   components["schemas"]["ShadowPreviewForecastResponse"];
+export type SellerOverviewItem = components["schemas"]["SellerOverviewItem"];
+export type SellerOverviewTotals =
+  components["schemas"]["SellerOverviewTotals"];
+export type SellerBandResponse = components["schemas"]["SellerBandResponse"];
+export type SellerBandsResponse = components["schemas"]["SellerBandsResponse"];
+export type SellerBreakevenResponse =
+  components["schemas"]["SellerBreakevenResponse"];
+export type SellerBreakdownResponse =
+  components["schemas"]["SellerBreakdownResponse"];
+export type SellerConfidenceResponse =
+  components["schemas"]["SellerConfidenceResponse"];
+export type SellerEconomicsResponse =
+  components["schemas"]["SellerEconomicsResponse"];
+export type SellerMarketSummaryResponse =
+  components["schemas"]["SellerMarketSummaryResponse"];
+export type SellerPositionResponse =
+  components["schemas"]["SellerPositionResponse"];
+export type SellerRiskSignalResponse =
+  components["schemas"]["SellerRiskSignalResponse"];
+export type SellerTariffResponse =
+  components["schemas"]["SellerTariffResponse"];
+export type SellerWarningResponse =
+  components["schemas"]["SellerWarningResponse"];
+export type OfferWithOutlierResponse =
+  components["schemas"]["OfferWithOutlierResponse"];

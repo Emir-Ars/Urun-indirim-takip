@@ -3,6 +3,7 @@ import {
   GitCompareArrows,
   LayoutDashboard,
   Search,
+  Store,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router";
@@ -15,6 +16,7 @@ import { ThemeToggle } from "./ThemeToggle";
 const NAV_ITEMS = [
   { to: "/", label: "Genel Bakış", icon: LayoutDashboard, end: true },
   { to: "/karsilastir", label: "Karşılaştır", icon: GitCompareArrows },
+  { to: "/satici", label: "Satıcı", icon: Store },
   { to: "/sistem", label: "Sistem", icon: Activity },
 ] as const;
 

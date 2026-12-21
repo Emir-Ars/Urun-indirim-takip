@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +11,7 @@ import type {
   ProductSummaryResponse,
 } from "./api/types";
 import { AppRoutes } from "./App";
+import { makeAdvice, makeOverview } from "./test/sellerFixtures";
 import { ThemeProvider } from "./theme/ThemeProvider";
 
 function requestUrl(input: string | URL | Request): string {
@@ -227,6 +228,50 @@ describe("AppRoutes ve üst gezinme kabuğu", () => {
     renderRoute("/tanimsiz-yol");
     expect(
       screen.getByRole("heading", { level: 1, name: "Sayfa bulunamadı" }),
+    ).toBeInTheDocument();
+  });
+
+  it("/satici rotasını açar ve üst gezinmede Satıcı bağlantısını gösterir", async () => {
+    fetchMock.mockImplementation((input) => {
+      const url = requestUrl(input);
+      if (url === "/api/v1/seller/overview") {
+        return Promise.resolve(jsonResponse(makeOverview()));
+      }
+      if (url.endsWith("/pricing-advice")) {
+        return Promise.resolve(jsonResponse(makeAdvice()));
+      }
+      return Promise.resolve(
+        jsonResponse(
+          { detail: { code: "api_not_ready", message: "Kapalı." } },
+          503,
+        ),
+      );
+    });
+
+    const view = renderRoute("/satici");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Satıcı Karar Paneli" }),
+    ).toBeInTheDocument();
+    const desktopNav = screen.getByRole("navigation", { name: "Ana gezinme" });
+    const sellerLink = within(desktopNav).getByRole("link", { name: "Satıcı" });
+    expect(sellerLink).toHaveAttribute("href", "/satici");
+    expect(sellerLink).toHaveAttribute("aria-current", "page");
+    expect(
+      within(
+        screen.getByRole("navigation", { name: "Mobil gezinme" }),
+      ).getByRole("link", { name: "Satıcı" }),
+    ).toBeInTheDocument();
+    view.unmount();
+
+    renderRoute("/satici/apple_iphone_16_128");
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Apple iPhone 16 128 GB",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("article", { name: "Dengeli stratejisi" }),
     ).toBeInTheDocument();
   });
 });
