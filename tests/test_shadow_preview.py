@@ -1,6 +1,8 @@
 """Gölge ön izleme ucu: en son kayıt, olasılık gizliliği ve güvenli hata."""
 
+import copy
 import json
+import os
 import subprocess
 import sys
 from datetime import timedelta
@@ -20,6 +22,14 @@ from tests.support.shadow_display import (
     seal_files,
     write_json,
 )
+
+
+@pytest.fixture(autouse=True)
+def fresh_cache():
+    # Testler birbirinin önbelleğini görmesin.
+    preview.clear_cache()
+    yield
+    preview.clear_cache()
 
 
 @pytest.fixture
@@ -303,8 +313,9 @@ def test_batch_preview_matches_single_preview_and_reads_source_once(case, monkey
     missing = ShadowPreviewResponse.model_validate(result[other.product_id])
     assert missing.state == "unavailable"
     assert missing.reasons == ("shadow_record_missing",)
-    # Aynı görüntü toplu okumada bir kez, tekli okumada bir kez okunur.
-    assert len(reads) == 2
+    # Değişmeyen klasörde toplu ve hemen ardından tekli okuma görüntüyü bir
+    # kez okur; tekli çağrı önbellekten döner.
+    assert len(reads) == 1
 
 
 @pytest.mark.parametrize("mode", ["no_dir", "incomplete"])
@@ -325,3 +336,126 @@ def test_batch_preview_raises_on_broken_record(case):
     (case.folder / "manifest.json").write_bytes(b"{private")
     with pytest.raises(display.READ_ERRORS):
         preview.preview_for_products((case.product,), case.config, NOW)
+
+
+# --- Önbellek -----------------------------------------------------------------
+
+
+def count_source_reads(monkeypatch):
+    reads = []
+    original = preview.source_snapshot
+
+    def counted(*args):
+        reads.append(args[1])
+        return original(*args)
+
+    monkeypatch.setattr(preview, "source_snapshot", counted)
+    return reads
+
+
+def touch_later(*paths):
+    """Dosya saatini ileri alır.
+
+    Aynı test içinde art arda yazılan aynı boyutlu dosyalar dosya sisteminin
+    saat çözünürlüğü yüzünden aynı `st_mtime_ns` değerini alabilir; gerçek
+    günlük kayıtlarda yazımlar arasında saatler vardır.
+    """
+    for path in paths:
+        stat = path.stat()
+        os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
+
+
+def test_unchanged_records_are_served_from_cache(case, monkeypatch):
+    reads = count_source_reads(monkeypatch)
+    first = preview.preview_for(case.product, case.config, NOW)
+    for _ in range(3):
+        assert preview.preview_for(case.product, case.config, NOW) == first
+        assert preview.preview_for_products((case.product,), case.config, NOW) == {
+            case.product.product_id: first
+        }
+    assert len(reads) == 1
+    preview.clear_cache()
+    assert preview.preview_for(case.product, case.config, NOW) == first
+    assert len(reads) == 2
+
+
+@pytest.mark.parametrize(
+    "change", ["predictions", "manifest", "snapshot", "new_day", "removed"]
+)
+def test_cache_invalidates_itself_when_files_change(case, monkeypatch, change):
+    reads = count_source_reads(monkeypatch)
+    now = NOW + timedelta(days=10)
+    assert validated(case, now).forecast.probability == 0.37
+    source = case.root / "goruntuler" / "veri_01" / "snapshot.json"
+    if change == "predictions":
+        rewrite_row(case, probabilities={"r0": 0.5, case.manifest["choice"]: 0.41})
+        touch_later(case.folder / "predictions.jsonl", case.folder / "manifest.json")
+        # Yeni olasılık clear_cache çağrılmadan görünür; görüntü yeniden okunmaz.
+        assert validated(case, now).forecast.probability == 0.41
+        assert len(reads) == 1
+    elif change == "manifest":
+        (case.folder / "manifest.json").write_bytes(b"{private")
+        with pytest.raises(display.READ_ERRORS):
+            preview.preview_for(case.product, case.config, now)
+    elif change == "snapshot":
+        content = json.loads(source.read_bytes())
+        content["payload"]["products"][0]["model"] = "private"
+        write_json(source, content)
+        touch_later(source)
+        with pytest.raises(display.READ_ERRORS):
+            preview.preview_for(case.product, case.config, now)
+        with pytest.raises(display.READ_ERRORS):
+            preview.preview_for_products((case.product,), case.config, now)
+    elif change == "new_day":
+        snapshot = label_snapshot(count=370, prices=[10000] * 369 + [15000])
+        append_daily_record(case, snapshot, probability=0.42)
+        result = validated(case, now)
+        assert result.forecast.anchor_day.isoformat() == "2027-01-05"
+        assert result.forecast.probability == 0.42
+        # Eski günün görüntüsü yeniden okunmaz; yalnız yeni görüntü bir kez okunur.
+        assert len(reads) == 2 and reads[0] != reads[1]
+    else:
+        source.unlink()
+        with pytest.raises(display.READ_ERRORS):
+            preview.preview_for(case.product, case.config, now)
+
+
+def test_broken_state_is_never_cached(case, monkeypatch):
+    path = case.folder / "manifest.json"
+    original = path.read_bytes()
+    path.write_bytes(b"{private")
+    for _ in range(2):
+        with pytest.raises(display.READ_ERRORS):
+            preview.preview_for(case.product, case.config, NOW)
+    path.write_bytes(original)
+    touch_later(path)
+    assert validated(case).state == "preview"
+
+
+def test_cached_result_is_a_fresh_copy_with_current_time(case):
+    first = preview.preview_for(case.product, case.config, NOW)
+    expected = copy.deepcopy(first)
+    first["state"] = "unavailable"
+    first["forecast"]["probability"] = 0.99
+    first["generated_at"] = None
+    later = NOW + timedelta(hours=1)
+    second = preview.preview_for(case.product, case.config, later)
+    assert second == dict(expected, generated_at=later)
+    batch = preview.preview_for_products((case.product,), case.config, later)
+    batch[case.product.product_id]["forecast"]["probability"] = 0.5
+    third = preview.preview_for(case.product, case.config, NOW)
+    assert third == expected
+    assert third["generated_at"] == NOW
+
+
+def test_future_record_check_runs_on_cached_call(case):
+    captured = display.records.parse_utc(case.manifest["snapshot_captured_at"])
+    assert validated(case).state == "preview"
+    assert preview.preview_for_products((case.product,), case.config, NOW)
+    early = captured - timedelta(seconds=1)
+    with pytest.raises(ValueError):
+        preview.preview_for(case.product, case.config, early)
+    with pytest.raises(ValueError):
+        preview.preview_for_products((case.product,), case.config, early)
+    # Önbellek bozulmaz; güncel zamanla yine aynı ön izleme döner.
+    assert validated(case).state == "preview"

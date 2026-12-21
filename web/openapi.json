@@ -4652,7 +4652,7 @@
             "type": "integer",
             "exclusiveMinimum": 0.0,
             "title": "Recommended Price Kurus",
-            "description": "Sonu 99 kuruşla biten öneri"
+            "description": "Sonu *99 TL ile biten öneri"
           },
           "diff_vs_target_kurus": {
             "anyOf": [

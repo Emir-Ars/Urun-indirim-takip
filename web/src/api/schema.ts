@@ -1349,7 +1349,7 @@ export interface components {
             strategy: "fast" | "balanced" | "margin";
             /**
              * Recommended Price Kurus
-             * @description Sonu 99 kuruşla biten öneri
+             * @description Sonu *99 TL ile biten öneri
              */
             recommended_price_kurus: number;
             /** Diff Vs Target Kurus */

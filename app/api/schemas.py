@@ -867,7 +867,7 @@ class SellerPositionResponse(APIModel):
 
 class SellerBandResponse(APIModel):
     strategy: SellerStrategy
-    recommended_price_kurus: Price = Field(description="Sonu 99 kuruşla biten öneri")
+    recommended_price_kurus: Price = Field(description="Sonu *99 TL ile biten öneri")
     diff_vs_target_kurus: Kurus | None
     economics: SellerEconomicsResponse
     breakdown: SellerBreakdownResponse

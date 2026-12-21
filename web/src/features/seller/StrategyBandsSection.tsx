@@ -341,7 +341,7 @@ export function StrategyBandsSection({
           Strateji Bantları
         </h2>
         <p className="mt-0.5 text-xs text-ink-muted">
-          Üç fiyat bandı sonu 99 kuruşla biter ve nakit tabanın altına inmez.
+          Üç fiyat bandı sonu *99 TL ile biter ve nakit tabanın altına inmez.
         </p>
       </div>
 
