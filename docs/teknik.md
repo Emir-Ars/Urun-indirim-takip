@@ -1510,7 +1510,7 @@ Okuma katmanının son kayıtlı veriden açtığı, sınırları dahil aralıkl
 Adresler/cevap modelleri `/docs` ve `/openapi.json` üzerinden belgelenir.
 Bütün cevaplar `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
 `Referrer-Policy: no-referrer` ve `X-Request-ID` başlıklarını taşır.
-Sunucu tarafında önbellek yoktur; her istek veritabanını okur.
+Veritabanı sorgularında sunucu tarafında önbellek yoktur; her istek veritabanını okur. İstisna olarak `app/api/shadow_preview.py` içindeki değişmez (SHA-256 mühürlü) gölge kayıt dosyaları dosya imzasıyla süreç belleğinde önbelleklenir.
 
 Koşullu GET: başarılı (`200`, JSON) `GET /api/v1/*` cevapları zayıf `ETag`
 (`W/"<32 hex>"`) ve `Cache-Control: no-cache` alır. ETag, istek anına bağlı
@@ -1638,7 +1638,13 @@ resmî `/prediction` ucunu ve 5 Ocak 2027 kesin değerlendirme kapısını
 değiştirmeden, tamamlanmış resmî `tahmin_*` klasörlerindeki ürünün en son
 kayıtlı gününü (`max anchor_day`) kaynak görüntüyle doğrulayıp salt okunur
 döndürür. İstek sırasında `numpy`, `sklearn`, `lightgbm` veya `pickle`
-yüklenmez.
+yüklenmez. Tekrarlı disk okumasını önlemek için envanter, ürün ön izlemeleri
+ve kaynak görüntüler `threading.Lock` korumalı süreç içi önbellekte tutulur;
+anahtarlar klasör/dosya adı, `st_size` ve `st_mtime_ns` imzasını taşıdığından
+dosya eklendiğinde, silindiğinde veya değiştiğinde önbellek kendiliğinden
+geçersizleşir. Bozuk/hatalı durumlar önbelleğe alınmaz, gelecek tarihli kayıt
+denetimi her çağrıda güncel `now` ile yapılır ve `clear_cache()` ile önbellek
+elle boşaltılabilir.
 
 | `state` | `reasons` | `forecast` |
 |---|---|---|
