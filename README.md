@@ -124,19 +124,19 @@ Model ve kanıt dosyaları Git dışındadır. Gerekli yollar
 
 ## 📊 Güncel kapsam
 
-Katalog 18 Aralık 2026'da doğrulandı. Ölçüm tarihleri ilgili satırlardadır.
+Katalog 21 Aralık 2026'da doğrulandı. Ölçüm tarihleri ilgili satırlardadır.
 
 | Alan | Durum |
 |---|---|
 | Kaynaklar ve keşif hedefleri | Trendyol ve Hepsiburada. 25 hedefin 24'ü etkin. Apple 9, Samsung 8, Xiaomi 6, POCO 2. |
-| Katalog | 61 ürünün 59'u ve 408 bağlantının 346'sı etkin (Hepsiburada 249/191, Trendyol 159/155). Sayfası olmayan Galaxy S25 512 GB 20 Kasım'da ve Xiaomi 14T Pro 1 TB 14 Aralık'ta; sürekli HTTP 404 döndüren `trendyol_1208111572` 29 Kasım'da, 38 Hepsiburada sayfası 6 Aralık'ta, 3 Hepsiburada sayfası 9 Aralık'ta, 5 Hepsiburada sayfası 14 Aralık'ta, `hepsiburada_hbcv00007mieml` 15 Aralık'ta, `hepsiburada_hbcv00007vxfp0` 16 Aralık'ta, 6 Hepsiburada sayfası 17 Aralık'ta ve 2 Hepsiburada sayfası 18 Aralık'ta pasife alındı. |
-| Bağlantıların markalara dağılımı | Apple 189, Samsung 133, Xiaomi 81, POCO 5. Pasif bağlantılar dahil. |
+| Katalog | 61 ürünün 59'u ve 414 bağlantının 351'i etkin (Hepsiburada 250/191, Trendyol 164/160). 20 Aralık keşfi 6 sayfa ekledi; 21 Aralık'ta 5 turdur HTTP 404 veren `hepsiburada_hbcv00006ya8ay` pasife alındı. Önceki pasifler: 2 ürün (S25 512 GB, 14T Pro 1 TB), `trendyol_1208111572` ve 56 Hepsiburada sayfası (6–18 Aralık). |
+| Bağlantıların markalara dağılımı | Apple 190, Samsung 133, Xiaomi 86, POCO 5. Pasif bağlantılar dahil. |
 | Görev saatleri (İstanbul) | Fiyat turu her gün 10:00 ve 22:00. Gölge tahmin 11:00. Otomatik kabul yapan haftalık keşif Pazar 14:00. |
 | Cimri geçmişi | 4 Kasım denetimi. 58 ürün, 22.595 kayıt, 14 üründe 699 eksik fiyat. 9 Ekim 2025–2 Kasım 2026. S24 FE 128 GB 3 Kasım 2025'te, diğer 57 ürün 9 Ekim'de başlar. Ürünlerin kendi ilk ve son kayıtları arasında kayıtsız gün yok. Galaxy S25 512 GB ile Redmi Note 14 Pro 5G 256 GB eşleştirmesi bulunamadı. Son alım 2 Kasım. |
-| Kendi toplama geçmişi | 18 Aralık 11:00 görüntüsü, 28 Eylül 15:39–18 Aralık 10:30. 161 turun 160'ı tamamlandı, biri yarıda kaldı; 58.169 sayfa sonucu var (Tur 160'ta 348 etkin sayfa eşitlendi; 18 Aralık bakımındaki 346 etkin sayfa 22:00 Tur 162'de eşitlenecek). |
+| Kendi toplama geçmişi | 21 Aralık 11:00 görüntüsü, 28 Eylül 15:39–21 Aralık 10:30. 167 turun 166'sı tamamlandı, biri yarıda kaldı; 60.257 sayfa sonucu var (Tur 166–167'de 352 sayfa; 21 Aralık bakımındaki 351 etkin sayfa 22:00 Tur 168'de eşitlenecek). |
 | Fiyat boşlukları | 4 Kasım denetiminde, 3 Kasım'a kadar kapanmış 2.199 ürün-günün 1.796'sında fiyat, 310'unda yalnız stoksuz sonuç, 16'sında fiyat yerine hata, 77'sinde kontrol yok. ML için 22:00 başlangıç fiyatı 776, günlük minimum 463 ürün-günde bulunamadı. Son iki sayı farklı ölçümlerdir. |
-| Haftalık işletim ve yedek | 7–13 Aralık'ta 14/14 ve son 14 günde 28/28 zaman dilimi tamamlandı; 13 Aralık keşfi 6 yeni sayfa ekledi. 14–17 Aralık'ta 13 sayfa + Xiaomi 14T Pro 1 TB pasife alındı; haftalık yedek (`yedek_20261214_104255`, E: + OneDrive, `210` dosya `verify`) tamamlandı. 18 Aralık'ta Tur 160 (`348` sayfa eşitlendi) ve Tur 161 (`2` HTTP 404), 11:00 gölge görevi (`46` yeni kayıt → `2.274` toplam, `43` gösterilebilir; 16 Aralık günü Tur 158 gün aşımı nedeniyle kural gereği kayıtsız) tamamlandı ve tarayıcıda 404 doğrulanan 2 Hepsiburada sayfası pasife alındı. |
-| Otomatik testler | 18 Aralık'ta yerelde iki test rolüyle `_test` DB dahil `3.048` Python testi geçti, `1` test atlandı (Windows sembolik bağ kısıtı); Black, Flake8 ve belge denetimi temiz. Son CI (17 Aralık, `18684f8`) dört işte (88 Vitest testi, Python testleri, biçim/sözleşme ve yapay Docker kabulü) geçti. |
+| Haftalık işletim ve yedek | 14–20 Aralık'ta 14/14 ve son 14 günde 28/28 zaman dilimi tamamlandı (Tur 144: 49 dk, Tur 158: 128 dk gecikme); 20 Aralık keşfi 6 yeni sayfa ekledi. 19–21 Aralık gölge görevleri çıkış `0` verdi (`2.418` toplam kayıt). 21 Aralık'ta `hepsiburada_hbcv00006ya8ay` pasife alındı ve 24 Aralık–4 Ocak tatil işletimi teyit edildi; haftalık yedek bekliyor. |
+| Otomatik testler | 21 Aralık'ta yerelde `_test` DB ile `3.267` Python testi geçti, `1` test atlandı (Windows sembolik bağ kısıtı); Black, Flake8, OpenAPI ve `web/` 6/6 (`108` Vitest testi + `build`) temiz. Son `main` CI (`f6f0767`, `50749772034`) dört işte yeşil geçti. |
 | Docker gerçek paket kabulü | 18 Aralık 09:38 paketi (`paket_20261218_093443`, 222 dosya, 61 ürün, 160 tur, 57.821 sayfa sonucu, 22.595 Cimri satırı; ilk kabul 10 Kasım 11:14). Veri, şema ve dosya parmak izleri eşleşti; salt okunur API rolü, Teslim rozeti, `showable: true` / `showable: false` ürünlerde Gölge Mod · Ön İzleme kartı ve kapalı resmî tahmin doğrulandı. |
 
 Hepsiburada araması kısmi kalabilir. Katalog takip için doğrulanmış
@@ -149,8 +149,8 @@ sayfaları içerir. Otomatik testler, test verisi ve kontrollü yanıtlarla
 |---|---|
 | Cimri doğrulaması | 3 Kasım deneyinde 5.267 satır, 524 olumlu. AP farkı güven aralığının alt sınırı pozitif çıkmayınca LightGBM seçim koşulu karşılanmadı. [Dondurma ön kaydı](docs/ml_teknik.md#4-kasım-2026-dondurma-ön-kaydı) |
 | Cimri saklı testi | 4 Kasım'da R2 + Platt ile tek açılış. 3 Eylül–25 Ekim başlangıçlarından 2.632 satır (56 ürün, 349 olumlu). R0 AP 0,1326 ve Brier 0,1160. R2 + Platt AP 0,3931, Brier 0,1046, log loss 0,3560 ve Brier skill 0,0977. AP farkı +0,2605 ve %95 aralık +0,2377…+0,3093. Okuma koşulu `met`. Ürün bazında destek yetersizdi. [Saklı testin kapsamı ve sınırları](docs/ml_teknik.md#4-kasım-2026-saklı-test-sonucu) |
-| Gölge kayıtları | 13 Aralık'ta 37 klasörde 2.094 tekil kayıt ve 2.056 olasılık. Beklenen kayıtlar tam, yarım klasör yok. Asıl sonuca 1.507 kayıt girdi, 187'si olumlu. 552 `y_sabit` etiketi belirsiz; son 14 gündeki fiyat boşlukları nedeniyle 35 etiketli kayıt asıl sonucun dışında kaldı. |
-| Gölge ara raporu | 13 Aralık asıl sonucu. R0 AP 0,1241 ve Brier 0,1092. R2 + Platt AP 0,2706, Brier 0,1034, log loss 0,3549 ve Brier skill 0,0534 (ortalama fark 0,0210, kova farkı 0,0441). Üç performans koşulu, Kasım'ın tamamı ve 38 olumlu pencere kümesi sağlandı. Veri desteği 40 takvim günü ve Kasım dışında 10 etiketli günle henüz yetersiz. Kapı **Değerlendirilemedi**. [Gölge değerlendirme kuralları](docs/ml_teknik.md#gölge-değerlendirmesi-python--m-appml-shadow-evaluate) |
+| Gölge kayıtları | 21 Aralık'ta 44 klasörde 2.418 tekil kayıt ve 2.380 olasılık. Eksik kayıt 0, yarım klasör 0. Asıl sonuca 1.703 kayıt girdi, 194'ü olumlu; 555 `y_sabit` etiketi belirsiz (280 henüz gözlenmemiş, 488 eksik gelecek fiyat, 38 yetersiz geçmiş). |
+| Gölge ara raporu | 21 Aralık asıl sonucu. R0 AP 0,1139 ve Brier 0,1011. R2 + Platt AP 0,2636, Brier 0,0964, log loss 0,3374 ve Brier skill 0,0464 (ortalama fark 0,0303, kova farkı 0,0492). Üç performans koşulu, Kasım tamamı, 18 Kasım dışı gün ve 40 olumlu küme sağlandı; yalnız 48/60 takvim günü bekliyor. Kapı **Değerlendirilemedi**. [Gölge değerlendirme kuralları](docs/ml_teknik.md#gölge-değerlendirmesi-python--m-appml-shadow-evaluate) |
 
 AP, modelin olumlu örnekleri sıralamasını ölçer. Cimri saklı testi ve
 kendi verimizdeki gölge değerlendirme farklı dönem ve kaynaklara aittir.

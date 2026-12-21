@@ -3034,7 +3034,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/xiaomi-14t-pro-512-gb-12-gb-ram-xiaomi-turkiye-garantili-mavi-titanyum-p-HBCV00006YA8AY",
       "color": "Mavi Titanyum",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "trendyol_859623150",
@@ -3770,6 +3770,54 @@
       "platform": "trendyol",
       "url": "https://www.trendyol.com/xiaomi/redmi-note-13-pro-5g-12-gb-ram-256-gb-cep-telefonu-turkiye-garantili-p-870872236",
       "color": "Mavi",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_762254872",
+      "product_id": 3,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-15-512-gb-mavi-p-762254872",
+      "color": "Mavi",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_859623148",
+      "product_id": 47,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/xiaomi/14t-pro-256-gb-siyah-xiaomi-turkiye-garantili-p-859623148",
+      "color": "Siyah",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1131729695",
+      "product_id": 51,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/xiaomi/redmi-note-13-pro-5g-8gb-ram-256-gb-akilli-cep-telefonu-p-1131729695",
+      "color": "Beyaz",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000dxlf7b",
+      "product_id": 54,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/xiaomi-redmi-note-14-pro-256gb-8gb-ram-p-HBCV0000DXLF7B",
+      "color": "Siyah",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1131990822",
+      "product_id": 54,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/xiaomi/redmi-note-14-pro-8gb-ram-256-gb-akilli-cep-telefonu-p-1131990822",
+      "color": "Siyah",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_928255480",
+      "product_id": 54,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/xiaomi/redmi-note-14-pro-8-256-gb-siyah-akilli-telefon-p-928255480",
+      "color": "Siyah",
       "active": true
     }
   ]

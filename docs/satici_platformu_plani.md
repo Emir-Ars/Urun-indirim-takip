@@ -1,6 +1,6 @@
 # Alıcı + Satıcı Karar Destek Platformu Planı (Claude Duet + Yerel Araç)
 
-Son güncelleme: 18 Aralık 2026 (Faz 1–4 yol haritası onaylandı; araştırma raporları taşındı; Faz 1 PR-1 promptu hazır).
+Son güncelleme: 21 Aralık 2026 (Faz 1 PR #7 `894f1a4`, PR #8 `f4dd004`, Faz 2 PR #9 `3dd8b7f` ve PR #10 `f6f0767` merge edildi; canlı yerel `8504` ve Docker `8503` kabulü bekliyor, sıradaki geliştirme Faz 3).
 
 ## 1. Amaç ve Kırmızı Çizgiler
 
@@ -27,8 +27,8 @@ Mevcut Trendyol ve Hepsiburada akıllı telefon fiyat takip sistemini, mevcut s�
 
 | Faz | Sorumlu | Kapsam | Çıkış / Doğrulama |
 |---|---|---|---|
-| **Faz 1 — API Düzenlemesi & REST Alt Kaynakları** | **Claude Duet (PR-1)** + Yerel inceleme | `app/api/main.py` → `app/api/routers/` (`system`, `products`, `predictions`) modülerleştirme; `app/api/outliers.py` (Hampel/MAD + `n<5` oran kuralı); `read_platform_lows_10d`; yeni `GET` uçları (`/offers`, `/history`, `/cimri-history`, `/statistics` [platform bazlı 10g dip + kıtlık oranı], `/brands`, `/platforms`); OpenAPI & `schema.ts`; testler | `pytest`, `black`, `flake8`, `export_openapi --check`, web tip/lint, CI yeşil |
-| **Faz 2 — Satıcı Fiyat Motoru & Simülatör** | **Claude Duet (PR-2 & PR-3)** + Yerel inceleme | Saf Python `app/seller/pricing.py` (2026 TR çift başabaş `P_econ`/`P_cash` ve %1 stopaj, 3 strateji bandı, Buybox eşitleme yasağı, TL katkı kırılımı, 0–100 Güven Skoru, 40.000 TL kredi eşiği ve 10g kuralı uyarıları); `POST /api/v1/seller/pricing-simulations` ve `GET /api/v1/seller/products/{product_key}/advice`; React Satıcı Paneli (Fiyat Simülatörü, ECharts Rakip Strip Plot, 3 Bant Kartı, Doğal Sıklık Risk Kartı) | Python + Vitest testleri, OpenAPI, canlı yerel web (`8504`) ve Docker (`8503`) kabulü |
+| **Faz 1 — API Düzenlemesi & REST Alt Kaynakları** | **Claude Duet (PR #7)** + Yerel inceleme | `app/api/main.py` → `app/api/routers/` (`system`, `products`, `predictions`) modülerleştirme; `app/api/outliers.py` (Hampel/MAD + `n<5` oran kuralı); `read_platform_lows_10d` / `read_product_statistics` / `read_platform_breakdown`; yeni `GET` uçları (`/offers`, `/history`, `/cimri-history`, `/statistics`, `/brands`, `/platforms`); OpenAPI & `schema.ts`; testler | ✅ Tamamlandı (PR #7, `894f1a4`, CI `50314569692` 4/4 yeşil; yerelde `3.132` Python + `88` Web testi geçti) |
+| **Faz 2 — Satıcı Fiyat Motoru & Simülatör** | **Claude Duet (PR #9 ✅ & PR #10 ✅)** + Yerel kabul | **PR #9 (✅):** Saf Python `app/seller/pricing.py` (2026 TR çift başabaş `P_econ`/`P_cash` ve %1 stopaj, 3 strateji bandı, Buybox eşitleme yasağı, kuruş katkı kırılımı, 0–100 Güven Skoru, 40.000 TL kredi eşiği ve 10g kuralı uyarıları) + `GET /api/v1/seller/overview` ve `GET /api/v1/seller/products/{product_key}/pricing-advice` (`web_gateway.py` değişmeden) + 10g dip penceresi düzeltmesi. **PR #10 (✅):** React `/satici` Paneli (Fiyat Simülatörü, ECharts Rakip Strip Plot, 3 Bant Kartı, Doğal Sıklık Risk Kartı) | PR #9 (`3dd8b7f`, CI `50743540467` 4/4 yeşil; `3.267 passed, 1 skipped`) ve PR #10 (`f6f0767`, `main` CI `50749772034` 4/4 yeşil; `web/` 6/6 `108` test + `build`) merge edildi; canlı yerel web (`8504`) / Docker (`8503`) kabulü bekliyor |
 | **Faz 3 — Satıcı Portföyü & Asenkron Telefon Ekleme** | Yerel DB/migration + **Claude Duet PR'ları** | `006_seller_and_jobs.sql` (`seller_listings`, `scrape_jobs`, `idempotency_keys`, `price_recommendations`, `seller_alerts`); 3 rollü DB sınırı; Portföy CRUD + Uyarılar; `POST /api/v1/seller/onboarding-jobs` (`202 Accepted` + `Idempotency-Key` + `Location` + `Retry-After`) + `GET /api/v1/jobs/{id}` + `POST /api/v1/jobs/{id}/cancel`; `app/worker/` (`FOR UPDATE SKIP LOCKED` + `pg_try_advisory_lock` + `scrape.lock`, Windows/Linux uyumlu); `web_gateway.py` yazma desteği; React Portföy + "+ Telefon Ekle" Modalı ve TanStack Query v5 polling çubuğu | `_test` DB + Vitest + Docker `worker` servisi kabulü |
 | **Faz 4 — Satıcıya Özel 2. ML Modeli (P10–P50–P90 + CQR)** | Araştırma/deney + ayrı PR | Mevcut `app/ml/`'e dokunmadan ayrı `app/ml_seller/` paketi: 7g göreli ileri minimum (`log(min/p_t)`) için Purged Walk-Forward CV (7g purge + embargo), Naive/Doğrusal QR vs LightGBM Quantile, CQR + Chernozhukov monoton sıralama, mevcut LR ile tutarlılık (`coherence_flag`) ve React ECharts Fan Chart | Offline CV raporu, Python/Vitest testleri |
 
@@ -120,6 +120,159 @@ Mevcut `app/api/schemas.py` ve `app/api/models.py` içinde şemaları ve dönü�
 ## Kesin Yasaklar
 - `app/ml/`, `config/`, `app/database/migrations/`, `app/ui/`, `app/web_gateway.py`, `docs/gecmis.md` ve `web/src/` (`web/src/api/schema.ts` hariç) dosyalarına DOKUNMA.
 - Mevcut 13 ucun URL, durum kodu ve JSON cevap yapısını DEĞİŞTİRME.
+- Canlı veritabanına bağlanma, internete/sitelere istek atma.
+- Commit mesajında veya PR açıklamasında `Co-Authored-By` satırı veya herhangi bir yapay zekâ imzası (Claude, AI vb.) EKLEME. Yazar yalnız kullanıcıdır; Türkçe açık ve kısa commit/PR metni kullan.
+
+## Zorunlu Doğrulama (PR öncesi hepsi geçmeli)
+- `pytest -q` (DB env tanımlı değilse yalnız DB testleri atlanabilir; yazdığın DB dışı yeni testlerin hiçbiri atlanmamalı)
+- `black --check app tests tools`
+- `flake8 app tests tools`
+- `python tools/export_openapi.py --check`
+- `web/` içinde: `npm run api:types:check` ve `npm run typecheck`
+```
+
+---
+
+## 4. Faz 2 (PR-2) Hazır Türkçe Claude Duet Promptu (Backend Fiyat Öneri Motoru + Satıcı API)
+
+> Aşağıdaki metni olduğu gibi kopyalayıp Claude Duet'e yeni görev olarak verin.
+
+```text
+Bu görevde yalnızca Faz 2 / PR-2 kapsamını (Saf Python Satıcı Fiyat Öneri Motoru, salt okunur Satıcı API uçları, OpenAPI sözleşmesi ve Python testleri) uygulayıp tek bir temiz PR açacaksın. React UI bileşenleri (PR-3), DB migration'ları / yazma uçları ve `app/web_gateway.py` değişiklikleri (Faz 3) bu PR'da YAPILMAYACAK.
+
+## Hedef
+Mevcut salt okunur sözleşmeyi ve `app/web_gateway.py` `GET` kısıtını hiç bozmadan (hem yerel web `8504` hem Docker `8503` üzerinde `ETag / 304` ile anında çalışacak şekilde):
+1. `app/seller/pricing.py` içinde deterministik, test edilebilir **Satıcı Fiyat Öneri & Çift Başabaş Motoru**nu kurmak.
+2. `app/api/routers/seller.py` altında `GET /api/v1/seller/overview` ve `GET /api/v1/seller/products/{product_key}/pricing-advice` uçlarını eklemek.
+3. `app/api/shadow_preview.py` içine toplu okuma yardımcısı (`preview_for_products`) eklemek ve `/statistics` + satıcı 10 günlük dip penceresini ürünün son tamamlanan tur zamanına sabitlemek (eski Docker teslim paketlerinde pencerenin boş düşmesini önlemek için).
+
+## Yapılacaklar
+
+### 1. Saf Python Fiyat Öneri Motoru (`app/seller/__init__.py` ve `app/seller/pricing.py`)
+- **Bütün parasal tutarlar TRY kuruş tam sayı (`int`)**, oranlar `float` (`0.0..1.0`) olacak; kuruş yuvarlamalarında `math.ceil` / `round` tutarlı ve deterministik kullanılacak.
+- **Varsayılan 2026 Türkiye pazaryeri tarifeleri (`PLATFORM_TARIFFS`):**
+  - `trendyol`: `commission_rate=0.07`, `commission_includes_vat=True`, `shipping_kurus=9834`, `service_fee_kurus=1319` (`is_same_day_ship=True` ise `599`).
+  - `hepsiburada`: `commission_rate=0.07`, `commission_includes_vat=True`, `shipping_kurus=9834`, `service_fee_kurus=1140`.
+  - Diğer/genel platform varsayılanı: `commission_rate=0.07`, `commission_includes_vat=True`, `shipping_kurus=9834`, `service_fee_kurus=1200`.
+  - Kullanıcı/istek parametreleri bu varsayılanları tek tek geçersiz kılabilir (`commission_rate`, `commission_includes_vat`, `shipping_kurus`, `service_fee_kurus`, `is_same_day_ship`, `return_risk_rate`, `min_net_margin`).
+- **2026 TR Çift Başabaş ve Kâr Hesabı (`VAT_RATE = 0.20`, `%1 e-ticaret stopajı WITHHOLDING_RATE = 0.01`):**
+  - `r_eff = commission_rate` (eğer `commission_includes_vat` ise), aksi halde `commission_rate * (1 + VAT_RATE)`.
+  - `fixed_costs = cost_kurus + round((1.0 + return_risk_rate) * (shipping_kurus + service_fee_kurus))` (KDV dahil alış maliyeti `cost_kurus` verilmişse).
+  - Ekonomik başabaş: `denom_econ = 1.0 - r_eff - min_net_margin`; `P_floor_econ = math.ceil(fixed_costs / denom_econ)`.
+  - Nakit hakediş başabaşı: `denom_cash = 1.0 - r_eff - (WITHHOLDING_RATE / (1.0 + VAT_RATE)) - min_net_margin`; `P_floor_cash = math.ceil(fixed_costs / denom_cash)`.
+  - Güvenlik sınırı: `denom_cash <= 0.05` ise açık `ValueError` fırlat (API'de `422 invalid_request` döner).
+  - Verilen herhangi bir fiyat `P` (kuruş) için `calculate_economics(price_kurus, ...)` hesapla:
+    - `commission_kurus = round(P * r_eff)`
+    - `withholding_kurus = round((P / (1.0 + VAT_RATE)) * WITHHOLDING_RATE)`
+    - `net_payout_kurus = P - commission_kurus - shipping_kurus - service_fee_kurus - withholding_kurus`
+    - KDV hariç net kâr ve marj: `revenue_ex_vat = P / (1.0 + VAT_RATE)`, `cost_ex_vat = cost_kurus / (1.0 + VAT_RATE)`, `ops_ex_vat = ((1.0 + return_risk_rate) * (shipping_kurus + service_fee_kurus) + P * r_eff) / (1.0 + VAT_RATE)`, `net_profit_ex_vat_kurus = round(revenue_ex_vat - cost_ex_vat - ops_ex_vat)`, `net_margin_pct = net_profit_ex_vat_kurus / revenue_ex_vat`, `cash_surplus_kurus = net_payout_kurus - cost_kurus`.
+  - Eğer `cost_kurus is None` ise taban (`p_floor_econ_kurus`, `p_floor_cash_kurus`) ve kâr/marj/nakit fazlası alanları `None` döner ve `cost_missing` uyarısı üretilir.
+- **Aykırı değer temizliği ve piyasa özeti:**
+  - Mevcut `app/api/outliers.py -> detect_offer_outliers` fonksiyonunu doğrudan kullan (`platform` verilmişse o platformun sayfaları, verilmemişse her platform ayrı küme olarak temizlenir).
+  - Temiz aktif rakiplerden (`outcome == "offer"` ve `current_price is not None` ve `not is_outlier`) artan sıralı `p1`, `p2`, `p_med` hesaplanır.
+  - Kıtlık oranı: `s_eff = min(1.0, (sold_out_count + 0.5 * critical_stock_count) / total_listings)` (toplam `0` ise `0.0`).
+  - 30 günlük oynaklık: `sigma_30d = (volatility_30d / 100.0)` (yoksa `0.0`).
+  - Gölge düşüş olasılığı `p_drop` (`preview` durumundaysa `forecast["probability"]`, yoksa `0.0`; `has_drop_signal = probability is not None`).
+- **3 Strateji Bandı (`fast`, `balanced`, `margin`):**
+  - Katsayılar:
+    - `fast`: `(w1=0.70, w2=0.20, w3=0.10, delta_sc=0.020, lambda_risk=0.60, kappa_vol=0.30, delta_pos=-0.004, undercut_kurus=1000)`
+    - `balanced`: `(w1=0.45, w2=0.30, w3=0.25, delta_sc=0.030, lambda_risk=0.45, kappa_vol=0.15, delta_pos=0.000, undercut_kurus=0)`
+    - `margin`: `(w1=0.20, w2=0.30, w3=0.50, delta_sc=0.045, lambda_risk=0.20, kappa_vol=0.00, delta_pos=0.012, undercut_kurus=0)`
+  - Çapa `p_anchor` (ve `p1`/`p2`/`p_med` kenar durumları):
+    - `n_clean == 0`: aktif temiz rakip yok → geçmiş referansa (`low_30d`, `high_30d`, `target_price`) düş ve `no_active_competitors` uyarısı ver.
+    - `n_clean == 1`: `hist_ref = low_30d or p1`; `p_anchor = 0.60 * p1 + 0.40 * hist_ref` (`p2 = p1`, `p_med = p1`) ve `single_competitor` uyarısı ver.
+    - `n_clean >= 2`: `p2 = clean[1]`, `p_med = median(clean)`; `p_anchor = w1 * p1 + w2 * p2 + w3 * p_med`.
+  - Kuruş katkı kırılımı (`ContributionBreakdown`):
+    - `anchor_kurus = round(p_anchor)`
+    - `scarcity_premium_kurus = round(p_anchor * delta_sc * s_eff)`
+    - `drop_risk_adjustment_kurus = -round(p_anchor * lambda_risk * (p_drop * 0.05))` (`p_drop` yoksa `0`)
+    - `volatility_buffer_kurus = -round(p_anchor * kappa_vol * sigma_30d)`
+    - `gap_recovery_kurus`: yalnız `balanced` ve `margin` modlarında ve `n_clean >= 2` ve `(p2 - p1) > 0.015 * p1` ise `round(0.25 * (p2 - p1))`, yoksa `0`
+    - `positioning_kurus = round(p_anchor * delta_pos) - undercut_kurus`
+    - `raw_kurus = max(100, anchor_kurus + scarcity_premium_kurus + drop_risk_adjustment_kurus + volatility_buffer_kurus + gap_recovery_kurus + positioning_kurus)`
+  - Güvenlik duvarı ve yuvarlama:
+    - Piyasa tavanı `p_cap`: `high_30d` varsa `min(round(1.02 * high_30d), round(1.08 * p_med))` (`s_eff >= 0.70` ise `round(1.05 * high_30d)`), yoksa `round(1.08 * p_med)`.
+    - Sert taban `p_floor`: `p_floor_cash` varsa uygulanır (`p_floor > p_cap` olsa bile taban baskındır).
+    - `clamped = min(raw_kurus, p_cap)` ve varsa `clamped = max(clamped, p_floor)`.
+    - Psikolojik yuvarlama (`*99` TL = `9900` kuruş sonu): `rounded = (clamped // 10000) * 10000 - 100` eğer `(clamped % 10000) <= 1000` ise, aksi halde `(clamped // 10000) * 10000 + 9900` (veya `clamped` sınırını aşmayacak en yakın `*99` TL; taban `p_floor` altına düşerse `p_floor` üstündeki en yakın `*99` TL ya da `math.ceil(p_floor / 100) * 100`'e yukarı).
+    - **Rekabet Kurumu / Buybox birebir eşitleme yasağı:** Temiz `p1` varsa ve `abs(price - p1) < 1000` (10 TL) ise: `fast` için `p1 - 1000` (taban `p_floor` izin veriyorsa, yoksa `max(p_floor, p1 + 1000)`), `balanced` ve `margin` için `p1 + 1000` uygula.
+    - Monotoniklik: `fast <= balanced <= margin` (ve hepsi `>= p_floor`).
+  - Önerilen ana bant varsayılan olarak `"balanced"` (kuruş cinsinden `recommended_price_kurus` ve kısa Türkçe gerekçe metni).
+- **0–100 Güven Skoru (`confidence_score` & `confidence_level`):**
+  - `c_n = min(1.0, log(1 + n_clean) / log(9))`
+  - `c_fresh = exp(-price_age_hours / 24.0)` (yaş yoksa `0.0`)
+  - `c_disp = max(0.2, min(1.0, 1.0 - (cv_offers / 0.15)))` (`n_clean < 2` ise `0.2`)
+  - `c_plat = 1.0` (2 aktif platform varsa, 1 ise `0.65`, 0 ise `0.0`)
+  - `c_hist = min(1.0, history_days / 30.0)`
+  - `score = round(100 * (0.30*c_n + 0.25*c_fresh + 0.15*c_disp + 0.15*c_plat + 0.15*c_hist))` (`>=75`: `"high"`, `>=45`: `"medium"`, `<45`: `"low"`).
+- **Deterministik Uyarı Kodları (`SellerWarning` — `code`, `severity: Literal["info","warning","critical"]`, `message`):**
+  - `cost_missing` (`info`): Maliyet girilmediği için başabaş koruması devre dışıdır.
+  - `price_war_below_floor` (`critical`): En ucuz temiz rakip nakit tabanınızın altında.
+  - `target_below_floor` (`critical`): Girilen hedef fiyat nakit tabanınızın altında.
+  - `high_drop_risk` (`warning`): 7 günde ≥%5 piyasa düşüş riski yüksek (`p_drop >= 0.50`).
+  - `single_competitor` (`warning`): Yalnız tek temiz rakip bulundu; fiyat geçmişi ağırlığı artırıldı.
+  - `no_active_competitors` (`warning`): Stokta temiz rakip teklifi yok; öneri geçmiş verilere dayandı.
+  - `high_scarcity` (`info`): Rakip arz daralıyor (`s_eff >= 0.70`); marj koruma fırsatı.
+  - `cross_platform_gap` (`info`): Trendyol ve Hepsiburada en ucuz fiyatları arasında %3'ten büyük makas var.
+  - `credit_threshold_40k` (`info`): `not is_refurbished` ve öneri (`balanced`) `40_000_00 < P <= 41_600_00` aralığında ve (`p_floor is None` veya `p_floor <= 39_999_00`) ise *"39.999 TL ile tüketici kredisi vade üst sınırı 3 aydan 12 aya çıkabilir."*
+  - `ten_day_rule_reference` (`warning`): Seçili platformun (veya en düşük platformun) son 10 günlük dibi mevcutsa ve öneri/hedef kıyaslanıyorsa Ticaret Bakanlığı 10 gün kuralı referans bilgisini ver (indirim ilanı yapılıyorsa bu fiyatın altı baz alınmalı).
+  - `stale_data` (`warning`): Veri yaşı 18 saatten eski.
+- **Pazar Konumu ve Doğal Sıklık:**
+  - `evaluation_price = target_price_kurus or recommended_price_kurus` için temiz aktif rakipler içinde sıra (`rank`), toplam temiz rakip (`total_active_competitors`), bizden ucuz rakip sayısı (`cheaper_count`), en ucuza fark (`diff_vs_min_kurus`, `diff_vs_min_pct`).
+  - Doğal sıklık: `probability` varsa `out_of_10 = round(probability * 10)` (*"Benzer 10 durumun yaklaşık X'inde piyasa dibi 7 günde %5+ düştü"*, `is_shadow_preview=True`).
+
+### 2. Toplu Gölge Ön İzleme (`app/api/shadow_preview.py`)
+- `preview_for_products(products, config=None, now=None) -> dict[int, dict]` fonksiyonunu ekle:
+  - Klasör yoksa veya hiç kayıt yoksa tek seferde tüm ürünler için `unavailable` (`shadow_record_missing`) döndür.
+  - `_completed_records` bir kez okunur ve `source_snapshot`/`build_series` çağrıları `snapshot_sha256` bazında önbelleklenir (60 ürün için diski 60 kez okumaz).
+  - Mevcut `preview_for(product, config=None, now=None)` davranışı değişmeden korunur; `numpy`/`sklearn`/`lightgbm`/`pickle` yüklenmez.
+
+### 3. 10 Günlük Dip İyileştirmesi ve Satıcı Salt Okunur SQL (`app/database/read.py`, `app/api/routers/products.py`)
+- `read_product_statistics(conn, product_key: str, reference_at: datetime | None = None)`: `reference_at is None` ise ürünün son tamamlanan tur zamanını (`snapshot.current.last_checked_at or snapshot.current.run_finished_at`) esas al (`snapshot.current is None` veya zaman yoksa `platform_lows_10d = ()`). Böylece `/api/v1/products/{product_key}/statistics` ve satıcı ucu eski teslim paketlerinde de tutarlı 10 günlük dip döndürür.
+- `read_seller_overview_inputs(conn) -> tuple[ProductSnapshotLite, ...]` veya `read_seller_overview(conn)` ekle: Yalnız mevcut 8 salt okunur nesneden `_read_transaction` içinde `SELECT` yaparak bütün etkin ürünlerin özet satırını, son tur tekliflerini (`listing_checks` + `listings` + `platforms`), `low_30d`/`high_30d` kapsam bilgisini ve son tur platform 10g dibini tek işlemde verimli biçimde oku.
+
+### 4. Yeni Satıcı Router'ı, Şemalar ve API Uçları
+- `app/api/main.py`: `OPENAPI_TAGS` içine `"Satıcı"` etiketini ekle ve `app/api/routers/seller.py` router'ını bağla.
+- `app/api/schemas.py` & `app/api/models.py`: Strict `APIModel` şemaları ve dönüştürücüler (`currency: Literal["TRY"] = "TRY"`, parasal alanlar TRY kuruş tam sayı, UTC zamanlar).
+- **Uç 1:** `GET /api/v1/seller/overview` (`SellerOverviewResponse`):
+  - Her etkin ürün için: `product`, `state`, `market_min_kurus`, `market_median_kurus`, `recommended_balanced_kurus`, `recommended_fast_kurus`, `recommended_margin_kurus`, `scarcity_ratio`, `active_competitor_count`, `outlier_count`, `drop_probability` (gölge ön izlemeden, `showable=False` veya kayıt/manifest hatasında 503 fırlatmak yerine `None` ve `shadow_state` ile güvenli düşüş yapar!), `natural_frequency_out_of_10`, `confidence_score`, `confidence_level`, `platform_low_10d`, `warning_codes`, `is_stale`, `checked_at`.
+  - Ayrıca toplam özet sayıları (`total_products`, `ready_advice_count`, `high_drop_risk_count`, `high_scarcity_count`, `stale_count`).
+- **Uç 2:** `GET /api/v1/seller/products/{product_key}/pricing-advice` (`SellerPricingAdviceResponse`):
+  - İsteğe bağlı sorgu parametreleri (hepsi doğrulanmış ve güvenli sınırlı):
+    - `platform: PlatformFilter = None`
+    - `target_price_kurus: PriceFilter = None`
+    - `cost_inc_vat_kurus: PriceFilter = None`
+    - `shipping_inc_vat_kurus: Annotated[int | None, Query(ge=0, le=10_000_000)] = None`
+    - `service_fee_inc_vat_kurus: Annotated[int | None, Query(ge=0, le=10_000_000)] = None`
+    - `commission_rate: Annotated[float | None, Query(ge=0.0, le=0.5)] = None`
+    - `commission_includes_vat: bool = True`
+    - `is_same_day_ship: bool = False`
+    - `return_risk_rate: Annotated[float, Query(ge=0.0, le=0.3)] = 0.0`
+    - `min_net_margin: Annotated[float, Query(ge=0.0, le=0.5)] = 0.0`
+    - `is_refurbished: bool = False`
+  - Ürün yoksa `404 product_not_found`; geçersiz marj/komisyon toplamında (`ValueError`) `422 invalid_request`.
+  - Gölge ön izleme okumasında dosya/manifest hatası olursa (`shadow_display.READ_ERRORS`) satıcı fiyat danışmanını çökertmek yerine `shadow_preview.state = "unavailable"` olarak güvenli düşüş yap.
+  - Yanıtta: `product`, `state`, `applied_tariff` (kullanılan platform, komisyon, kargo, hizmet bedeli, stopaj oranı), `market_summary` (`p1`, `p2`, `p_med`, `low_30d`, `high_30d`, `volatility_30d`, `scarcity_ratio`, `clean_count`, `outlier_count`, `platform_low_10d`), `offers` (Hampel/MAD bayraklı `OfferWithOutlierResponse` listesi), `breakeven` (`floor_econ_kurus`, `floor_cash_kurus`, `target_economics`), `bands` (`fast`, `balanced`, `margin` — her birinde `recommended_price_kurus`, `diff_vs_target_kurus`, `economics`, `breakdown`, `position`, `rationale`), `recommended_strategy: Literal["balanced"] = "balanced"`, `confidence`, `risk_signal` (`state`, `probability`, `baseline_probability`, `baseline_diff`, `natural_frequency_out_of_10`, `anchor_day`, `target_start`, `target_end`, `is_shadow_preview: bool`, `reasons`), `warnings`, `generated_at`, `currency`.
+
+### 5. OpenAPI Sözleşmesi ve TypeScript Tipleri
+- `python tools/export_openapi.py` ile `web/openapi.json` dosyasını güncelle.
+- `web/` klasöründe `npm run api:types` ile `web/src/api/schema.ts` dosyasını güncelle.
+
+### 6. Testler
+- `tests/test_seller_pricing.py` (yeni):
+  - 2026 TR çift başabaş (`P_econ` vs `P_cash`, %1 stopaj ayrımı, `commission_includes_vat=True/False`, `is_same_day_ship=True/False`, `cost_kurus=None`, aşırı yüksek marjda `ValueError`).
+  - Hampel/MAD temizliği sonrası 3 bant hesabı, katkı kırılımı, psikolojik `*99` TL yuvarlama, Buybox birebir eşitleme yasağı (`|P - p1| >= 1000`), monotoniklik (`fast <= balanced <= margin`).
+  - Kenar durumları: `n=0`, `n=1`, `p1 < floor` zarar savaşı, `s_eff >= 0.70` kıtlık, çapraz platform makası, `40.000 TL` kredi eşiği uyarısı (`not is_refurbished` vs `is_refurbished`), 10 gün kuralı uyarısı, bayat veri.
+  - Güven skoru aralıkları (`0..100`) ve doğal sıklık yuvarlaması.
+- `tests/test_api_seller.py` (yeni):
+  - `GET /api/v1/seller/overview` ve `GET /api/v1/seller/products/{product_key}/pricing-advice` (`200 OK`, `404`, `422` geçersiz marj/komisyon, sorgu parametresi geçersiz kılma, `ETag`/`304`, gölge kayıt yok/bozuk iken güvenli düşüş).
+  - Subprocess testinde `app.seller.pricing` ve `create_app()` çağrısının `numpy`, `sklearn`, `lightgbm` ve `pickle.load`/`loads` yüklemediğini doğrula.
+- `tests/test_web_gateway.py`: Yeni 2 satıcı `GET` yolunun ağ geçidinden geçtiğini ve `POST` isteğinin hâlâ `405` döndüğünü doğrula.
+- `tests/test_api_subresources.py` / `tests/test_database_read.py`: 10 günlük dip penceresinin son tamamlanan tur zamanına göre çalıştığını doğrula.
+
+## Kesin Yasaklar
+- `app/ml/`, `config/`, `app/database/migrations/`, `app/ui/`, `app/web_gateway.py`, `docs/gecmis.md` ve `web/src/` (`web/src/api/schema.ts` hariç) dosyalarına DOKUNMA.
+- Mevcut tüm `GET` uçlarının URL, durum kodu ve JSON sözleşmesini BOZMA.
 - Canlı veritabanına bağlanma, internete/sitelere istek atma.
 - Commit mesajında veya PR açıklamasında `Co-Authored-By` satırı veya herhangi bir yapay zekâ imzası (Claude, AI vb.) EKLEME. Yazar yalnız kullanıcıdır; Türkçe açık ve kısa commit/PR metni kullan.
 
