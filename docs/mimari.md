@@ -33,6 +33,8 @@ flowchart TB
         C --> T["app/collection (10:00 / 22:00 tur)"]
         T -->|"app/scraper/http.py (curl_cffi + scrape.lock)"| P["Trendyol / Hepsiburada"]
         T -->|"Tek yazma kanalı"| DB[("PostgreSQL 17 (fiyat_takip)")]
+        J["app/worker (telefon ekleme işleri)"] -->|"Alt süreç: tek hedef"| K
+        J -->|"Alt süreç: --prefix"| T
         CM["app/market_history (bir defalık Cimri)"] -->|"Ayrı tablo: market_history"| DB
         DB -->|"Salt okunur snapshot (fiyat_takip_api)"| ML["app/ml (11:00 gölge tahmin)"]
         ML -->|"Değişmez JSONL + SHA-256 manifest"| SH["data/ml/golge/"]
@@ -64,6 +66,7 @@ otomatik testlerle (`tests/test_http.py`, `tests/test_api_client.py`,
 | Scraper | `app/scraper/` | `fetch(listing) -> PriceObservation`; ortak kimlik doğrulaması (`parsing.py`), TRY kuruş tam sayı, UTC zaman, Pydantic V2 strict | SQL, dosya yazma veya ML içermez; her site kendi modülündedir |
 | Keşif | `app/discovery/` | Hedeflerden aday toplama, kimlik kanıtıyla otomatik güvenli kabul, atomik `catalog.json` yazımı | Fiyat/stok turu yapmaz; mevcut pasif kaydı kendiliğinden açmaz |
 | Toplama | `app/collection/` | Katalogla scraper ve DB'yi bağlar; `data/scrape.lock` kilidi, tur sonu `network` tekrar denemesi, `runs.jsonl` özet kaydı | Aynı anda iki canlı süreç siteye çıkamaz |
+| İş kuyruğu worker'ı | `app/worker/` | Kuyruktaki telefon ekleme/yenileme işini alır; keşif ve toplama komutlarını alt süreçte sırayla çalıştırır, ilerleme ve sonucu yazar | Siteye kendisi istek atmaz; yalnız `fiyat_takip_seller` rolüyle `scrape_jobs` yazar; zamanlanmış tur saatlerine yakın iş başlatmaz |
 | Veritabanı | `app/database/` | Numaralı değişmez SQL migration'lar (`001..006`), `psycopg` 3 ham SQL, `CHECK` ve kısmi benzersizlik kısıtları, `read.py` / `ml_data.py` | ORM yoktur; uygulanmış migration dosyası tek bayt bile değiştirilmez |
 | Cimri geçmişi | `app/market_history/` | Bir defalık 1 yıllık Cimri geçmişi aktarımı (`market_history` tablosu) | Kendi fiyat serisiyle (`listing_checks`) birleştirilmez; düzenli çekim yoktur |
 | Yerel API | `app/api/` | FastAPI (`127.0.0.1:8000`), 1–4 bağlantılık havuz, `/livez`, `/health`, ürün/özet/geçmiş/tur/tahmin uçları, satıcı portföyü ve iş kuyruğu uçları, `X-Request-ID`, güvenlik başlıkları | Piyasa verisi yalnız `fiyat_takip_api` (SELECT) rolüyle, `REPEATABLE READ READ ONLY` okunur. Yazma yalnız `006` tablolarına, ayrı havuz ve `fiyat_takip_seller` rolüyle; her istekte rol + şema denetimi |

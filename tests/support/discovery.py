@@ -4,7 +4,16 @@ import json
 from html import escape
 from pathlib import Path
 
-from app.contracts import DiscoveryCandidate, DiscoveryTarget
+from app.contracts import (
+    DiscoveryCandidate,
+    DiscoveryEvidence,
+    DiscoveryFact,
+    DiscoveryResult,
+    DiscoveryTarget,
+    utc_now,
+)
+from app.discovery.acceptance import decide
+from app.discovery.base import BaseDiscovery
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "discovery"
 # Gerçek katalog keşifle değişir; testler 25 Eylül 2026 tarihli sabit kopyayı okur.
@@ -86,3 +95,58 @@ def conflict_candidates():
         }
     )
     return conflicting, valid
+
+
+def fixed_adapter(platform, found, networks=None, titles=None):
+    """Ağa çıkmayan keşif adaptörü: verilen adayları tam tarama olarak döndürür.
+
+    Sayfa kimliğine göre `networks` "Mobil Bağlantı Hızı" değeri, `titles` başlıktır.
+    """
+
+    class Fixed(BaseDiscovery):
+        hosts = ["www.example.com"]
+
+        def discover(self):
+            decisions = []
+            for candidate in found:
+                facts = {
+                    "source_id": candidate.platform_product_id,
+                    "name": (titles or {}).get(
+                        candidate.platform_product_id,
+                        f"{candidate.brand} {candidate.model} "
+                        f"{candidate.storage_gb} GB",
+                    ),
+                    "brand": candidate.brand,
+                    "category": "Cep Telefonu",
+                    "color": candidate.color,
+                    "condition": "https://schema.org/NewCondition",
+                }
+                if network := (networks or {}).get(candidate.platform_product_id):
+                    facts["network"] = network
+                evidence = DiscoveryEvidence(
+                    platform=platform,
+                    platform_product_id=candidate.platform_product_id,
+                    url=candidate.url,
+                    captured_at=utc_now(),
+                    html_sha256="0" * 64,
+                    facts=[
+                        DiscoveryFact(
+                            field=key,
+                            value=value,
+                            owner_id=candidate.platform_product_id,
+                            source="synthetic_test",
+                        )
+                        for key, value in facts.items()
+                    ],
+                )
+                decisions.append(decide(evidence, self.target))
+            return DiscoveryResult(
+                platform=platform,
+                target_key=self.target.key,
+                candidates=found,
+                decisions=decisions,
+                complete=True,
+            )
+
+    Fixed.platform = platform
+    return Fixed

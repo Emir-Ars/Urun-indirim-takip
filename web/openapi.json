@@ -4068,6 +4068,29 @@
         ],
         "title": "IndicatorResponse[Annotated[int, FieldInfo(annotation=NoneType, required=True, description='TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)', metadata=[Gt(gt=0)])]]"
       },
+      "JobErrorResponse": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Code",
+            "description": "Sabit hata kodu"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Message",
+            "description": "Satıcıya gösterilecek neden"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "JobErrorResponse"
+      },
       "JobResponse": {
         "properties": {
           "id": {
@@ -4098,7 +4121,7 @@
             "type": "string",
             "minLength": 1,
             "title": "Stage",
-            "description": "Worker'ın bildirdiği adım"
+            "description": "Adım: queued, waiting_schedule, waiting_lock, retrying, interrupted (kuyrukta); starting, discovering, saving, collecting (çalışırken); bitince durumla aynı"
           },
           "progress_pct": {
             "type": "integer",
@@ -4131,6 +4154,28 @@
               }
             ],
             "description": "Telefon ekleme işinin hedefi; diğer işlerde null"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yalnız başarılı işte dolu"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobErrorResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Son hatanın nedeni; iş yeniden denenecekse de doludur"
           },
           "created_at": {
             "type": "string",
@@ -4174,11 +4219,56 @@
           "max_attempts",
           "cancel_requested",
           "target",
+          "result",
+          "error",
           "created_at",
           "started_at",
           "completed_at"
         ],
         "title": "JobResponse"
+      },
+      "JobResultResponse": {
+        "properties": {
+          "product_key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Product Key",
+            "description": "Eklenen veya yenilenen telefon"
+          },
+          "run_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Run Id"
+          },
+          "offers": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offers",
+            "description": "Fiyat okunan sayfa"
+          },
+          "sold_out": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sold Out",
+            "description": "Tükendi olan sayfa"
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Errors",
+            "description": "Okunamayan sayfa"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "product_key",
+          "run_id",
+          "offers",
+          "sold_out",
+          "errors"
+        ],
+        "title": "JobResultResponse"
       },
       "JobsResponse": {
         "properties": {

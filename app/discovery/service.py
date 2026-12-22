@@ -435,7 +435,8 @@ def _seal_report(report):
     )
 
 
-def _atomic_json(path, value):
+def write_atomic(path, data: bytes):
+    """Dosyayı tek adımda değiştirir; yarıda kesilen yazma eski dosyayı bozmaz."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:
@@ -445,13 +446,17 @@ def _atomic_json(path, value):
             dir=path.parent, suffix=".tmp", delete=False
         ) as handle:
             temporary = Path(handle.name)
-            handle.write(_json_bytes(value))
+            handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path)
     finally:
         if temporary:
             temporary.unlink(missing_ok=True)
+
+
+def _atomic_json(path, value):
+    write_atomic(path, _json_bytes(value))
 
 
 def _atomic_report(path, report):

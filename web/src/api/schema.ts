@@ -851,6 +851,19 @@ export interface components {
             /** Observations */
             observations: number;
         };
+        /** JobErrorResponse */
+        JobErrorResponse: {
+            /**
+             * Code
+             * @description Sabit hata kodu
+             */
+            code: string;
+            /**
+             * Message
+             * @description Satıcıya gösterilecek neden
+             */
+            message: string;
+        };
         /** JobResponse */
         JobResponse: {
             /**
@@ -870,7 +883,7 @@ export interface components {
             status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
             /**
              * Stage
-             * @description Worker'ın bildirdiği adım
+             * @description Adım: queued, waiting_schedule, waiting_lock, retrying, interrupted (kuyrukta); starting, discovering, saving, collecting (çalışırken); bitince durumla aynı
              */
             stage: string;
             /** Progress Pct */
@@ -886,6 +899,10 @@ export interface components {
             cancel_requested: boolean;
             /** @description Telefon ekleme işinin hedefi; diğer işlerde null */
             target: components["schemas"]["OnboardingTarget"] | null;
+            /** @description Yalnız başarılı işte dolu */
+            result: components["schemas"]["JobResultResponse"] | null;
+            /** @description Son hatanın nedeni; iş yeniden denenecekse de doludur */
+            error: components["schemas"]["JobErrorResponse"] | null;
             /**
              * Created At
              * Format: date-time
@@ -895,6 +912,31 @@ export interface components {
             started_at: string | null;
             /** Completed At */
             completed_at: string | null;
+        };
+        /** JobResultResponse */
+        JobResultResponse: {
+            /**
+             * Product Key
+             * @description Eklenen veya yenilenen telefon
+             */
+            product_key: string;
+            /** Run Id */
+            run_id: number;
+            /**
+             * Offers
+             * @description Fiyat okunan sayfa
+             */
+            offers: number;
+            /**
+             * Sold Out
+             * @description Tükendi olan sayfa
+             */
+            sold_out: number;
+            /**
+             * Errors
+             * @description Okunamayan sayfa
+             */
+            errors: number;
         };
         /** JobsResponse */
         JobsResponse: {

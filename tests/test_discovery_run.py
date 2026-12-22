@@ -19,13 +19,9 @@ from app.console import open_log
 from app.contracts import (
     Catalog,
     DiscoveryConfig,
-    DiscoveryEvidence,
-    DiscoveryFact,
     DiscoveryReport,
     DiscoveryResult,
-    utc_now,
 )
-from app.discovery.acceptance import decide
 from app.discovery.__main__ import main as discovery_main
 from app.discovery.base import BaseDiscovery
 from app.discovery.hepsiburada import Discovery as HepsiburadaDiscovery
@@ -39,58 +35,14 @@ from app.discovery.service import (
 from app.discovery.trendyol import Discovery as TrendyolDiscovery
 from app.scrape_lock import scrape_lock
 from app.settings import Runtime, Settings
-from tests.support.discovery import CATALOG, conflict_candidates, target
+from tests.support.discovery import (
+    CATALOG,
+    conflict_candidates,
+    fixed_adapter,
+    target,
+)
 
 CONFIG = Path(__file__).parents[1] / "config"
-
-
-def fixed_adapter(platform, found):
-    """Ağa çıkmayan keşif adaptörü: verilen adayları tam tarama olarak döndürür."""
-
-    class Fixed(BaseDiscovery):
-        hosts = ["www.example.com"]
-
-        def discover(self):
-            decisions = []
-            for candidate in found:
-                facts = {
-                    "source_id": candidate.platform_product_id,
-                    "name": (
-                        f"{candidate.brand} {candidate.model} "
-                        f"{candidate.storage_gb} GB"
-                    ),
-                    "brand": candidate.brand,
-                    "category": "Cep Telefonu",
-                    "color": candidate.color,
-                    "condition": "https://schema.org/NewCondition",
-                }
-                evidence = DiscoveryEvidence(
-                    platform=platform,
-                    platform_product_id=candidate.platform_product_id,
-                    url=candidate.url,
-                    captured_at=utc_now(),
-                    html_sha256="0" * 64,
-                    facts=[
-                        DiscoveryFact(
-                            field=key,
-                            value=value,
-                            owner_id=candidate.platform_product_id,
-                            source="synthetic_test",
-                        )
-                        for key, value in facts.items()
-                    ],
-                )
-                decisions.append(decide(evidence, self.target))
-            return DiscoveryResult(
-                platform=platform,
-                target_key=self.target.key,
-                candidates=found,
-                decisions=decisions,
-                complete=True,
-            )
-
-    Fixed.platform = platform
-    return Fixed
 
 
 def conflict_adapters():

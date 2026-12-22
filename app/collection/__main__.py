@@ -15,6 +15,7 @@ Zamanlayıcı'da yalnız "son sonuç 0x1" görünür.
 """
 
 import argparse
+import signal
 import sys
 
 import psycopg
@@ -136,4 +137,9 @@ def persistent_alert_line(alerts) -> str:
 
 
 if __name__ == "__main__":
+    # Worker turu bu sinyalle durdurur. Varsayılan davranış süreci hemen öldürür ve
+    # tur 'running' kalırdı; Ctrl+C gibi ele alınınca 'interrupted' kapatılır.
+    signal.signal(
+        getattr(signal, "SIGBREAK", signal.SIGTERM), signal.default_int_handler
+    )
     sys.exit(main())

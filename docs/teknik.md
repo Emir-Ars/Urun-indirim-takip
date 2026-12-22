@@ -27,6 +27,7 @@ API ve ekran sözleşmeleri, hata kodları ve bilinen sınırlar. Yalnız sistem
 - [Salt okunur veritabanı okumaları](#salt-okunur-veritabanı-okumaları)
 - [Fiyat istatistikleri](#fiyat-istatistikleri)
 - [Salt okunur FastAPI](#salt-okunur-fastapi)
+- [Kuyruk işleri: worker süreci](#kuyruk-işleri-worker-süreci)
 - [Yerel API istemcisi](#yerel-api-istemcisi)
 - [Web ağ geçidi](#web-ağ-geçidi)
 - [Streamlit ekranı](#streamlit-ekranı)
@@ -94,7 +95,8 @@ ile sınırlar. 8 MB üstü reddedilir. 401/403/418/429 `blocked` olur.
 ### Keşif: `app/discovery/`
 
 Adaptörler kanıt toplar. `acceptance.py` kabulü, `service.py` yazımı
-yönetir (`DiscoveryWriteError`). [Keşif](#keşif-nasıl-çalışır)
+yönetir (`DiscoveryWriteError`). `targets.py` istenen telefonu hedefe
+çevirir ve `config/discovery.json` dosyasına ekler. [Keşif](#keşif-nasıl-çalışır)
 
 ### Veritabanı: `app/database/`
 
@@ -110,6 +112,12 @@ bağlar (`--prefix ÖN_EK`, `--scheduled`).
 ### Yerel API: `app/api/`
 
 FastAPI, 1–4 salt okunur bağlantı ve [cevap sözleşmesi](#salt-okunur-fastapi).
+
+### İş kuyruğu worker'ı: `app/worker/`
+
+`service.py` döngüsü `queue.py` ile işi alır, `jobs.py` adımlarını
+`process.py` süreçlerinde çalıştırır; `schedule.py` tur saatlerini korur.
+[Worker](#kuyruk-işleri-worker-süreci)
 
 ### Yerel istemci ve ekran: `app/ui/`
 
@@ -268,6 +276,7 @@ powershell -ExecutionPolicy Bypass -File scripts\zamanlayici_kur.ps1 -Kaldir
 
 # Keşif: doğrulanan yeni sayfaları kataloğa ekle
 .venv\Scripts\python.exe -m app.discovery --target apple_iphone_15
+# --report DOSYA: raporu ortak dosya yerine buraya yazar, ekrana yalnız özet basar
 
 # Zamanlanmış keşfin komutu (elle de çalışır): katalog yazılmaz; log data\logs\kesif_*.log,
 # rapor data\discovery\kesif_*.json (aynı tarih-saat damgası)
@@ -1536,8 +1545,9 @@ doğrulanır. Adres tanımlı değilse (ör. Docker teslim kopyası) 503
   `created: false` ile döner. Telefon katalogdaysa 409
   `product_already_tracked`; önceki iş iptal ediliyorsa 409 `job_cancelling`.
 - `Host`/`Origin` kuralını [ağ geçidi](#api-iletimi) gibi API de uygular (403).
-- İşleri çalıştıracak worker Faz 3 Adım 3.3'tedir; o zamana kadar işler
-  `queued` kalır.
+- İşleri [worker](#kuyruk-işleri-worker-süreci) çalıştırır; worker kapalıyken işler
+  `queued` kalır. `GET /api/v1/jobs` cevabındaki `result` ve `error` onun
+  yazdığı sonuçtur.
 
 #### Ürün özeti parametreleri ve ortak kurallar
 
@@ -1729,6 +1739,110 @@ $env:API_DATABASE_URL = "postgresql://fiyat_takip_api@localhost:5432/fiyat_takip
 
 Tek çalışan süreç ve yalnız yerel adres kullanılır; API için zamanlayıcı
 görevi yoktur.
+
+## Kuyruk işleri: worker süreci
+
+`python -m app.worker`, `scrape_jobs` kuyruğundaki işleri tek tek çalıştıran
+ayrı süreçtir. API işi yalnız kuyruğa yazar; siteye worker'ın açtığı mevcut
+`app.discovery` ve `app.collection` komutları gider. Kod: `app/worker/`.
+
+Başlatma (sitelere istek atar, kullanıcı çalıştırır):
+
+```powershell
+# Kuyruğu sürekli izle (Ctrl+C ile durur, yarım iş kuyruğa döner)
+.venv\Scripts\python.exe -m app.worker
+
+# En çok bir iş çalıştırıp çık
+.venv\Scripts\python.exe -m app.worker --once
+```
+
+`SELLER_DATABASE_URL` (kuyruk; satıcı rolü) ve `DATABASE_URL` (turun yazması)
+gerekir; ikisi aynı veritabanını göstermezse worker başlamaz. `--once` çıkış
+kodları: 0 iş başarılı ya da kuyruk boş; 2 iş başarısız, ertelendi veya iptal
+edildi; 1 başlatılamadı ya da veritabanı hatası; 3 başka worker çalışıyor veya
+zamanlanmış iş bekleniyor; 130 Ctrl+C. Yerel web betiği worker'ı henüz açmaz
+(Adım 3.4).
+
+### Telefon ekleme adımları
+
+1. **Hedef:** `config/discovery.json` içinde aynı marka + model varsa o hedef
+   kullanılır; hedefte ağ yazmıyorsa seçilen ağ dikkate alınmaz. Yoksa yeni
+   hedef hazırlanır. Telefon katalogdaysa 2. ve 3. adım atlanır; yarıda kalan
+   iş de böylece kaldığı yerden sürer.
+2. **Arama (önizleme):** `app.discovery --dry-run --target=… --report=…`. Yeni
+   hedef ayarın geçici kopyasında denenir, hiçbir şey yazılmaz. Kimlik kuralları
+   haftalık keşifle aynıdır.
+3. **Kayıt:** İstenen kapasite bulunduysa yeni hedef asıl ayara, ardından aynı
+   rapor `--apply-report` ile kataloğa tek tarama kilidi altında yazılır. İkisinin
+   arasında kesilen işi sonraki deneme aynı hedefle tamamlar. Bulunamayan ya da
+   belirsiz ad katalogda ve ayarda iz bırakmaz.
+4. **Fiyat:** `app.collection --prefix=<product_key>` yalnız o telefonun
+   sayfalarını okur ve veritabanını katalogla eşitler. Tur `manual` kaydedilir;
+   ML serisine girmez.
+
+İstenen kapasite bulunduğunda aynı telefonun diğer kapasiteleri de eklenir;
+onların fiyatı sonraki turda okunur. `config/` değişikliği otomatik commit
+edilmez. `refresh_product` işi yalnız 4. adımı yapar; onu kuyruğa yazan uç henüz
+yoktur.
+
+Yanlış telefonun eklenmesini önleyen ek kurallar (`app/discovery/targets.py`):
+
+- Model adındaki `+`, `Plus` yazılır. Kimlik kuralı aranan addaki `+` işaretini
+  görmez ve "S25+" için düz S25 sayfalarını kabul ederdi.
+- Takip edilen bir telefonla aynı sayfaları sahiplenecek ad (`S25`, `iPhone15`)
+  `similar_phone` ile reddedilir.
+- Ağ seçilmediyse ve bir sayfanın başlığı "5G" yazarken bir başkası yalnız 4G
+  gösteriyorsa iş `network_required` ile durur. "Mobil Bağlantı Hızı" alanı 5G
+  kanıtı sayılmaz: kayıtlı haftalık raporlarda S25 Ultra ve S23 FE sayfalarının
+  çoğu "4.5G" yazıyordu (22 Aralık).
+- Bütün başlıklar "5G" yazıyorsa yeni hedefe `network: "5G"`, bütün sayfalar 4G
+  gösteriyorsa `exclude_terms: ["5G"]` eklenir; haftalık keşif sonradan diğer
+  sürümü almaz.
+
+### Zamanlanmış işleri koruma
+
+Tur, tarama kilidi doluyken başlarsa hiç yapılmaz (çıkış 3) ve o akşamın
+kaydı kaybolur. Bu yüzden worker:
+
+- 10:00, 11:00, 22:00 ve Pazar 14:00'ten 15 dk önce başlayıp 5 dk sonrasına
+  kadar yeni iş almaz. Süren işin sonraki adımı yalnız en uzun süresiyle bile
+  saatten 2 dk önce bitecekse başlar (arama 14, fiyat 10, kayıt 3 dk kalana
+  kadar); süren komut saatten 2 dk önce durdurulur.
+- Son turun kaydı yoksa (bilgisayar kapalıydı) açılıştan, uykudan uyanıştan
+  veya tur saatinden sonra en çok 20 dk bekler; kaçan tur önce yapılır.
+- Kilit doluysa işi 2 dk erteler. Ertelemeler deneme hakkı harcamaz.
+
+Saatler `app/worker/schedule.py` içindedir; `scripts/*zamanlayici_kur.ps1` ile
+eşliği test edilir.
+
+### İş durumu, iptal ve hatalar
+
+| `stage` | Anlamı |
+|---|---|
+| `queued`, `waiting_schedule`, `waiting_lock`, `retrying`, `interrupted` | Kuyrukta: yeni; zamanlanmış iş, tarama kilidi veya yeniden deneme bekleniyor; worker kapatıldı |
+| `starting`, `discovering`, `saving`, `collecting` | Çalışıyor; `progress_pct` komutun kendi sayacından gelir |
+| `succeeded`, `failed`, `cancelled` | Bitti |
+
+- **Sonuç:** başarılı işte `result` (`product_key`, `run_id`, `offers`,
+  `sold_out`, `errors`), hatada `error` (`code`, `message`) dolar.
+- **Yeniden deneme:** `discovery_failed`, `marketplace_unreachable`, `timeout`,
+  `collection_failed`, `prices_unreadable`, `unexpected`, `worker_lost`; en çok
+  3 deneme, aralar 2 ve 4 dk (`worker_lost` 30 sn).
+- **Kesin hata:** `phone_not_found`, `capacity_not_found`, `catalog_conflict`,
+  `similar_phone`, `network_required`, `network_conflict`, `target_inactive`,
+  `target_key_taken`, `invalid_target`, `invalid_payload`, `product_inactive`,
+  `product_not_found`, `no_active_page`.
+- **İptal** arama bitene kadar her şeyi olduğu gibi bırakır. Kayıt ve fiyat
+  okuması kesilmez; okuma başarılıysa iş `succeeded` olur. Okuma ertelenecek ya
+  da yeniden denenecekse iş `cancelled` kapanır, telefon katalogda kalır ve
+  fiyatı sonraki turda okunur.
+- **Kira:** çalışan iş 60 sn'lik kirayla sahiplenilir ve 5 sn'de bir uzatılır.
+  Worker ölürse iş, kira dolunca kuyruğa döner. Aynı veritabanında tek worker
+  çalışır (danışma kilidi).
+- **Durdurma:** komuta önce kapanma sinyali gider, 30 sn içinde kapanmazsa
+  süreç ağacı öldürülür. Sinyal alan tur `interrupted` kapanır.
+- **Kayıtlar:** komut çıktısı `data/logs/is_<tarih-saat>_<iş>_<adım>.log`,
+  keşif raporu `data/discovery/is_<tarih-saat>_<iş>.json`.
 
 ## Yerel API istemcisi
 
@@ -2251,6 +2365,26 @@ Tarihli saha ve kabul incelemeleri
   kapsamı kaynak bilgisayardır.
   İkinci fiziksel Windows bilgisayarında kurulum ve host interneti
   kapalı kullanım teslim sınırıdır. [Proje planı](../proje_plani.md#6-bilinen-sınırlar-özet)
+- **Worker zorla kapanırsa.** Pencere `X` ile kapatılır veya süreç öldürülürse
+  okunan tur `running` kalabilir; sonraki tur onu kapatana kadar gölge
+  görüntüsü alınmaz. Süren arama da worker'sız devam edip kilidi tutabilir.
+  Worker `Ctrl+C` ile durdurulur.
+- **İş sürerken uyku.** Bilgisayar tur saatini uykuda geçirip iş ortasında
+  uyanırsa worker komutu hemen durdurur; yine de kilit birkaç saniye (yanıt
+  vermeyen sayfada ~20 sn) dolu kalır. Kaçan tur tam o anda başlarsa yapılmaz.
+- **"S23+" yazan başlıklar.** Kimlik kuralı `+` işaretini yalnız düz modeli
+  korumak için kullanır; "S23 Plus" araması başlığında `S23+` yazan sayfayı
+  bulmaz. Yanlış telefon eklenmez, sayfa eksik kalabilir.
+- **Kardeş modeller.** Kimlik kuralı `Pro`, `Plus`, `Max`, `Ultra`, `FE`, `Lite`,
+  `mini`, `Edge` ve `Air` eklerini ayırır; `SE`, `Neo`, `Power`, `Smart` veya `F`
+  gibi ekleri ayırmaz. "Oppo Reno 12" araması "Reno 12 F" sayfasını kabul eder.
+  Böyle bir telefon eklenirken karışan ek "hariç tutulacak ifadeler" alanına
+  yazılır. Kural ancak canlı örnekle genişletilir.
+- **Marka yazımı.** Benzer telefon denetimi aynı marka içindedir: "Redmi" +
+  "Note 14 Pro 5G", takipteki Xiaomi telefonunu görmez. Sayfanın markası da aynı
+  olmak zorunda olduğundan yanlış telefon değil, en çok ikinci bir ürün oluşur.
+- **Worker canlı sitede denenmedi (22 Aralık 2026).** Kanıt sahte site yanıtı,
+  `_test` veritabanı ve siteye gitmeyen gerçek süreçlerdir.
 - **Teslim yolu.** PowerShell 5.1 ve `LongPathsEnabled = 0` ile sınır
   259 karakterdir. Prepare paket içindeki tam yolları ve proje altındaki
   en uzun hazırlık kaydı yolunu motor ve kilit işlemlerinden önce denetler.

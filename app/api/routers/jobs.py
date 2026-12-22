@@ -11,7 +11,9 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from starlette.responses import Response
 
 from app.api.portfolio_schemas import (
+    JobErrorResponse,
     JobResponse,
+    JobResultResponse,
     JobsResponse,
     JobStatus,
     OnboardingAcceptedResponse,
@@ -57,6 +59,16 @@ def _job_response(job: store.ScrapeJob) -> JobResponse:
         target=(
             OnboardingTarget.model_validate(job.payload)
             if job.job_type == "onboard_product"
+            else None
+        ),
+        result=(
+            JobResultResponse.model_validate(job.result)
+            if job.result is not None
+            else None
+        ),
+        error=(
+            JobErrorResponse.model_validate(job.problem_detail)
+            if job.problem_detail is not None
             else None
         ),
         created_at=job.created_at,

@@ -131,6 +131,8 @@ class ScrapeJob:
     max_attempts: int
     payload: dict
     cancel_requested_at: datetime | None
+    result: dict | None
+    problem_detail: dict | None
     created_at: datetime
     started_at: datetime | None
     completed_at: datetime | None

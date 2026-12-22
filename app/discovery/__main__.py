@@ -1,6 +1,7 @@
 """Komutla keşif önizlemesi, katalog güncellemesi ve incelenmiş raporun uygulanması.
 
 python -m app.discovery [--dry-run] [--target KEY]    tarar (siteye gider)
+        [--report DOSYA]                              raporu bu dosyaya yazar
 python -m app.discovery --scheduled --dry-run         zamanlanmış önizleme
 python -m app.discovery --scheduled --auto-accept     zamanlanmış otomatik kabul
 python -m app.discovery --apply-report RAPOR          siteye gitmeden raporu uygular
@@ -61,6 +62,12 @@ def main(argv=None):
         "altına, rapor tarihli adla data/discovery altına da yazılır",
     )
     parser.add_argument(
+        "--report",
+        type=Path,
+        metavar="DOSYA",
+        help="Raporu ortak dosya yerine buraya yaz; ekrana yalnız özet basılır",
+    )
+    parser.add_argument(
         "--apply-report",
         type=Path,
         metavar="RAPOR",
@@ -68,18 +75,22 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
     if args.apply_report is not None and (
-        args.dry_run or args.auto_accept or args.target or args.scheduled
+        args.dry_run or args.auto_accept or args.target or args.scheduled or args.report
     ):
         parser.error("--apply-report başka seçeneklerle birlikte kullanılmaz")
     if args.dry_run and args.auto_accept:
         parser.error("--auto-accept ve --dry-run birlikte kullanılamaz")
     if args.scheduled and not (args.dry_run or args.auto_accept):
         parser.error("--scheduled için --dry-run veya --auto-accept seçilmeli")
+    if args.scheduled and args.report:
+        parser.error("--scheduled raporu tarihli adla kendisi yazar")
     utf8_output()
     if args.apply_report is not None:
         return apply(args.apply_report)
     if not args.scheduled:
-        return scan(args.dry_run, args.target)
+        return scan(
+            args.dry_run, args.target, args.report, print_json=args.report is None
+        )
     settings = Settings()
     mode = "önizleme" if args.dry_run else "otomatik kabul"
 

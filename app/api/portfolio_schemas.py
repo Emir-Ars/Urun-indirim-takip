@@ -165,11 +165,31 @@ class OnboardingTarget(APIModel):
     )
 
 
+class JobErrorResponse(APIModel):
+    code: str = Field(min_length=1, description="Sabit hata kodu")
+    message: str = Field(min_length=1, description="Satıcıya gösterilecek neden")
+
+
+class JobResultResponse(APIModel):
+    product_key: Key = Field(description="Eklenen veya yenilenen telefon")
+    run_id: Annotated[int, Field(gt=0)]
+    offers: Annotated[int, Field(ge=0, description="Fiyat okunan sayfa")]
+    sold_out: Annotated[int, Field(ge=0, description="Tükendi olan sayfa")]
+    errors: Annotated[int, Field(ge=0, description="Okunamayan sayfa")]
+
+
 class JobResponse(APIModel):
     id: UUID
     job_type: Literal["onboard_product", "refresh_product"]
     status: JobStatus
-    stage: str = Field(min_length=1, description="Worker'ın bildirdiği adım")
+    stage: str = Field(
+        min_length=1,
+        description=(
+            "Adım: queued, waiting_schedule, waiting_lock, retrying, interrupted "
+            "(kuyrukta); starting, discovering, saving, collecting (çalışırken); "
+            "bitince durumla aynı"
+        ),
+    )
     progress_pct: Annotated[int, Field(ge=0, le=100)]
     attempt: Annotated[int, Field(ge=0)]
     max_attempts: Annotated[int, Field(ge=1)]
@@ -178,6 +198,10 @@ class JobResponse(APIModel):
     )
     target: OnboardingTarget | None = Field(
         description="Telefon ekleme işinin hedefi; diğer işlerde null"
+    )
+    result: JobResultResponse | None = Field(description="Yalnız başarılı işte dolu")
+    error: JobErrorResponse | None = Field(
+        description="Son hatanın nedeni; iş yeniden denenecekse de doludur"
     )
     created_at: UTCDateTime
     started_at: UTCDateTime | None
