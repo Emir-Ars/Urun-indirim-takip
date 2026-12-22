@@ -1,9 +1,10 @@
-"""Yerel, salt okunur FastAPI uygulamasının oluşturulması.
+"""Yerel FastAPI uygulamasının oluşturulması.
 
-Uçlar sorumluluğa göre `app/api/routers/` altındadır (sistem, ürünler,
-tahmin); burada yalnız uygulama, ara katman, hata işleyicileri ve router
-kaydı durur. Ortak tipler ve yardımcılar geriye dönük uyumluluk için bu
-modülden de içe aktarılabilir.
+Uçlar sorumluluğa göre `app/api/routers/` altındadır. Piyasa verisi salt
+okunurdur; yalnız portföy ve iş uçları, ayrı satıcı havuzuyla yazar. Burada
+yalnız uygulama, ara katman, hata işleyicileri ve router kaydı durur. Ortak
+tipler ve yardımcılar geriye dönük uyumluluk için bu modülden de içe
+aktarılabilir.
 """
 
 from collections.abc import AsyncIterator
@@ -21,10 +22,11 @@ from starlette.responses import JSONResponse, Response
 
 from app.api import caching, database
 from app.api.metrics import RequestMetrics
-from app.api.routers import predictions, products, seller, system
+from app.api.routers import jobs, portfolio, predictions, products, seller, system
 from app.api.routers.deps import (  # noqa: F401 (geriye dönük uyumlu dışa aktarım)
     PRODUCT_KEY_PATTERN,
     SECURITY_HEADERS,
+    APIProblem,
     BrandFilter,
     CompareKeys,
     Days,
@@ -76,6 +78,20 @@ OPENAPI_TAGS = [
             "TRY kuruş cinsinden tam sayıdır."
         ),
     },
+    {
+        "name": portfolio.TAG,
+        "description": (
+            "Satıcının kendi maliyet, hedef ve tarife kayıtları ile uyarıları. "
+            "Yalnız yerel adresten ve satıcı veritabanı hesabıyla çalışır."
+        ),
+    },
+    {
+        "name": jobs.TAG,
+        "description": (
+            "Yeni telefon ekleme isteği ve iş kuyruğunun durumu. API işi yalnız "
+            "kuyruğa yazar; pazaryerine istek atmaz."
+        ),
+    },
 ]
 
 
@@ -83,19 +99,26 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         pool = database.create_pool()
+        seller_pool = database.create_seller_pool()
         app.state.pool = pool
+        app.state.seller_pool = seller_pool
         try:
             pool.open(wait=False)
+            if seller_pool is not None:
+                seller_pool.open(wait=False)
             yield
         finally:
             pool.close()
+            if seller_pool is not None:
+                seller_pool.close()
 
     app = FastAPI(
         title="Telefon Fiyat Takibi",
         version="1.0.0",
         description=(
             "Trendyol ve Hepsiburada'dan toplanmış akıllı telefon fiyat geçmişini, "
-            "istatistikleri ve onaylı tahmin kayıtlarını sunan yerel, salt okunur API. "
+            "istatistikleri ve onaylı tahmin kayıtlarını sunan yerel API. Piyasa "
+            "verisi salt okunurdur; yalnız satıcı portföyü ve iş uçları yazar. "
             "Bütün parasal değerler TRY kuruş cinsinden tam sayıdır "
             "(ör. 5724900 = 57.249,00 TL); zaman damgaları UTC'dir. "
             "Başarılı `GET /api/v1/*` cevapları zayıf `ETag` ve "
@@ -161,6 +184,12 @@ def create_app() -> FastAPI:
             503, exc.code, exc.message, request_id=_request_id(request)
         )
 
+    @app.exception_handler(APIProblem)
+    async def problem(request: Request, exc: APIProblem) -> JSONResponse:
+        return error_response(
+            exc.status, exc.code, exc.message, request_id=_request_id(request)
+        )
+
     @app.exception_handler(PoolTimeout)
     @app.exception_handler(PoolClosed)
     @app.exception_handler(TooManyRequests)
@@ -179,7 +208,7 @@ def create_app() -> FastAPI:
         return error_response(
             503,
             "database_unavailable",
-            "Veritabanı şu anda okunamıyor.",
+            "Veritabanı şu anda kullanılamıyor.",
             request_id=_request_id(request),
         )
 
@@ -198,7 +227,7 @@ def create_app() -> FastAPI:
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
         code, message = {
             404: ("not_found", "İstenen adres bulunamadı."),
-            405: ("method_not_allowed", "Bu adreste yalnız GET isteği kullanılabilir."),
+            405: ("method_not_allowed", "Bu adreste bu istek yöntemi kullanılamaz."),
         }.get(exc.status_code, ("http_error", "İstek tamamlanamadı."))
         return error_response(
             exc.status_code, code, message, request_id=_request_id(request)
@@ -216,7 +245,7 @@ def create_app() -> FastAPI:
             request_id=_request_id(request),
         )
 
-    for module in (system, products, predictions, seller):
+    for module in (system, products, predictions, seller, portfolio, jobs):
         app.include_router(module.router)
 
     return app

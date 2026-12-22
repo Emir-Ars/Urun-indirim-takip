@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Telefon Fiyat Takibi",
-    "description": "Trendyol ve Hepsiburada'dan toplanmış akıllı telefon fiyat geçmişini, istatistikleri ve onaylı tahmin kayıtlarını sunan yerel, salt okunur API. Bütün parasal değerler TRY kuruş cinsinden tam sayıdır (ör. 5724900 = 57.249,00 TL); zaman damgaları UTC'dir. Başarılı `GET /api/v1/*` cevapları zayıf `ETag` ve `Cache-Control: no-cache` taşır; aynı değer `If-None-Match` ile gönderilirse veri değişmediyse gövdesiz `304` döner.",
+    "description": "Trendyol ve Hepsiburada'dan toplanmış akıllı telefon fiyat geçmişini, istatistikleri ve onaylı tahmin kayıtlarını sunan yerel API. Piyasa verisi salt okunurdur; yalnız satıcı portföyü ve iş uçları yazar. Bütün parasal değerler TRY kuruş cinsinden tam sayıdır (ör. 5724900 = 57.249,00 TL); zaman damgaları UTC'dir. Başarılı `GET /api/v1/*` cevapları zayıf `ETag` ve `Cache-Control: no-cache` taşır; aynı değer `If-None-Match` ile gönderilirse veri değişmediyse gövdesiz `304` döner.",
     "version": "1.0.0"
   },
   "paths": {
@@ -2177,6 +2177,1213 @@
           }
         }
       }
+    },
+    "/api/v1/seller/listings": {
+      "get": {
+        "tags": [
+          "Satıcı Portföyü"
+        ],
+        "summary": "Portföydeki ürünler",
+        "operationId": "list_listings_api_v1_seller_listings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Satıcı Portföyü"
+        ],
+        "summary": "Ürünü portföye ekle",
+        "description": "Katalogdaki bir telefonu maliyet ve hedef fiyatıyla kaydeder. Verilmeyen kargo ve hizmet bedeli platform tarifesinden doldurulur. Telefon zaten portföydeyse 409 döner.",
+        "operationId": "create_listing_api_v1_seller_listings_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerListingCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/seller/listings/{listing_id}": {
+      "get": {
+        "tags": [
+          "Satıcı Portföyü"
+        ],
+        "summary": "Tek portföy kaydı",
+        "operationId": "read_listing_api_v1_seller_listings__listing_id__get",
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "exclusiveMaximum": 9223372036854775808,
+              "description": "Kayıt numarası",
+              "title": "Listing Id"
+            },
+            "description": "Kayıt numarası"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Satıcı Portföyü"
+        ],
+        "summary": "Portföy kaydını değiştir",
+        "description": "Yalnız gönderilen alanları değiştirir. `If-Match` başlığında kaydın `version` değeri istenir; kayıt bu arada değiştiyse 412 döner ve hiçbir şey yazılmaz.",
+        "operationId": "update_listing_api_v1_seller_listings__listing_id__patch",
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "exclusiveMaximum": 9223372036854775808,
+              "description": "Kayıt numarası",
+              "title": "Listing Id"
+            },
+            "description": "Kayıt numarası"
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Kaydın bilinen sürümü, tırnak içinde (ör. `\"3\"`)",
+              "title": "If-Match"
+            },
+            "description": "Kaydın bilinen sürümü, tırnak içinde (ör. `\"3\"`)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerListingUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Satıcı Portföyü"
+        ],
+        "summary": "Ürünü portföyden çıkar",
+        "description": "Kaydı gizler ve açık uyarılarını kapatır; telefon sonra yeniden eklenebilir. `If-Match` kuralı değiştirmedekiyle aynıdır.",
+        "operationId": "delete_listing_api_v1_seller_listings__listing_id__delete",
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "exclusiveMaximum": 9223372036854775808,
+              "description": "Kayıt numarası",
+              "title": "Listing Id"
+            },
+            "description": "Kayıt numarası"
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Kaydın bilinen sürümü, tırnak içinde (ör. `\"3\"`)",
+              "title": "If-Match"
+            },
+            "description": "Kaydın bilinen sürümü, tırnak içinde (ör. `\"3\"`)"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        }
+      }
+    },
+    "/api/v1/seller/alerts": {
+      "get": {
+        "tags": [
+          "Satıcı Portföyü"
+        ],
+        "summary": "Satıcı uyarıları",
+        "operationId": "list_alerts_api_v1_seller_alerts_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "open",
+                "dismissed",
+                "resolved"
+              ],
+              "type": "string",
+              "description": "Uyarı durumu",
+              "default": "open",
+              "title": "Status"
+            },
+            "description": "Uyarı durumu"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerAlertsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/seller/alerts/{alert_id}": {
+      "patch": {
+        "tags": [
+          "Satıcı Portföyü"
+        ],
+        "summary": "Uyarıyı kapat",
+        "operationId": "dismiss_alert_api_v1_seller_alerts__alert_id__patch",
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "exclusiveMaximum": 9223372036854775808,
+              "description": "Kayıt numarası",
+              "title": "Alert Id"
+            },
+            "description": "Kayıt numarası"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerAlertUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerAlertResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/seller/onboarding-jobs": {
+      "post": {
+        "tags": [
+          "İşler"
+        ],
+        "summary": "Yeni telefon ekleme işi başlat",
+        "description": "Telefonu arayıp ilk fiyatlarını toplayacak işi kuyruğa yazar ve hemen döner; ilerleme `Location` adresinden izlenir. Aynı `Idempotency-Key` 24 saat boyunca aynı işi döndürür. Telefonun aktif işi varsa yeni iş yerine o iş döner; telefon zaten katalogdaysa 409 verilir.",
+        "operationId": "create_onboarding_job_api_v1_seller_onboarding_jobs_post",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{8,128}$",
+              "description": "İstemcinin her yeni istek için ürettiği tekil değer (ör. UUID)",
+              "title": "Idempotency-Key"
+            },
+            "description": "İstemcinin her yeni istek için ürettiği tekil değer (ör. UUID)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingTarget"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingAcceptedResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs": {
+      "get": {
+        "tags": [
+          "İşler"
+        ],
+        "summary": "Son işler",
+        "operationId": "list_jobs_api_v1_jobs_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "queued",
+                    "running",
+                    "succeeded",
+                    "failed",
+                    "cancelled"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "İş durumu",
+              "title": "Status"
+            },
+            "description": "İş durumu"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "İşler"
+        ],
+        "summary": "İşin durumu",
+        "operationId": "read_job_api_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{job_id}/cancel": {
+      "post": {
+        "tags": [
+          "İşler"
+        ],
+        "summary": "İşi iptal et",
+        "description": "Bekleyen iş hemen iptal olur. Çalışan işte `cancel_requested` true olur ve iş güvenli bir noktada durur. Bitmiş iş için 409 döner.",
+        "operationId": "cancel_job_api_v1_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2861,6 +4068,136 @@
         ],
         "title": "IndicatorResponse[Annotated[int, FieldInfo(annotation=NoneType, required=True, description='TRY kuruş cinsinden tam sayı (ör. 5724900 = 57.249,00 TL)', metadata=[Gt(gt=0)])]]"
       },
+      "JobResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "job_type": {
+            "type": "string",
+            "enum": [
+              "onboard_product",
+              "refresh_product"
+            ],
+            "title": "Job Type"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status"
+          },
+          "stage": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Stage",
+            "description": "Worker'ın bildirdiği adım"
+          },
+          "progress_pct": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress Pct"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Attempt"
+          },
+          "max_attempts": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Attempts"
+          },
+          "cancel_requested": {
+            "type": "boolean",
+            "title": "Cancel Requested",
+            "description": "Çalışan işten durması istendi; iş güvenli bir noktada durur"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingTarget"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Telefon ekleme işinin hedefi; diğer işlerde null"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "job_type",
+          "status",
+          "stage",
+          "progress_pct",
+          "attempt",
+          "max_attempts",
+          "cancel_requested",
+          "target",
+          "created_at",
+          "started_at",
+          "completed_at"
+        ],
+        "title": "JobResponse"
+      },
+      "JobsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JobResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "En yeni önce"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "JobsResponse"
+      },
       "ListingResponse": {
         "properties": {
           "run_id": {
@@ -3475,6 +4812,90 @@
           "outlier_reason"
         ],
         "title": "OfferWithOutlierResponse"
+      },
+      "OnboardingAcceptedResponse": {
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/JobResponse"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created",
+            "description": "false: aynı telefonun bekleyen veya çalışan işi döndü"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "job",
+          "created"
+        ],
+        "title": "OnboardingAcceptedResponse"
+      },
+      "OnboardingTarget": {
+        "properties": {
+          "brand": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Brand"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Model"
+          },
+          "storage_gb": {
+            "type": "integer",
+            "enum": [
+              16,
+              32,
+              64,
+              128,
+              256,
+              512,
+              1024,
+              2048
+            ],
+            "title": "Storage Gb"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "4G",
+                  "5G"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network",
+            "description": "Aynı adlı 4G/5G modelleri ayırmak için"
+          },
+          "exclude_terms": {
+            "items": {
+              "type": "string",
+              "maxLength": 40,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Exclude Terms",
+            "description": "Başlığında geçerse elenecek ifadeler (ör. \"5G\")"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "brand",
+          "model",
+          "storage_gb"
+        ],
+        "title": "OnboardingTarget"
       },
       "OverviewCounts": {
         "properties": {
@@ -4637,6 +6058,129 @@
         ],
         "title": "RunsResponse"
       },
+      "SellerAlertResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id"
+          },
+          "listing_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listing Id"
+          },
+          "product_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Key"
+          },
+          "alert_type": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Alert Type"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "title": "Severity"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Payload"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "dismissed",
+              "resolved"
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "listing_id",
+          "product_key",
+          "alert_type",
+          "severity",
+          "payload",
+          "status",
+          "created_at",
+          "resolved_at"
+        ],
+        "title": "SellerAlertResponse"
+      },
+      "SellerAlertUpdate": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "dismissed",
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "SellerAlertUpdate"
+      },
+      "SellerAlertsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SellerAlertResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "En yeni önce"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "SellerAlertsResponse"
+      },
       "SellerBandResponse": {
         "properties": {
           "strategy": {
@@ -4969,6 +6513,470 @@
           "cash_surplus_kurus"
         ],
         "title": "SellerEconomicsResponse"
+      },
+      "SellerListingCreate": {
+        "properties": {
+          "product_key": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Product Key"
+          },
+          "target_price_kurus": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Target Price Kurus",
+            "description": "TRY kuruş, KDV dahil"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32,
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "cost_inc_vat_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş, KDV dahil"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Inc Vat Kurus"
+          },
+          "commission_rate_override": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.5,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate Override",
+            "description": "Verilmezse platform varsayılanı kullanılır"
+          },
+          "commission_includes_vat": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Includes Vat"
+          },
+          "shipping_inc_vat_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0,
+                "description": "TRY kuruş, KDV dahil"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Inc Vat Kurus"
+          },
+          "service_fee_inc_vat_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0,
+                "description": "TRY kuruş, KDV dahil"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Fee Inc Vat Kurus"
+          },
+          "is_same_day_ship": {
+            "type": "boolean",
+            "title": "Is Same Day Ship",
+            "default": false
+          },
+          "return_risk_rate": {
+            "type": "number",
+            "maximum": 0.3,
+            "minimum": 0.0,
+            "title": "Return Risk Rate",
+            "default": 0.0
+          },
+          "min_net_margin": {
+            "type": "number",
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Min Net Margin",
+            "default": 0.0
+          },
+          "strategy_mode": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "balanced",
+              "margin"
+            ],
+            "title": "Strategy Mode",
+            "default": "balanced"
+          },
+          "is_refurbished": {
+            "type": "boolean",
+            "title": "Is Refurbished",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "product_key",
+          "target_price_kurus"
+        ],
+        "title": "SellerListingCreate",
+        "description": "Verilmeyen kargo, hizmet bedeli ve KDV seçimi platform tarifesinden dolar."
+      },
+      "SellerListingResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Version",
+            "description": "Değiştirme ve silmede `If-Match: \"<version>\"` olarak gönderilir"
+          },
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "target_price_kurus": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Target Price Kurus",
+            "description": "TRY kuruş, KDV dahil"
+          },
+          "cost_inc_vat_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş, KDV dahil"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Inc Vat Kurus"
+          },
+          "commission_rate_override": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.5,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate Override"
+          },
+          "commission_includes_vat": {
+            "type": "boolean",
+            "title": "Commission Includes Vat"
+          },
+          "shipping_inc_vat_kurus": {
+            "type": "integer",
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Shipping Inc Vat Kurus",
+            "description": "TRY kuruş, KDV dahil"
+          },
+          "service_fee_inc_vat_kurus": {
+            "type": "integer",
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Service Fee Inc Vat Kurus",
+            "description": "TRY kuruş, KDV dahil"
+          },
+          "is_same_day_ship": {
+            "type": "boolean",
+            "title": "Is Same Day Ship"
+          },
+          "return_risk_rate": {
+            "type": "number",
+            "maximum": 0.3,
+            "minimum": 0.0,
+            "title": "Return Risk Rate"
+          },
+          "min_net_margin": {
+            "type": "number",
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Min Net Margin"
+          },
+          "strategy_mode": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "balanced",
+              "margin"
+            ],
+            "title": "Strategy Mode"
+          },
+          "is_refurbished": {
+            "type": "boolean",
+            "title": "Is Refurbished"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "product",
+          "platform",
+          "target_price_kurus",
+          "cost_inc_vat_kurus",
+          "commission_rate_override",
+          "commission_includes_vat",
+          "shipping_inc_vat_kurus",
+          "service_fee_inc_vat_kurus",
+          "is_same_day_ship",
+          "return_risk_rate",
+          "min_net_margin",
+          "strategy_mode",
+          "is_refurbished",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SellerListingResponse"
+      },
+      "SellerListingUpdate": {
+        "properties": {
+          "target_price_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş, KDV dahil"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Price Kurus"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32,
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "cost_inc_vat_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0,
+                "description": "TRY kuruş, KDV dahil"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Inc Vat Kurus"
+          },
+          "commission_rate_override": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.5,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Rate Override"
+          },
+          "commission_includes_vat": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Includes Vat"
+          },
+          "shipping_inc_vat_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0,
+                "description": "TRY kuruş, KDV dahil"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Inc Vat Kurus"
+          },
+          "service_fee_inc_vat_kurus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0,
+                "description": "TRY kuruş, KDV dahil"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Fee Inc Vat Kurus"
+          },
+          "is_same_day_ship": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Same Day Ship"
+          },
+          "return_risk_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.3,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Risk Rate"
+          },
+          "min_net_margin": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.5,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Net Margin"
+          },
+          "strategy_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fast",
+                  "balanced",
+                  "margin"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strategy Mode"
+          },
+          "is_refurbished": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Refurbished"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SellerListingUpdate",
+        "description": "Yalnız gönderilen alanlar değişir; `null` yalnız boş olabilen alanı siler."
+      },
+      "SellerListingsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SellerListingResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Son değişen önce"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "SellerListingsResponse"
       },
       "SellerMarketSummaryResponse": {
         "properties": {
@@ -6201,6 +8209,14 @@
     {
       "name": "Satıcı",
       "description": "Satıcı karar destek: çift başabaş, üç bantlı fiyat önerisi, piyasa konumu ve gölge ön izleme risk sinyali. Salt okunurdur; fiyatlar TRY kuruş cinsinden tam sayıdır."
+    },
+    {
+      "name": "Satıcı Portföyü",
+      "description": "Satıcının kendi maliyet, hedef ve tarife kayıtları ile uyarıları. Yalnız yerel adresten ve satıcı veritabanı hesabıyla çalışır."
+    },
+    {
+      "name": "İşler",
+      "description": "Yeni telefon ekleme isteği ve iş kuyruğunun durumu. API işi yalnız kuyruğa yazar; pazaryerine istek atmaz."
     }
   ]
 }

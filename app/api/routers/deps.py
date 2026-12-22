@@ -5,11 +5,11 @@ from contextlib import contextmanager
 from datetime import datetime
 import logging
 import re
-from typing import Annotated
+from typing import Annotated, Any
 import uuid
 
 import psycopg
-from fastapi import Path, Query, Request
+from fastapi import Depends, Header, Path, Query, Request
 from starlette.responses import JSONResponse
 
 from app.api import database
@@ -112,6 +112,63 @@ SECURITY_HEADERS: dict[str, str] = {
 }
 
 
+LOCAL_HOSTNAMES = frozenset({"127.0.0.1", "localhost"})
+
+
+class APIProblem(Exception):
+    """Uçların bilerek döndürdüğü hata; `create_app` standart gövdeye çevirir."""
+
+    def __init__(self, status: int, code: str, message: str):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+def problem_responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
+    """OpenAPI'de uca özgü hata durumlarının ortak hata gövdesi."""
+    return {status: {"model": ErrorResponse} for status in statuses}
+
+
+def require_local_origin(request: Request) -> None:
+    """Yalnız yerel adresten açılan sayfanın isteğini kabul eder.
+
+    Tarayıcı, yerel adrese başka bir sitenin sayfasından da istek gönderebilir
+    (`Origin` farklı olur) veya o sitenin alan adı 127.0.0.1'e çevrilebilir
+    (`Host` farklı olur). Tarayıcı dışı yerel araçlar `Origin` göndermez.
+    """
+    host = request.headers.get("host", "").lower()
+    name, _, port = host.partition(":")
+    origin = request.headers.get("origin")
+    if (
+        name not in LOCAL_HOSTNAMES
+        or (port and not port.isdecimal())
+        or (origin is not None and origin.lower() != f"http://{host}")
+    ):
+        raise APIProblem(
+            403, "forbidden_origin", "İstek yalnız yerel adresten kabul edilir."
+        )
+
+
+def expected_version(
+    if_match: Annotated[
+        str | None,
+        Header(description='Kaydın bilinen sürümü, tırnak içinde (ör. `"3"`)'),
+    ] = None,
+) -> int:
+    if if_match is None:
+        raise APIProblem(
+            428, "precondition_required", "If-Match başlığında kayıt sürümü gerekli."
+        )
+    match = re.fullmatch(r'"([1-9][0-9]{0,9})"', if_match.strip())
+    if match is None:
+        raise APIProblem(422, "invalid_request", "İstek parametreleri geçersiz.")
+    return int(match[1])
+
+
+ExpectedVersion = Annotated[int, Depends(expected_version)]
+
+
 def _request_id(request: Request | None) -> str:
     if request is not None:
         existing = getattr(request.state, "request_id", None)
@@ -139,6 +196,19 @@ def ready_connection(request: Request) -> Iterator[psycopg.Connection]:
     """Havuzdan bağlantı alır, salt okunur rol/şema hazırlığını doğrular ve bırakır."""
     with request.app.state.pool.connection() as conn:
         database.validate_readiness(conn)
+        yield conn
+
+
+@contextmanager
+def seller_connection(request: Request) -> Iterator[psycopg.Connection]:
+    """Satıcı havuzundan yazabilen bağlantı; adres tanımlı değilse 503."""
+    pool = request.app.state.seller_pool
+    if pool is None:
+        raise database.UnavailableError(
+            "seller_store_disabled", "Satıcı kayıtları bu kurulumda kapalı."
+        )
+    with pool.connection() as conn:
+        database.validate_seller_readiness(conn)
         yield conn
 
 

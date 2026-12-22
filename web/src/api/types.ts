@@ -5,8 +5,17 @@
 
 import type { components, paths } from "./schema";
 
-type JsonGet200<P extends keyof paths> =
-  paths[P]["get"]["responses"][200]["content"]["application/json"];
+type JsonGet<T> = {
+  get: { responses: { 200: { content: { "application/json": T } } } };
+};
+
+/** 200 JSON döndüren GET yolları; yalnız yazma kabul eden yollar elenir. */
+type JsonGetPath = {
+  [P in keyof paths]: paths[P] extends JsonGet<unknown> ? P : never;
+}[keyof paths];
+
+type JsonGet200<P extends JsonGetPath> =
+  paths[P] extends JsonGet<infer T> ? T : never;
 
 export type LivenessResponse = JsonGet200<"/livez">;
 export type HealthResponse = JsonGet200<"/health">;

@@ -326,6 +326,166 @@ def test_api_client_settings(make_client):
     assert api_client.timeout == httpx.Timeout(15, connect=3, write=3, pool=3)
 
 
+# --- Satıcı ve iş yolları --------------------------------------------------------
+
+JOB = "3f0c7a52-1b1e-4d0c-9a55-0d5f1c2b3a4d"
+LOCAL = {"host": "127.0.0.1:8504", "origin": "http://127.0.0.1:8504"}
+WRITES = [
+    ("POST", "/api/v1/seller/listings"),
+    ("PATCH", "/api/v1/seller/listings/7"),
+    ("DELETE", "/api/v1/seller/listings/7"),
+    ("PATCH", "/api/v1/seller/alerts/3"),
+    ("POST", "/api/v1/seller/onboarding-jobs"),
+    ("POST", f"/api/v1/jobs/{JOB}/cancel"),
+]
+
+
+@pytest.mark.parametrize("method, path", WRITES)
+def test_allowed_write_is_forwarded_with_body_and_headers(make_client, method, path):
+    client, upstream = make_client()
+    response = client.request(
+        method,
+        path,
+        content=b'{"a":1}',
+        headers={
+            **LOCAL,
+            "content-type": "application/json",
+            "if-match": '"3"',
+            "idempotency-key": "anahtar-1",
+            "cookie": "oturum=gizli",
+            "authorization": "Bearer gizli",
+        },
+    )
+    assert response.status_code == 200
+    [sent] = upstream.requests
+    assert (sent.method, sent.url.path, sent.content) == (method, path, b'{"a":1}')
+    assert (sent.url.host, sent.url.port) == ("127.0.0.1", 8000)
+    assert sent.headers["host"] == "127.0.0.1:8000"
+    assert sent.headers["content-type"] == "application/json"
+    assert sent.headers["if-match"] == '"3"'
+    assert sent.headers["idempotency-key"] == "anahtar-1"
+    for name in ("cookie", "authorization", "origin"):
+        assert name not in sent.headers
+
+
+@pytest.mark.parametrize(
+    "method, path, allow",
+    [
+        ("PUT", "/api/v1/seller/listings", "GET, POST"),
+        ("DELETE", "/api/v1/seller/listings", "GET, POST"),
+        ("POST", "/api/v1/seller/listings/7", "GET, PATCH, DELETE"),
+        ("DELETE", "/api/v1/seller/alerts/3", "PATCH"),
+        ("GET", "/api/v1/seller/onboarding-jobs", "POST"),
+        ("POST", "/api/v1/jobs", "GET"),
+        ("DELETE", f"/api/v1/jobs/{JOB}", "GET"),
+        # Biçimi tutmayan kimlik yazma yolu sayılmaz.
+        ("PATCH", "/api/v1/seller/listings/0", "GET"),
+        ("PATCH", "/api/v1/seller/listings/abc", "GET"),
+        ("POST", "/api/v1/jobs/abc/cancel", "GET"),
+        ("OPTIONS", "/api/v1/seller/listings", "GET, POST"),
+    ],
+)
+def test_other_methods_never_reach_api(make_client, method, path, allow):
+    client, upstream = make_client()
+    response = client.request(method, path, headers=LOCAL)
+    assert response.status_code == 405
+    assert response.headers["allow"] == allow
+    assert upstream.requests == []
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"host": "evil.example", "origin": "http://evil.example"},
+        {"host": "127.0.0.1:8504", "origin": "http://evil.example"},
+        {"host": "127.0.0.1:8504", "origin": "https://127.0.0.1:8504"},
+        {"host": "127.0.0.1:8504", "origin": "http://127.0.0.1:9999"},
+        {"host": "127.0.0.1:8504", "origin": "null"},
+        {"host": "127.0.0.1.evil.example:8504"},
+    ],
+)
+def test_foreign_pages_cannot_use_seller_routes(make_client, headers):
+    client, upstream = make_client()
+    # API'nin aynı kayıt sayacağı farklı yazımlar da (007, büyük harf) denetlenir.
+    reads = (
+        "/api/v1/seller/listings",
+        "/api/v1/seller/listings/7",
+        "/api/v1/seller/listings/007",
+        "/api/v1/seller/alerts",
+        "/api/v1/jobs",
+        f"/api/v1/jobs/{JOB.upper()}",
+        f"/api/v1/jobs/{JOB.replace('-', '')}",
+    )
+    for method, path in [*WRITES, *(("GET", path) for path in reads)]:
+        response = client.request(method, path, headers=headers)
+        assert response.status_code == 403
+        assert response.json()["detail"]["code"] == "forbidden_origin"
+    assert upstream.requests == []
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"host": "localhost:8503", "origin": "http://localhost:8503"},
+        {"host": "127.0.0.1"},
+    ],
+)
+def test_local_page_and_local_tools_can_use_seller_routes(make_client, headers):
+    client, upstream = make_client()
+    assert client.get("/api/v1/jobs", headers=headers).status_code == 200
+    assert client.post(WRITES[0][1], headers=headers).status_code == 200
+    assert len(upstream.requests) == 2
+
+
+def test_large_body_and_long_header_are_rejected_before_api(make_client):
+    client, upstream = make_client()
+    path = "/api/v1/seller/listings"
+    limit = gateway.MAX_API_REQUEST_BYTES
+    large = client.post(path, content=b"x" * (limit + 1), headers=LOCAL)
+    assert large.status_code == 413
+    assert large.json()["detail"]["code"] == "payload_too_large"
+    long = client.post(path, headers={**LOCAL, "idempotency-key": "x" * 201})
+    assert long.status_code == 422
+    assert upstream.requests == []
+    assert client.post(path, content=b"x" * limit, headers=LOCAL).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "status, location, forwarded",
+    [
+        (201, "/api/v1/seller/listings/7", True),
+        (202, f"/api/v1/jobs/{JOB}", True),
+        (201, "http://evil.example/api/v1/x", False),
+        (201, "//evil.example/api/v1/x", False),
+        (200, "/api/v1/seller/listings/7", False),
+    ],
+)
+def test_only_own_relative_location_is_forwarded(
+    make_client, status, location, forwarded
+):
+    client, _ = make_client(
+        lambda request: json_reply(
+            request, status, headers={"location": location, "retry-after": "3"}
+        )
+    )
+    response = client.post(WRITES[0][1], headers=LOCAL)
+    assert response.status_code == status
+    assert response.headers.get("location") == (location if forwarded else None)
+    assert response.headers["retry-after"] == "3"
+
+
+def test_empty_delete_answer_passes_through(make_client):
+    client, _ = make_client(lambda request: httpx.Response(204))
+    response = client.delete("/api/v1/seller/listings/7", headers=LOCAL)
+    assert (response.status_code, response.content) == (204, b"")
+
+
+def test_read_requests_do_not_carry_write_headers(make_client):
+    client, upstream = make_client()
+    client.get("/api/v1/jobs", headers={**LOCAL, "if-match": '"1"'})
+    assert "if-match" not in upstream.requests[0].headers
+
+
 # --- Statik arayüz -------------------------------------------------------------
 
 

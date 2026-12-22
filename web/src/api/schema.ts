@@ -422,6 +422,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Portföydeki ürünler */
+        get: operations["list_listings_api_v1_seller_listings_get"];
+        put?: never;
+        /**
+         * Ürünü portföye ekle
+         * @description Katalogdaki bir telefonu maliyet ve hedef fiyatıyla kaydeder. Verilmeyen kargo ve hizmet bedeli platform tarifesinden doldurulur. Telefon zaten portföydeyse 409 döner.
+         */
+        post: operations["create_listing_api_v1_seller_listings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/listings/{listing_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tek portföy kaydı */
+        get: operations["read_listing_api_v1_seller_listings__listing_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Ürünü portföyden çıkar
+         * @description Kaydı gizler ve açık uyarılarını kapatır; telefon sonra yeniden eklenebilir. `If-Match` kuralı değiştirmedekiyle aynıdır.
+         */
+        delete: operations["delete_listing_api_v1_seller_listings__listing_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Portföy kaydını değiştir
+         * @description Yalnız gönderilen alanları değiştirir. `If-Match` başlığında kaydın `version` değeri istenir; kayıt bu arada değiştiyse 412 döner ve hiçbir şey yazılmaz.
+         */
+        patch: operations["update_listing_api_v1_seller_listings__listing_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/seller/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Satıcı uyarıları */
+        get: operations["list_alerts_api_v1_seller_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/alerts/{alert_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Uyarıyı kapat */
+        patch: operations["dismiss_alert_api_v1_seller_alerts__alert_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/seller/onboarding-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Yeni telefon ekleme işi başlat
+         * @description Telefonu arayıp ilk fiyatlarını toplayacak işi kuyruğa yazar ve hemen döner; ilerleme `Location` adresinden izlenir. Aynı `Idempotency-Key` 24 saat boyunca aynı işi döndürür. Telefonun aktif işi varsa yeni iş yerine o iş döner; telefon zaten katalogdaysa 409 verilir.
+         */
+        post: operations["create_onboarding_job_api_v1_seller_onboarding_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Son işler */
+        get: operations["list_jobs_api_v1_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** İşin durumu */
+        get: operations["read_job_api_v1_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * İşi iptal et
+         * @description Bekleyen iş hemen iptal olur. Çalışan işte `cancel_requested` true olur ve iş güvenli bir noktada durur. Bitmiş iş için 409 döner.
+         */
+        post: operations["cancel_job_api_v1_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -697,6 +851,59 @@ export interface components {
             /** Observations */
             observations: number;
         };
+        /** JobResponse */
+        JobResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Type
+             * @enum {string}
+             */
+            job_type: "onboard_product" | "refresh_product";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+            /**
+             * Stage
+             * @description Worker'ın bildirdiği adım
+             */
+            stage: string;
+            /** Progress Pct */
+            progress_pct: number;
+            /** Attempt */
+            attempt: number;
+            /** Max Attempts */
+            max_attempts: number;
+            /**
+             * Cancel Requested
+             * @description Çalışan işten durması istendi; iş güvenli bir noktada durur
+             */
+            cancel_requested: boolean;
+            /** @description Telefon ekleme işinin hedefi; diğer işlerde null */
+            target: components["schemas"]["OnboardingTarget"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at: string | null;
+            /** Completed At */
+            completed_at: string | null;
+        };
+        /** JobsResponse */
+        JobsResponse: {
+            /**
+             * Items
+             * @description En yeni önce
+             */
+            items: components["schemas"]["JobResponse"][];
+        };
         /** ListingResponse */
         ListingResponse: {
             /** Run Id */
@@ -890,6 +1097,37 @@ export interface components {
              * @description hampel_low: 5+ teklifte Hampel/MAD kuralı; ratio_low: 2–4 teklifte en düşük fiyat ikinciye veya 30 günlük dibe göre fazla düşük
              */
             outlier_reason: ("hampel_low" | "ratio_low") | null;
+        };
+        /** OnboardingAcceptedResponse */
+        OnboardingAcceptedResponse: {
+            job: components["schemas"]["JobResponse"];
+            /**
+             * Created
+             * @description false: aynı telefonun bekleyen veya çalışan işi döndü
+             */
+            created: boolean;
+        };
+        /** OnboardingTarget */
+        OnboardingTarget: {
+            /** Brand */
+            brand: string;
+            /** Model */
+            model: string;
+            /**
+             * Storage Gb
+             * @enum {integer}
+             */
+            storage_gb: 16 | 32 | 64 | 128 | 256 | 512 | 1024 | 2048;
+            /**
+             * Network
+             * @description Aynı adlı 4G/5G modelleri ayırmak için
+             */
+            network?: ("4G" | "5G") | null;
+            /**
+             * Exclude Terms
+             * @description Başlığında geçerse elenecek ifadeler (ör. "5G")
+             */
+            exclude_terms?: string[];
         };
         /** OverviewCounts */
         OverviewCounts: {
@@ -1340,6 +1578,54 @@ export interface components {
              */
             generated_at: string;
         };
+        /** SellerAlertResponse */
+        SellerAlertResponse: {
+            /** Id */
+            id: number;
+            /** Listing Id */
+            listing_id: number | null;
+            /** Product Key */
+            product_key: string | null;
+            /** Alert Type */
+            alert_type: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "warning" | "critical";
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "dismissed" | "resolved";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Resolved At */
+            resolved_at: string | null;
+        };
+        /** SellerAlertUpdate */
+        SellerAlertUpdate: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "dismissed";
+        };
+        /** SellerAlertsResponse */
+        SellerAlertsResponse: {
+            /**
+             * Items
+             * @description En yeni önce
+             */
+            items: components["schemas"]["SellerAlertResponse"][];
+        };
         /** SellerBandResponse */
         SellerBandResponse: {
             /**
@@ -1495,6 +1781,155 @@ export interface components {
              * @description Hakediş eksi KDV dahil maliyet; maliyet yoksa null
              */
             cash_surplus_kurus: number | null;
+        };
+        /**
+         * SellerListingCreate
+         * @description Verilmeyen kargo, hizmet bedeli ve KDV seçimi platform tarifesinden dolar.
+         */
+        SellerListingCreate: {
+            /** Product Key */
+            product_key: string;
+            /**
+             * Target Price Kurus
+             * @description TRY kuruş, KDV dahil
+             */
+            target_price_kurus: number;
+            /** Platform */
+            platform?: string | null;
+            /** Cost Inc Vat Kurus */
+            cost_inc_vat_kurus?: number | null;
+            /**
+             * Commission Rate Override
+             * @description Verilmezse platform varsayılanı kullanılır
+             */
+            commission_rate_override?: number | null;
+            /** Commission Includes Vat */
+            commission_includes_vat?: boolean | null;
+            /** Shipping Inc Vat Kurus */
+            shipping_inc_vat_kurus?: number | null;
+            /** Service Fee Inc Vat Kurus */
+            service_fee_inc_vat_kurus?: number | null;
+            /**
+             * Is Same Day Ship
+             * @default false
+             */
+            is_same_day_ship: boolean;
+            /**
+             * Return Risk Rate
+             * @default 0
+             */
+            return_risk_rate: number;
+            /**
+             * Min Net Margin
+             * @default 0
+             */
+            min_net_margin: number;
+            /**
+             * Strategy Mode
+             * @default balanced
+             * @enum {string}
+             */
+            strategy_mode: "fast" | "balanced" | "margin";
+            /**
+             * Is Refurbished
+             * @default false
+             */
+            is_refurbished: boolean;
+        };
+        /** SellerListingResponse */
+        SellerListingResponse: {
+            /** Id */
+            id: number;
+            /**
+             * Version
+             * @description Değiştirme ve silmede `If-Match: "<version>"` olarak gönderilir
+             */
+            version: number;
+            product: components["schemas"]["Product"];
+            /** Platform */
+            platform: string | null;
+            /**
+             * Target Price Kurus
+             * @description TRY kuruş, KDV dahil
+             */
+            target_price_kurus: number;
+            /** Cost Inc Vat Kurus */
+            cost_inc_vat_kurus: number | null;
+            /** Commission Rate Override */
+            commission_rate_override: number | null;
+            /** Commission Includes Vat */
+            commission_includes_vat: boolean;
+            /**
+             * Shipping Inc Vat Kurus
+             * @description TRY kuruş, KDV dahil
+             */
+            shipping_inc_vat_kurus: number;
+            /**
+             * Service Fee Inc Vat Kurus
+             * @description TRY kuruş, KDV dahil
+             */
+            service_fee_inc_vat_kurus: number;
+            /** Is Same Day Ship */
+            is_same_day_ship: boolean;
+            /** Return Risk Rate */
+            return_risk_rate: number;
+            /** Min Net Margin */
+            min_net_margin: number;
+            /**
+             * Strategy Mode
+             * @enum {string}
+             */
+            strategy_mode: "fast" | "balanced" | "margin";
+            /** Is Refurbished */
+            is_refurbished: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * SellerListingUpdate
+         * @description Yalnız gönderilen alanlar değişir; `null` yalnız boş olabilen alanı siler.
+         */
+        SellerListingUpdate: {
+            /** Target Price Kurus */
+            target_price_kurus?: number | null;
+            /** Platform */
+            platform?: string | null;
+            /** Cost Inc Vat Kurus */
+            cost_inc_vat_kurus?: number | null;
+            /** Commission Rate Override */
+            commission_rate_override?: number | null;
+            /** Commission Includes Vat */
+            commission_includes_vat?: boolean | null;
+            /** Shipping Inc Vat Kurus */
+            shipping_inc_vat_kurus?: number | null;
+            /** Service Fee Inc Vat Kurus */
+            service_fee_inc_vat_kurus?: number | null;
+            /** Is Same Day Ship */
+            is_same_day_ship?: boolean | null;
+            /** Return Risk Rate */
+            return_risk_rate?: number | null;
+            /** Min Net Margin */
+            min_net_margin?: number | null;
+            /** Strategy Mode */
+            strategy_mode?: ("fast" | "balanced" | "margin") | null;
+            /** Is Refurbished */
+            is_refurbished?: boolean | null;
+        };
+        /** SellerListingsResponse */
+        SellerListingsResponse: {
+            /**
+             * Items
+             * @description Son değişen önce
+             */
+            items: components["schemas"]["SellerListingResponse"][];
         };
         /** SellerMarketSummaryResponse */
         SellerMarketSummaryResponse: {
@@ -3331,6 +3766,939 @@ export interface operations {
             };
             /** @description Method Not Allowed */
             405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_listings_api_v1_seller_listings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingsResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_listing_api_v1_seller_listings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SellerListingCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_listing_api_v1_seller_listings__listing_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kayıt numarası */
+                listing_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_listing_api_v1_seller_listings__listing_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Kaydın bilinen sürümü, tırnak içinde (ör. `"3"`) */
+                "if-match"?: string | null;
+            };
+            path: {
+                /** @description Kayıt numarası */
+                listing_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_listing_api_v1_seller_listings__listing_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Kaydın bilinen sürümü, tırnak içinde (ör. `"3"`) */
+                "if-match"?: string | null;
+            };
+            path: {
+                /** @description Kayıt numarası */
+                listing_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SellerListingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_alerts_api_v1_seller_alerts_get: {
+        parameters: {
+            query?: {
+                /** @description Uyarı durumu */
+                status?: "open" | "dismissed" | "resolved";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerAlertsResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    dismiss_alert_api_v1_seller_alerts__alert_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kayıt numarası */
+                alert_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SellerAlertUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerAlertResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_onboarding_job_api_v1_seller_onboarding_jobs_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description İstemcinin her yeni istek için ürettiği tekil değer (ör. UUID) */
+                "idempotency-key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingTarget"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingAcceptedResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_jobs_api_v1_jobs_get: {
+        parameters: {
+            query?: {
+                /** @description İş durumu */
+                status?: ("queued" | "running" | "succeeded" | "failed" | "cancelled") | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobsResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_job_api_v1_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancel_job_api_v1_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Method Not Allowed */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

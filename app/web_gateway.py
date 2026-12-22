@@ -1,8 +1,9 @@
 """Web arayüzünü ve yerel API'yi tarayıcıya tek adresten sunan ağ geçidi.
 
 İzinli API yolları sabit yerel FastAPI adresine iletilir; diğer GET istekleri
-derlenmiş arayüzden (`web/dist`) karşılanır. Tarayıcı tek kaynakla konuştuğu
-için API'ye CORS izni gerekmez.
+derlenmiş arayüzden (`web/dist`) karşılanır. Yazma yalnız `PRIVATE_ROUTES`
+içindeki satıcı ve iş yollarında, yerel sayfadan gelen isteğe açıktır.
+Tarayıcı tek kaynakla konuştuğu için API'ye CORS izni gerekmez.
 
 Çalıştırma: `uvicorn app.web_gateway:create_gateway --factory`.
 """
@@ -35,7 +36,32 @@ API_EXACT_PATHS = frozenset({"/health", "/livez", "/openapi.json", "/docs", "/re
 # Yalnız harf, rakam, alt çizgi ve tire içeren bölümler: "..", ters bölü,
 # kodlanmış karakter ve boş bölüm (//) API'ye hiç ulaşmaz.
 API_PATH = re.compile(r"/api/v1(?:/[A-Za-z0-9_-]+)+")
+_RECORD_ID = r"[1-9][0-9]{0,18}"
+_JOB_ID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+# Satıcının maliyetini gösteren veya kayıt değiştiren yolların tamamı. Köken
+# denetimi tek tek adreslere değil bu alana bağlıdır: API "007"yi de 7 sayar.
+PRIVATE_AREA = re.compile(
+    r"/api/v1/(?:jobs|seller/(?:listings|alerts|onboarding-jobs))(?:/.*)?"
+)
+# Özel yolların izinli yöntemleri; listede olmayan API yolu yalnız GET kabul eder.
+PRIVATE_ROUTES = tuple(
+    (re.compile(pattern), methods)
+    for pattern, methods in (
+        (r"/api/v1/seller/listings", ("GET", "POST")),
+        (rf"/api/v1/seller/listings/{_RECORD_ID}", ("GET", "PATCH", "DELETE")),
+        (r"/api/v1/seller/alerts", ("GET",)),
+        (rf"/api/v1/seller/alerts/{_RECORD_ID}", ("PATCH",)),
+        (r"/api/v1/seller/onboarding-jobs", ("POST",)),
+        (r"/api/v1/jobs", ("GET",)),
+        (rf"/api/v1/jobs/{_JOB_ID}", ("GET",)),
+        (rf"/api/v1/jobs/{_JOB_ID}/cancel", ("POST",)),
+    )
+)
+LOCAL_HOSTNAMES = frozenset({"127.0.0.1", "localhost"})
+MAX_API_REQUEST_BYTES = 16 * 1024
+MAX_WRITE_HEADER_LENGTH = 200
 FORWARDED_REQUEST_HEADERS = ("accept", "if-none-match")
+FORWARDED_WRITE_HEADERS = ("content-type", "if-match", "idempotency-key")
 FORWARDED_RESPONSE_HEADERS = (
     "content-type",
     "etag",
@@ -45,6 +71,7 @@ FORWARDED_RESPONSE_HEADERS = (
     "x-frame-options",
     "referrer-policy",
     "allow",
+    "retry-after",
 )
 
 COMMON_HEADERS = {
@@ -87,8 +114,10 @@ CSP_TEMPLATE = (
 
 _MESSAGES = {
     "not_found": "İstenen API adresi bulunamadı.",
-    "method_not_allowed": "Bu API adresinde yalnız GET kullanılabilir.",
+    "method_not_allowed": "Bu API adresinde bu istek yöntemi kullanılamaz.",
     "invalid_request": "İstek parametreleri geçersiz.",
+    "forbidden_origin": "İstek yalnız yerel adresten kabul edilir.",
+    "payload_too_large": "İstek gövdesi izin verilen boyutu aşıyor.",
     "api_unavailable": "Yerel API'ye erişilemiyor.",
     "api_timeout": "Yerel API yanıtı zaman aşımına uğradı.",
     "redirect_rejected": "Yerel API yönlendirmesi kabul edilmedi.",
@@ -106,6 +135,39 @@ def _error(status: int, code: str, headers: dict[str, str] | None = None):
 
 def _is_api_path(path: str) -> bool:
     return path in API_EXACT_PATHS or path == "/api" or path.startswith("/api/")
+
+
+def _allowed_methods(path: str) -> tuple[str, ...]:
+    for pattern, methods in PRIVATE_ROUTES:
+        if pattern.fullmatch(path):
+            return methods
+    return ("GET",)
+
+
+def is_local_origin(host: str, origin: str | None) -> bool:
+    """İstek bu adresten açılmış sayfadan mı (veya tarayıcı dışı araçtan mı).
+
+    Başka bir sitenin sayfası farklı `Origin`, 127.0.0.1'e çevrilmiş yabancı
+    alan adı farklı `Host` gönderir. API aynı kuralı kendi içinde de uygular;
+    ancak ağ geçidi `Origin` başlığını iletmediği için denetim burada da gerekir.
+    """
+    host = host.lower()
+    name, _, port = host.partition(":")
+    return (
+        name in LOCAL_HOSTNAMES
+        and (not port or port.isdecimal())
+        and (origin is None or origin.lower() == f"http://{host}")
+    )
+
+
+async def _limited_body(request: Request) -> bytes | None:
+    """İstek gövdesi; sınırı aşarsa tamamı okunmadan None."""
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_API_REQUEST_BYTES:
+            return None
+    return bytes(body)
 
 
 def resolve_static(dist: Path, path: str) -> Path | None:
@@ -144,10 +206,15 @@ def content_security_policy(html: str) -> str:
 
 
 async def _forward(request: Request, path: str) -> Response:
-    if request.method != "GET":
-        return _error(405, "method_not_allowed", {"allow": "GET"})
+    methods = _allowed_methods(path)
+    if request.method not in methods:
+        return _error(405, "method_not_allowed", {"allow": ", ".join(methods)})
     if path not in API_EXACT_PATHS and not API_PATH.fullmatch(path):
         return _error(404, "not_found")
+    if PRIVATE_AREA.fullmatch(path) and not is_local_origin(
+        request.headers.get("host", ""), request.headers.get("origin")
+    ):
+        return _error(403, "forbidden_origin")
     query = request.scope.get("query_string", b"")
     if len(query) > MAX_QUERY_BYTES:
         return _error(422, "invalid_request")
@@ -158,6 +225,16 @@ async def _forward(request: Request, path: str) -> Response:
     }
     if len(headers.get("if-none-match", "")) > MAX_IF_NONE_MATCH_LENGTH:
         del headers["if-none-match"]
+    content = None
+    if request.method != "GET":
+        for name in FORWARDED_WRITE_HEADERS:
+            if (value := request.headers.get(name)) is not None:
+                if len(value) > MAX_WRITE_HEADER_LENGTH:
+                    return _error(422, "invalid_request")
+                headers[name] = value
+        content = await _limited_body(request)
+        if content is None:
+            return _error(413, "payload_too_large")
 
     client: httpx.AsyncClient = request.app.state.api_client
     try:
@@ -171,7 +248,8 @@ async def _forward(request: Request, path: str) -> Response:
 
     try:
         upstream = await client.send(
-            client.build_request("GET", url, headers=headers), stream=True
+            client.build_request(request.method, url, headers=headers, content=content),
+            stream=True,
         )
     except httpx.TimeoutException:
         return _upstream_failure(504, "api_timeout", path, "timeout")
@@ -197,6 +275,10 @@ async def _forward(request: Request, path: str) -> Response:
         for name in FORWARDED_RESPONSE_HEADERS
         if name in upstream.headers
     }
+    # Yeni kaydın adresi yalnız API'nin kendi göreli yolu ise iletilir.
+    location = upstream.headers.get("location", "")
+    if upstream.status_code in (201, 202) and API_PATH.fullmatch(location):
+        forwarded["location"] = location
     return Response(
         bytes(body),
         status_code=upstream.status_code,

@@ -181,6 +181,14 @@ def test_openapi_describes_routes_models_and_parameter_bounds(stub):
         "/api/v1/platforms",
         "/api/v1/seller/overview",
         "/api/v1/seller/products/{product_key}/pricing-advice",
+        "/api/v1/seller/listings",
+        "/api/v1/seller/listings/{listing_id}",
+        "/api/v1/seller/alerts",
+        "/api/v1/seller/alerts/{alert_id}",
+        "/api/v1/seller/onboarding-jobs",
+        "/api/v1/jobs",
+        "/api/v1/jobs/{job_id}",
+        "/api/v1/jobs/{job_id}/cancel",
     }
     assert "kuruş" in spec["info"]["description"]
     assert {tag["name"] for tag in spec["tags"]} == {
@@ -188,6 +196,8 @@ def test_openapi_describes_routes_models_and_parameter_bounds(stub):
         "Ürünler",
         "Tahmin",
         "Satıcı",
+        "Satıcı Portföyü",
+        "İşler",
     }
     product = spec["paths"]["/api/v1/products/{product_key}"]["get"]
     assert "405" in product["responses"]

@@ -42,7 +42,7 @@ flowchart TB
         DB -->|"Export → Prepare (şema + SHA-256)"| DDB[("Docker PostgreSQL 17")]
         SH -->|"Paket içinde salt okunur"| API["FastAPI (127.0.0.1:8000)"]
         DDB -->|"fiyat_takip_api (REPEATABLE READ READ ONLY)"| API
-        API -->|"Yalnız GET, izinli yollar (HTTPX, sabit hedef)"| GW["Web ağ geçidi · app/web_gateway.py"]
+        API -->|"İzinli yol ve yöntemler (HTTPX, sabit hedef)"| GW["Web ağ geçidi · app/web_gateway.py"]
         GW -->|"web/dist + CSP · Docker'da 127.0.0.1:8503"| UI["React web arayüzü (tarayıcı)"]
     end
 ```
@@ -64,10 +64,10 @@ otomatik testlerle (`tests/test_http.py`, `tests/test_api_client.py`,
 | Scraper | `app/scraper/` | `fetch(listing) -> PriceObservation`; ortak kimlik doğrulaması (`parsing.py`), TRY kuruş tam sayı, UTC zaman, Pydantic V2 strict | SQL, dosya yazma veya ML içermez; her site kendi modülündedir |
 | Keşif | `app/discovery/` | Hedeflerden aday toplama, kimlik kanıtıyla otomatik güvenli kabul, atomik `catalog.json` yazımı | Fiyat/stok turu yapmaz; mevcut pasif kaydı kendiliğinden açmaz |
 | Toplama | `app/collection/` | Katalogla scraper ve DB'yi bağlar; `data/scrape.lock` kilidi, tur sonu `network` tekrar denemesi, `runs.jsonl` özet kaydı | Aynı anda iki canlı süreç siteye çıkamaz |
-| Veritabanı | `app/database/` | Numaralı değişmez SQL migration'lar (`001..005`), `psycopg` 3 ham SQL, `CHECK` ve kısmi benzersizlik kısıtları, `read.py` / `ml_data.py` | ORM yoktur; uygulanmış migration dosyası tek bayt bile değiştirilmez |
+| Veritabanı | `app/database/` | Numaralı değişmez SQL migration'lar (`001..006`), `psycopg` 3 ham SQL, `CHECK` ve kısmi benzersizlik kısıtları, `read.py` / `ml_data.py` | ORM yoktur; uygulanmış migration dosyası tek bayt bile değiştirilmez |
 | Cimri geçmişi | `app/market_history/` | Bir defalık 1 yıllık Cimri geçmişi aktarımı (`market_history` tablosu) | Kendi fiyat serisiyle (`listing_checks`) birleştirilmez; düzenli çekim yoktur |
-| Salt okunur API | `app/api/` | FastAPI (`127.0.0.1:8000`), 1–4 bağlantılık havuz, `/livez`, `/health`, ürün/özet/geçmiş/tur/tahmin uçları, `X-Request-ID`, güvenlik başlıkları | Yalnız `fiyat_takip_api` (SELECT) rolü; her istekte rol + şema + `REPEATABLE READ READ ONLY` denetimi |
-| Web arayüzü | `web/`, `app/web_gateway.py` | React 19 + TypeScript uygulaması (Genel Bakış, telefon detayı, Karşılaştır, Sistem), ECharts grafikleri, UTF-8 BOM CSV indirme; ağ geçidi derlenmiş dosyaları CSP ile sunar ve API isteklerini iletir | Veritabanına bağlanmaz; ağ geçidi yalnız izinli yollara `GET` ile sabit `http://127.0.0.1:8000` hedefine gider, yönlendirme izlemez |
+| Yerel API | `app/api/` | FastAPI (`127.0.0.1:8000`), 1–4 bağlantılık havuz, `/livez`, `/health`, ürün/özet/geçmiş/tur/tahmin uçları, satıcı portföyü ve iş kuyruğu uçları, `X-Request-ID`, güvenlik başlıkları | Piyasa verisi yalnız `fiyat_takip_api` (SELECT) rolüyle, `REPEATABLE READ READ ONLY` okunur. Yazma yalnız `006` tablolarına, ayrı havuz ve `fiyat_takip_seller` rolüyle; her istekte rol + şema denetimi |
+| Web arayüzü | `web/`, `app/web_gateway.py` | React 19 + TypeScript uygulaması (Genel Bakış, telefon detayı, Karşılaştır, Sistem), ECharts grafikleri, UTF-8 BOM CSV indirme; ağ geçidi derlenmiş dosyaları CSP ile sunar ve API isteklerini iletir | Veritabanına bağlanmaz; ağ geçidi yalnız sabit `http://127.0.0.1:8000` hedefine gider, yönlendirme izlemez; yazma yalnız satıcı/iş yollarında ve yerel sayfadan (`Host`/`Origin`) kabul edilir |
 | Yedek ekran | `app/ui/` | Streamlit uygulaması (bu bilgisayarda 8501), Altair grafikleri | Docker'da çalıştırılmaz; `api_client.py` yalnız sabit `http://127.0.0.1:8000` hedefine gider |
 | ML & Gölge Mod | `app/ml/` | Veri görüntüsü (`snapshot`), `y_sabit`/`y_izlenen` etiketleme, ortak girdiler, ileri yürüyen bölme, dondurulmuş `R2 + Platt` gölge kaydı ve değerlendirme, SVG güvenilirlik grafiği | 5 Ocak 2027 kesin değerlendirmesine kadar model, özellik ve ML paketleri dondurulmuştur; gerçek olasılık gösterimi kapalıdır |
 | Docker Teslim | `app/delivery/`, `compose.yaml`, `Dockerfile`, `scripts/teslim.ps1` | Paket `Export` / `verify` / `Prepare` / `Start` / `Stop` / `Rollback`, ayrı DB ve parola yönetimi | Canlı `pgpass.conf` ve canlı DB'ye yazma yasağı sürer |

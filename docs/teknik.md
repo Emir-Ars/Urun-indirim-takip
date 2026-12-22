@@ -1502,6 +1502,45 @@ boşluk/tekrar/biçim hatası bağlantı alınmadan 422 verir; parametreler
 `history_days=30`, `cimri_days=90` (1–366) ve bütün ürünlerin
 `generated_at` değeri aynıdır.
 
+#### Satıcı portföyü ve iş uçları
+
+Bu uçlar `006` tablolarına ayrı havuzla, yalnız `fiyat_takip_seller` rolüyle
+(`SELLER_DATABASE_URL`) yazar; her istekte rolün izin sınırı ve şema
+doğrulanır. Adres tanımlı değilse (ör. Docker teslim kopyası) 503
+`seller_store_disabled` döner, diğer uçlar etkilenmez. Kod:
+`app/api/routers/portfolio.py`, `app/api/routers/jobs.py`,
+`app/database/seller_store.py`.
+
+| Yöntem ve adres | Davranış |
+|---|---|
+| `GET /api/v1/seller/listings`, `GET .../{id}` | Silinmemiş portföy kayıtları; tek kayıt |
+| `POST /api/v1/seller/listings` | 201 + `Location`. Verilmeyen kargo/hizmet bedeli platform tarifesinden dolar. Zaten portföydeyse 409 `listing_exists` |
+| `PATCH /api/v1/seller/listings/{id}` | Yalnız gönderilen alanlar değişir. `null` yalnız `platform`, `cost_inc_vat_kurus` ve `commission_rate_override` için geçerlidir |
+| `DELETE /api/v1/seller/listings/{id}` | 204; kayıt gizlenir (soft delete), açık uyarıları kapanır, telefon yeniden eklenebilir |
+| `GET /api/v1/seller/alerts` | `status` (`open` varsayılan) ve `limit`; uyarı üreten kod henüz yok |
+| `PATCH /api/v1/seller/alerts/{id}` | `{"status": "dismissed"}`; yinelenen kapatma zararsız |
+| `POST /api/v1/seller/onboarding-jobs` | 202 + `Location` + `Retry-After: 3`; işi yalnız kuyruğa yazar |
+| `GET /api/v1/jobs`, `GET /api/v1/jobs/{id}` | Son işler (`status`, `limit`) ve tek iş |
+| `POST /api/v1/jobs/{id}/cancel` | Bekleyen iş hemen iptal olur; çalışan işte `cancel_requested` true olur. Bitmiş iş 409 `job_finished` |
+
+- Sürüm: `PATCH`/`DELETE`, kaydın `version` değerini `If-Match: "<version>"`
+  olarak ister. Başlık yoksa 428 `precondition_required`, kayıt bu arada
+  değiştiyse 412 `version_conflict`; hiçbir şey yazılmaz. `GET` cevabındaki
+  zayıf `ETag` yalnız `304` içindir, `If-Match` değeri değildir.
+- Tarife, fiyat önerisiyle aynı kuralla doğrulanır; başabaşı hesaplanamayan
+  komisyon + marj toplamı 422 alır. Oranlar en çok 4 ondalık basamaktır.
+- `Idempotency-Key` (8–128 karakter; harf, rakam, `_`, `-`) zorunludur ve
+  24 saat geçerlidir: aynı anahtar aynı işi döndürür, farklı içerikle 409
+  `idempotency_key_reused` verir. Hata dönen istek anahtarı tüketmez.
+- Aynı marka + model + kapasitenin aktif işi varsa yeni iş açılmaz, o iş
+  `created: false` ile döner. Telefon katalogdaysa 409
+  `product_already_tracked`; önceki iş iptal ediliyorsa 409 `job_cancelling`.
+- `Host`/`Origin` kuralını [ağ geçidi](#api-iletimi) gibi API de uygular (403).
+- İşleri çalıştıracak worker Faz 3 Adım 3.3'tedir; o zamana kadar işler
+  `queued` kalır.
+
+#### Ürün özeti parametreleri ve ortak kurallar
+
 Özet ucunun parametreleri isteğe bağlıdır; hiçbiri verilmezse bütün etkin
 ürünler katalog (`product_id`) sırasıyla döner:
 
@@ -1820,16 +1859,25 @@ proje kökündeki `web/dist`'tir. Docker teslim kopyasında aynı ağ geçidi
   bölü, boş bölüm veya başka karakter içeren yol API'ye gitmez, 404
   `not_found` alır. `/api` altındaki başka her yol da 404'tür;
   `index.html`'e düşmez.
-- Yalnız `GET` iletilir; diğer yöntemler 405 `method_not_allowed`
-  (`Allow: GET`). 1024 bayttan uzun sorgu 422 `invalid_request`.
+- Yazma yalnız `PRIVATE_ROUTES` içindeki [satıcı portföyü ve iş](#satıcı-portföyü-ve-iş-uçları)
+  yollarında, o yolun yöntemleriyle iletilir; diğer her API yolu yalnız `GET`
+  kabul eder. İzinsiz yöntem 405 `method_not_allowed` alır (`Allow` izinli
+  yöntemleri yazar). 1024 bayttan uzun sorgu 422 `invalid_request`.
+- Bu özel yollarda (okuma dahil) `Host` `127.0.0.1`/`localhost`, varsa
+  `Origin` aynı adres olmalıdır; değilse 403 `forbidden_origin`. Böylece
+  başka bir sitenin sayfası portföyü okuyamaz ve kayıt değiştiremez.
+- Yazma isteğinden ayrıca `Content-Type`, `If-Match` ve `Idempotency-Key`
+  (en çok 200 karakter, aşarsa 422) iletilir. Gövde 16 KB'ı aşarsa 413
+  `payload_too_large`.
 - Hedef her zaman `http://127.0.0.1:8000`'dir; `Host` başlığı ve yol hedefi
   değiştiremez. HTTPX `trust_env=False`, `follow_redirects=False`, zaman
   aşımı 3 sn bağlantı / 15 sn okuma, en çok 8 bağlantı.
 - Sorgu dizesi değiştirilmeden gider. İstekten yalnız `Accept` ve
   `If-None-Match` (en çok 512 karakter) iletilir; çerez, yetki ve vekil
   başlıkları gitmez. Cevaptan yalnız `Content-Type`, `ETag`,
-  `Cache-Control`, `X-Request-ID`, güvenlik başlıkları ve `Allow`
-  döner. Böylece [ETag/304](#adresler-ve-cevaplar) ağ geçidinden de çalışır.
+  `Cache-Control`, `X-Request-ID`, güvenlik başlıkları, `Allow` ve
+  `Retry-After` döner; `Location` yalnız 201/202'de ve API'nin kendi göreli
+  yoluysa geçer. Böylece [ETag/304](#adresler-ve-cevaplar) ağ geçidinden de çalışır.
   `X-Request-ID` API'de üretilir; istemcinin gönderdiği değer iletilmez.
 - API cevabının durum kodu ve gövdesi aynen döner (404/422/503 dahil).
 

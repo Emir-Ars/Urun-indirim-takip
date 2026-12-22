@@ -247,6 +247,7 @@ Bu dosyanın kendi güncellemesi bir sonraki adımın commit'ine girer.
 | 21.12 | `5f7d051` | PR #11 ve Faz 2 canlı yerel web (`127.0.0.1:8504/satici`) kabulü kapanış belgeleri (`docs/gecmis.md`, `docs/teknik.md`, `proje_plani.md`) güncellendi; `doc_check` temiz, `test_docs.py` (`6 passed`) ve dört `main` CI işi (`50779568314`) geçti. | [50779568314](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/50779568314) |
 | 21.12 | `715c86c` | Faz 3 Adım 3.1: `006_seller_and_jobs.sql`, `fiyat_takip_seller` rolü ve teslim uyumu; canlı veritabanına `migrate` uygulandı. Üç CI işi geçti, Docker teslim kabulü `docker_check.py` içindeki `app` içe aktarması nedeniyle düştü (`84880f1` ile düzeltildi). | [50794358974](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/50794358974) |
 | 22.12 | `84880f1` | Adım 3.1 düzeltmesi: Docker kabul betiği `app` paketi olmadan çalışıyor, paketsiz açılış ve tablo listesi eşliği testle korunuyor; yerelde `3.353 passed, 1 skipped`, dört `main` CI işi geçti. | [50986227615](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/50986227615) |
+| 22.12 | `fafd87e` | Adım 3.1 kapanış belgeleri ve Adım 3.2'nin yerelde yapılma kararı; dört `main` CI işi geçti. | [51000060674](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/51000060674) |
 
 ## Eylül 2026 ayrıntıları
 
