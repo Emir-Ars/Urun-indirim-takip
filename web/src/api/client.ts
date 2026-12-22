@@ -1,6 +1,6 @@
 /**
- * Yerel, salt okunur FastAPI uclarına tek kaynaktan (same-origin) istek atan
- * merkezi HTTP istemcisi.
+ * Yerel FastAPI uçlarına tek kaynaktan (same-origin) istek atan merkezi HTTP
+ * istemcisi. Yazma yalnız satıcı portföyü, uyarı ve iş uçlarında kullanılır.
  *
  * Geliştirmede Vite server.proxy, Docker tesliminde Web Gateway istekleri
  * sabit 127.0.0.1:8000 API adresine iletir; tarayıcıya CORS açılmaz.
@@ -19,6 +19,21 @@ export type ApiErrorCode =
   | "read_access_denied"
   | "schema_not_ready"
   | "prediction_unavailable"
+  | "forbidden_origin"
+  | "seller_store_disabled"
+  | "seller_access_denied"
+  | "listing_not_found"
+  | "listing_exists"
+  | "version_conflict"
+  | "unknown_platform"
+  | "alert_not_found"
+  | "alert_closed"
+  | "job_not_found"
+  | "job_finished"
+  | "job_cancelling"
+  | "product_already_tracked"
+  | "idempotency_key_reused"
+  | "idempotency_in_progress"
   | "timeout"
   | "aborted"
   | "network_error"
@@ -29,12 +44,29 @@ export type ApiErrorCode =
 const KNOWN_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "404:product_not_found": "Telefon bulunamadı.",
   "404:not_found": "İstenen API adresi bulunamadı.",
-  "405:method_not_allowed": "Bu API adresinde yalnız GET kullanılabilir.",
+  "403:forbidden_origin": "İstek yalnız yerel adresten kabul edilir.",
+  "404:listing_not_found": "Portföy kaydı bulunamadı.",
+  "404:alert_not_found": "Uyarı bulunamadı.",
+  "404:job_not_found": "İş bulunamadı.",
+  "405:method_not_allowed": "Bu API adresinde bu işlem yapılamaz.",
+  "409:listing_exists": "Bu telefon zaten portföyünüzde.",
+  "409:alert_closed": "Uyarı zaten kapalı.",
+  "409:job_finished": "İş zaten bitmiş; iptal edilemez.",
+  "409:job_cancelling":
+    "Bu telefonun önceki işi iptal ediliyor; biraz sonra yeniden deneyin.",
+  "409:product_already_tracked": "Bu telefon zaten takip ediliyor.",
+  "409:idempotency_key_reused":
+    "İstek daha önce farklı bilgilerle gönderilmiş; formu yeniden açın.",
+  "409:idempotency_in_progress": "Aynı istek şu anda işleniyor.",
+  "412:version_conflict": "Kayıt bu arada değişti.",
+  "422:unknown_platform": "Platform tanınmıyor.",
   "422:invalid_request": "İstek parametreleri geçersiz.",
   "500:internal_error": "API cevabı hazırlanamadı.",
   "503:pool_unavailable": "Veritabanı bağlantısı şu anda alınamıyor.",
   "503:database_unavailable": "Veritabanı şu anda okunamıyor.",
   "503:read_access_denied": "API okuma hesabının izinleri uygun değil.",
+  "503:seller_store_disabled": "Satıcı kayıtları bu kurulumda kapalı.",
+  "503:seller_access_denied": "Satıcı hesabının izinleri uygun değil.",
   "503:schema_not_ready": "Veritabanı şeması API için hazır değil.",
   "503:prediction_unavailable": "Tahmin kaydı şu anda doğrulanamıyor.",
 };
@@ -68,6 +100,11 @@ export function isApiError(error: unknown): error is ApiError {
 export interface ApiFetchOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
+}
+
+export interface ApiSendOptions extends ApiFetchOptions {
+  body?: unknown;
+  headers?: Readonly<Record<string, string>>;
 }
 
 export interface RequestTrace {
@@ -136,10 +173,12 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
   });
 }
 
-export async function apiFetch<T>(
+/** İsteği gönderir; hata, yönlendirme ve zaman aşımını ApiError'a çevirir. */
+async function request(
   path: string,
-  options: ApiFetchOptions = {},
-): Promise<T> {
+  init: Pick<RequestInit, "method" | "headers" | "body">,
+  options: ApiFetchOptions,
+): Promise<Response> {
   assertSameOriginPath(path);
 
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -165,8 +204,7 @@ export async function apiFetch<T>(
   let response: Response;
   try {
     response = await fetch(path, {
-      method: "GET",
-      headers: { Accept: "application/json" },
+      ...init,
       // API yönlendirme yapmaz; olası 3xx açıkça reddedilir.
       // HTTP 304 koşullu önbellek tarayıcı tarafından şeffaf işlenir.
       redirect: "manual",
@@ -219,20 +257,64 @@ export async function apiFetch<T>(
     throw await parseErrorResponse(response);
   }
 
-  if (response.status !== 200) {
-    throw new ApiError("invalid_response", "Yerel API cevabı geçersiz.", {
-      status: response.status,
-      requestId,
-    });
-  }
+  return response;
+}
 
+function invalidResponse(response: Response, cause?: unknown): ApiError {
+  return new ApiError("invalid_response", "Yerel API cevabı geçersiz.", {
+    status: response.status,
+    requestId: readRequestId(response.headers),
+    cause,
+  });
+}
+
+async function readJson<T>(response: Response): Promise<T> {
   try {
     return (await response.json()) as T;
   } catch (error) {
-    throw new ApiError("invalid_response", "Yerel API cevabı geçersiz.", {
-      status: response.status,
-      requestId,
-      cause: error,
-    });
+    throw invalidResponse(response, error);
   }
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: ApiFetchOptions = {},
+): Promise<T> {
+  const response = await request(
+    path,
+    { method: "GET", headers: { Accept: "application/json" } },
+    options,
+  );
+  if (response.status !== 200) {
+    throw invalidResponse(response);
+  }
+  return readJson<T>(response);
+}
+
+/** Yazma isteği; gövdesiz 204 cevabında `undefined` döner. */
+export async function apiSend<T>(
+  method: "POST" | "PATCH" | "DELETE",
+  path: string,
+  { body, headers, ...options }: ApiSendOptions = {},
+): Promise<T> {
+  const response = await request(
+    path,
+    {
+      method,
+      headers: {
+        Accept: "application/json",
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    options,
+  );
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  if (![200, 201, 202].includes(response.status)) {
+    throw invalidResponse(response);
+  }
+  return readJson<T>(response);
 }

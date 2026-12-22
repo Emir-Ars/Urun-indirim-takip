@@ -1,15 +1,26 @@
 /**
- * Merkezi query key fabrikası ve salt okunur API uçları için TanStack Query
- * hook'ları.
+ * Merkezi query key fabrikası ve API uçları için TanStack Query hook'ları.
  */
 
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationResult,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 
 import type { ApiError } from "./client";
 import {
+  cancelJob,
+  createOnboardingJob,
+  createSellerListing,
+  deleteSellerListing,
+  dismissSellerAlert,
   getCompare,
   getDelivery,
   getHealth,
+  getJobs,
   getLivez,
   getMetrics,
   getOverview,
@@ -18,18 +29,26 @@ import {
   getProducts,
   getProductsSummary,
   getRuns,
+  getSellerAlerts,
+  getSellerListings,
   getSellerOverview,
   getSellerPricingAdvice,
   getShadowPreview,
   getStatus,
+  updateSellerListing,
 } from "./endpoints";
+import { AUTO_REFRESH_MS } from "./queryClient";
 import type {
   CompareQuery,
   CompareResponse,
   DeliveryResponse,
   HealthResponse,
+  JobResponse,
+  JobsResponse,
   LivenessResponse,
   MetricsResponse,
+  OnboardingAcceptedResponse,
+  OnboardingTarget,
   OverviewResponse,
   PredictionResponse,
   ProductDetailQuery,
@@ -38,6 +57,11 @@ import type {
   ProductsSummaryQuery,
   ProductSummaryResponse,
   RunsResponse,
+  SellerAlertResponse,
+  SellerAlertsResponse,
+  SellerListingResponse,
+  SellerListingsResponse,
+  SellerListingTerms,
   SellerOverviewResponse,
   SellerPricingAdviceQuery,
   SellerPricingAdviceResponse,
@@ -68,7 +92,13 @@ export const queryKeys = {
     productKey: string,
     query: SellerPricingAdviceQuery = {},
   ) => ["api", "seller", "pricing-advice", productKey, query] as const,
+  sellerListings: () => ["api", "seller", "listings"] as const,
+  sellerAlerts: () => ["api", "seller", "alerts"] as const,
+  jobs: () => ["api", "jobs"] as const,
 };
+
+/** Süren iş varken ilerleme bu aralıkla okunur (API'nin Retry-After değeri). */
+export const JOB_POLL_MS = 3_000;
 
 export interface QueryToggleOptions {
   enabled?: boolean;
@@ -260,5 +290,150 @@ export function useSellerPricingAdvice(
     placeholderData: (previousData, previousQuery) =>
       previousQuery?.queryKey[3] === productKey ? previousData : undefined,
     enabled: (options?.enabled ?? true) && productKey.length > 0,
+  });
+}
+
+export function useSellerListings(): UseQueryResult<
+  SellerListingsResponse,
+  ApiError
+> {
+  return useQuery<SellerListingsResponse, ApiError>({
+    queryKey: queryKeys.sellerListings(),
+    queryFn: ({ signal }) => getSellerListings({ signal }),
+    // Satıcı kayıtları kapalı kurulumda (ör. teslim kopyası) durum değişmez.
+    refetchInterval: (query) =>
+      query.state.error?.code === "seller_store_disabled"
+        ? false
+        : AUTO_REFRESH_MS,
+  });
+}
+
+export function useSellerAlerts(
+  options?: QueryToggleOptions,
+): UseQueryResult<SellerAlertsResponse, ApiError> {
+  return useQuery<SellerAlertsResponse, ApiError>({
+    queryKey: queryKeys.sellerAlerts(),
+    queryFn: ({ signal }) => getSellerAlerts({ signal }),
+    enabled: options?.enabled,
+  });
+}
+
+export function isActiveJob(job: JobResponse): boolean {
+  return job.status === "queued" || job.status === "running";
+}
+
+export function useJobs(
+  options?: QueryToggleOptions,
+): UseQueryResult<JobsResponse, ApiError> {
+  return useQuery<JobsResponse, ApiError>({
+    queryKey: queryKeys.jobs(),
+    queryFn: ({ signal }) => getJobs({ signal }),
+    refetchInterval: (query) =>
+      query.state.data?.items.some(isActiveJob) ? JOB_POLL_MS : AUTO_REFRESH_MS,
+    enabled: options?.enabled,
+  });
+}
+
+export interface SaveListingInput {
+  productKey: string;
+  terms: SellerListingTerms;
+  /** Değiştirilecek kayıt; yoksa yeni kayıt açılır. */
+  current: Pick<SellerListingResponse, "id" | "version"> | null;
+}
+
+export function useSaveListing(): UseMutationResult<
+  SellerListingResponse,
+  ApiError,
+  SaveListingInput
+> {
+  const queryClient = useQueryClient();
+  return useMutation<SellerListingResponse, ApiError, SaveListingInput>({
+    mutationFn: ({ productKey, terms, current }) =>
+      current
+        ? updateSellerListing(current.id, current.version, terms)
+        : createSellerListing({ product_key: productKey, ...terms }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData<SellerListingsResponse>(
+        queryKeys.sellerListings(),
+        (previous) => ({
+          items: [
+            saved,
+            ...(previous?.items ?? []).filter((item) => item.id !== saved.id),
+          ],
+        }),
+      );
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.sellerListings() }),
+  });
+}
+
+export function useDeleteListing(): UseMutationResult<
+  void,
+  ApiError,
+  Pick<SellerListingResponse, "id" | "version">
+> {
+  const queryClient = useQueryClient();
+  return useMutation<
+    void,
+    ApiError,
+    Pick<SellerListingResponse, "id" | "version">
+  >({
+    mutationFn: ({ id, version }) => deleteSellerListing(id, version),
+    // Silinen kaydın açık uyarıları da kapanır.
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.sellerListings() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.sellerAlerts() }),
+      ]),
+  });
+}
+
+export function useDismissAlert(): UseMutationResult<
+  SellerAlertResponse,
+  ApiError,
+  number
+> {
+  const queryClient = useQueryClient();
+  return useMutation<SellerAlertResponse, ApiError, number>({
+    mutationFn: dismissSellerAlert,
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.sellerAlerts() }),
+  });
+}
+
+export interface StartOnboardingInput {
+  target: OnboardingTarget;
+  idempotencyKey: string;
+}
+
+export function useStartOnboarding(): UseMutationResult<
+  OnboardingAcceptedResponse,
+  ApiError,
+  StartOnboardingInput
+> {
+  const queryClient = useQueryClient();
+  return useMutation<
+    OnboardingAcceptedResponse,
+    ApiError,
+    StartOnboardingInput
+  >({
+    mutationFn: ({ target, idempotencyKey }) =>
+      createOnboardingJob(target, idempotencyKey),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.jobs() }),
+  });
+}
+
+export function useCancelJob(): UseMutationResult<
+  JobResponse,
+  ApiError,
+  string
+> {
+  const queryClient = useQueryClient();
+  return useMutation<JobResponse, ApiError, string>({
+    mutationFn: cancelJob,
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.jobs() }),
   });
 }

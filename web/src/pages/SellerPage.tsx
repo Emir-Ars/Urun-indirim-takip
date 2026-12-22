@@ -1,8 +1,12 @@
-import { ArrowLeft } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { ArrowLeft, Plus } from "lucide-react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 
 import {
+  isActiveJob,
+  useJobs,
+  useSellerAlerts,
+  useSellerListings,
   useSellerOverview,
   useSellerPricingAdvice,
   type SellerPricingAdviceQuery,
@@ -11,7 +15,17 @@ import {
 import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
 import { ErrorNotice } from "../features/overview/ProductBadges";
+import { AddPhoneModal } from "../features/seller/AddPhoneModal";
 import { CompetitorStripChart } from "../features/seller/CompetitorStripChart";
+import {
+  draftFromTarget,
+  EMPTY_ONBOARDING_DRAFT,
+  type OnboardingDraft,
+} from "../features/seller/onboardingHelpers";
+import { OnboardingJobsSection } from "../features/seller/OnboardingJobsSection";
+import { draftFromListing } from "../features/seller/portfolioHelpers";
+import { PortfolioSaveBar } from "../features/seller/PortfolioSaveBar";
+import { PortfolioSection } from "../features/seller/PortfolioSection";
 import { PricingSimulatorForm } from "../features/seller/PricingSimulatorForm";
 import { RiskAndConfidenceCard } from "../features/seller/RiskAndConfidenceCard";
 import { SellerOverviewSection } from "../features/seller/SellerOverviewSection";
@@ -54,6 +68,17 @@ function AdviceSkeleton() {
 export function SellerPage() {
   const { productKey: routeKey = "" } = useParams();
   const overview = useSellerOverview();
+  const listings = useSellerListings();
+  const canWrite = listings.data != null;
+  const alerts = useSellerAlerts({ enabled: canWrite });
+  const jobs = useJobs({ enabled: canWrite });
+
+  const simulatorRef = useRef<HTMLElement | null>(null);
+  const [phoneDraft, setPhoneDraft] = useState<OnboardingDraft | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  // Artınca simülatör, kaydın güncel hâliyle yeniden açılır. Liste arka planda
+  // yenilenince açılmaz; yoksa yazılmakta olan değerler kaybolurdu.
+  const [reloadCount, setReloadCount] = useState(0);
 
   const defaultKey = useMemo(() => {
     const items = overview.data?.items ?? [];
@@ -95,6 +120,15 @@ export function SellerPage() {
     [selectedKey],
   );
 
+  const savedListing =
+    listings.data?.items.find(
+      (item) => item.product.product_key === selectedKey,
+    ) ?? null;
+  const overviewItems = overview.data?.items ?? [];
+  const knownBrands = Array.from(
+    new Set(overviewItems.map((item) => item.product.brand)),
+  ).sort((a, b) => a.localeCompare(b, "tr"));
+
   const selectedItem = overview.data?.items.find(
     (item) => item.product.product_key === selectedKey,
   );
@@ -113,15 +147,84 @@ export function SellerPage() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-4xl">
-          Satıcı Karar Paneli
-        </h1>
-        <p className="text-sm text-ink-muted">
-          Rakip fiyatları, kıtlık ve gölge düşüş sinyaliyle üç bantlı fiyat
-          önerisi; maliyet ve tarifeyle başabaş ve kâr simülasyonu.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-4xl">
+            Satıcı Karar Paneli
+          </h1>
+          <p className="text-sm text-ink-muted">
+            Rakip fiyatları, kıtlık ve gölge düşüş sinyaliyle üç bantlı fiyat
+            önerisi; maliyet ve tarifeyle başabaş ve kâr simülasyonu.
+          </p>
+        </div>
+        {canWrite ? (
+          <button
+            type="button"
+            onClick={() => {
+              setNotice(null);
+              setPhoneDraft(EMPTY_ONBOARDING_DRAFT);
+            }}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-lg bg-accent px-4 text-sm font-medium text-accent-ink transition-opacity hover:opacity-90"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Telefon Ekle</span>
+          </button>
+        ) : null}
       </div>
+
+      {notice && jobs.data?.items.some(isActiveJob) ? (
+        <p
+          role="status"
+          className="rounded-xl bg-accent-soft px-4 py-2 text-sm text-ink"
+        >
+          {notice}
+        </p>
+      ) : null}
+
+      {jobs.data ? (
+        <OnboardingJobsSection
+          jobs={jobs.data.items}
+          readAt={jobs.dataUpdatedAt}
+          onRetry={(target) => {
+            setNotice(null);
+            setPhoneDraft(draftFromTarget(target));
+          }}
+        />
+      ) : jobs.isError ? (
+        <ErrorNotice
+          title="Telefon ekleme işleri yüklenemedi"
+          error={jobs.error}
+          onRetry={() => {
+            void jobs.refetch();
+          }}
+        />
+      ) : null}
+
+      {listings.data ? (
+        <PortfolioSection
+          listings={listings.data.items}
+          alerts={alerts.data?.items ?? []}
+          overviewItems={overviewItems}
+          selectedKey={selectedKey || null}
+          onEdit={() =>
+            simulatorRef.current?.scrollIntoView({ behavior: "smooth" })
+          }
+          onDeleted={() => setReloadCount((count) => count + 1)}
+        />
+      ) : listings.error?.code === "seller_store_disabled" ? (
+        <p className="rounded-xl bg-surface-muted/60 px-4 py-2 text-sm text-ink-muted">
+          Portföy ve telefon ekleme bu kurulumda kapalı; fiyat önerileri ve
+          simülatör kullanılabilir.
+        </p>
+      ) : listings.isError ? (
+        <ErrorNotice
+          title="Portföy yüklenemedi"
+          error={listings.error}
+          onRetry={() => {
+            void listings.refetch();
+          }}
+        />
+      ) : null}
 
       {overview.isError ? (
         <ErrorNotice
@@ -171,8 +274,9 @@ export function SellerPage() {
         </Card>
       ) : (
         <section
+          ref={simulatorRef}
           aria-label="Seçili telefon fiyat simülasyonu"
-          className="space-y-6"
+          className="scroll-mt-20 space-y-6"
         >
           <div className="flex flex-wrap items-end justify-between gap-2 border-b border-border-subtle pb-3">
             <div className="space-y-1">
@@ -200,14 +304,49 @@ export function SellerPage() {
             ) : null}
           </div>
 
-          <PricingSimulatorForm
-            key={selectedKey}
-            productName={productName}
-            tariff={shownAdvice?.applied_tariff}
-            apiError={isInvalidRequest ? error : null}
-            isFetching={advice.isFetching}
-            onQueryChange={handleQueryChange}
-          />
+          {listings.isPending && listings.failureCount === 0 ? (
+            // Form kayıtlı değerlerle açılacağı için önce portföy okunur.
+            <Card className="h-64 animate-pulse bg-surface-muted/40">
+              <span className="sr-only">Simülatör yükleniyor</span>
+            </Card>
+          ) : (
+            <PricingSimulatorForm
+              key={`${selectedKey}:${canWrite}:${reloadCount}`}
+              productName={productName}
+              tariff={shownAdvice?.applied_tariff}
+              apiError={isInvalidRequest ? error : null}
+              isFetching={advice.isFetching}
+              onQueryChange={handleQueryChange}
+              initialDraft={
+                savedListing ? draftFromListing(savedListing) : undefined
+              }
+              renderFooter={
+                canWrite
+                  ? (query, hasErrors) => (
+                      <PortfolioSaveBar
+                        productKey={selectedKey}
+                        listing={savedListing}
+                        query={query}
+                        hasErrors={hasErrors}
+                        // Yalnız ekrandaki değerlerle hesaplanmış sonuç kaydedilir.
+                        advice={
+                          !advice.isError &&
+                          !advice.isPlaceholderData &&
+                          sameSellerQuery(query, activeQuery)
+                            ? advice.data
+                            : undefined
+                        }
+                        onReload={() => {
+                          void listings.refetch().then(() => {
+                            setReloadCount((count) => count + 1);
+                          });
+                        }}
+                      />
+                    )
+                  : undefined
+              }
+            />
+          )}
 
           {shownAdvice ? (
             <>
@@ -244,6 +383,22 @@ export function SellerPage() {
           ) : null}
         </section>
       )}
+
+      {phoneDraft ? (
+        <AddPhoneModal
+          initialDraft={phoneDraft}
+          brands={knownBrands}
+          onClose={() => setPhoneDraft(null)}
+          onAccepted={({ created }) => {
+            setPhoneDraft(null);
+            setNotice(
+              created
+                ? "Telefon arama sırasına alındı; ilerleme aşağıda görünür. Bu sayfayı kapatabilirsiniz."
+                : "Bu telefon için süren bir iş zaten vardı; o iş aşağıda gösteriliyor.",
+            );
+          }}
+        />
+      ) : null}
     </div>
   );
 }

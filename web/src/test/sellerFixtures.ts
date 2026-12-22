@@ -3,9 +3,11 @@
  */
 
 import type {
+  JobResponse,
   OfferWithOutlierResponse,
   SellerBandResponse,
   SellerEconomicsResponse,
+  SellerListingResponse,
   SellerOverviewResponse,
   SellerPricingAdviceResponse,
 } from "../api/types";
@@ -342,5 +344,56 @@ export function makeOverview(): SellerOverviewResponse {
     },
     generated_at: "2026-12-21T07:30:00Z",
     currency: "TRY",
+  };
+}
+
+export function makeListing(
+  overrides: Partial<SellerListingResponse> = {},
+): SellerListingResponse {
+  return {
+    id: 1,
+    version: 1,
+    product: SELLER_PRODUCT,
+    platform: null,
+    target_price_kurus: 5_100_000,
+    cost_inc_vat_kurus: null,
+    commission_rate_override: null,
+    commission_includes_vat: true,
+    shipping_inc_vat_kurus: 9834,
+    service_fee_inc_vat_kurus: 1200,
+    is_same_day_ship: false,
+    return_risk_rate: 0,
+    min_net_margin: 0,
+    strategy_mode: "balanced",
+    is_refurbished: false,
+    created_at: "2026-12-22T08:00:00Z",
+    updated_at: "2026-12-22T08:00:00Z",
+    ...overrides,
+  };
+}
+
+export function makeJob(overrides: Partial<JobResponse> = {}): JobResponse {
+  return {
+    id: "0f8fad5b-d9cb-469f-a165-70867728950e",
+    job_type: "onboard_product",
+    status: "queued",
+    stage: "queued",
+    progress_pct: 0,
+    attempt: 0,
+    max_attempts: 3,
+    cancel_requested: false,
+    target: {
+      brand: "Oppo",
+      model: "Reno 12",
+      storage_gb: 256,
+      network: null,
+      exclude_terms: [],
+    },
+    result: null,
+    error: null,
+    created_at: "2026-12-22T09:59:50Z",
+    started_at: null,
+    completed_at: null,
+    ...overrides,
   };
 }

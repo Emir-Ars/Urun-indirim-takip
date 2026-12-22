@@ -34,6 +34,13 @@ export interface PricingSimulatorFormProps {
   apiError: ApiError | null;
   isFetching: boolean;
   onQueryChange: (query: SellerPricingAdviceQuery) => void;
+  /** Kayıtlı portföy değerleri; verilmezse form boş açılır. */
+  initialDraft?: SimulatorDraft;
+  /** Formun altındaki kaydetme alanı; geçerli sorguyla çizilir. */
+  renderFooter?: (
+    query: SellerPricingAdviceQuery,
+    hasErrors: boolean,
+  ) => ReactNode;
 }
 
 function kurusPlaceholder(kurus: number | undefined): string {
@@ -131,8 +138,10 @@ export function PricingSimulatorForm({
   apiError,
   isFetching,
   onQueryChange,
+  initialDraft = EMPTY_SIMULATOR_DRAFT,
+  renderFooter,
 }: PricingSimulatorFormProps) {
-  const [draft, setDraft] = useState<SimulatorDraft>(EMPTY_SIMULATOR_DRAFT);
+  const [draft, setDraft] = useState<SimulatorDraft>(initialDraft);
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const { query, errors } = useMemo(() => buildSimulatorQuery(draft), [draft]);
@@ -157,9 +166,10 @@ export function PricingSimulatorForm({
   }
 
   function handleReset() {
-    setDraft(EMPTY_SIMULATOR_DRAFT);
+    // Portföydeki telefonda kayıtlı değerlere, diğerlerinde boş forma döner.
+    setDraft(initialDraft);
     setAdvancedOpen(false);
-    onQueryChange({});
+    onQueryChange(buildSimulatorQuery(initialDraft).query);
   }
 
   const isInvalidRequest =
@@ -189,7 +199,11 @@ export function PricingSimulatorForm({
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-surface-muted"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Varsayılana Sıfırla</span>
+          <span>
+            {initialDraft === EMPTY_SIMULATOR_DRAFT
+              ? "Varsayılana Sıfırla"
+              : "Kayıtlı Değerlere Dön"}
+          </span>
         </button>
       </div>
 
@@ -363,6 +377,8 @@ export function PricingSimulatorForm({
           </div>
         </div>
       ) : null}
+
+      {renderFooter?.(query, hasErrors)}
     </Card>
   );
 }

@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import time
 from uuid import uuid4
@@ -1075,6 +1076,33 @@ def test_once_runs_one_job_and_reports_it(cli, capsys):
     assert worker_cli.main(["--once"]) == 0
     assert worker_cli.main(["--once"]) == 2
     assert "target_inactive" in capsys.readouterr().out
+
+
+def test_supervised_worker_stops_when_its_window_closes(site, seller_db, tmp_path):
+    env = {**os.environ, "SELLER_DATABASE_URL": os.environ["TEST_SELLER_DATABASE_URL"]}
+    log = tmp_path / "logs" / "worker.log"
+
+    def wait_for(text):
+        deadline = time.monotonic() + 30
+        while not log.is_file() or text not in log.read_text("utf-8"):
+            assert time.monotonic() < deadline, f"günlükte yok: {text}"
+            time.sleep(0.1)
+
+    command = [sys.executable, "-m", "app.worker", "--supervised"]
+    with subprocess.Popen(command, stdin=subprocess.PIPE, env=env) as child:
+        try:
+            wait_for("kuyruk izleniyor")
+            # Aynı veritabanında ikinci süreç, okuma iş parçacığı açıkken çıkar.
+            second = subprocess.Popen(command, stdin=subprocess.PIPE, env=env)
+            with second:
+                assert second.wait(30) == 3
+            child.stdin.close()
+            assert child.wait(30) == 130
+        finally:
+            child.kill()
+    text = log.read_text("utf-8")
+    assert "Başka bir worker zaten çalışıyor" in text
+    assert "Worker durduruldu" in text
 
 
 def test_second_worker_and_blocked_schedule_exit_with_3(cli, monkeypatch, capsys):

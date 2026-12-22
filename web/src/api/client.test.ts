@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ApiError,
   apiFetch,
+  apiSend,
   getLastRequestTrace,
   isApiError,
   resetLastRequestTrace,
@@ -40,6 +41,56 @@ afterEach(() => {
   resetLastRequestTrace();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe("apiSend", () => {
+  it("gövdeyi JSON, koşul başlığını olduğu gibi gönderir; 201 ve 204'ü kabul eder", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({ id: 1 }, { status: 201 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      apiSend("POST", "/api/v1/x", { body: { a: 1 } }),
+    ).resolves.toEqual({ id: 1 });
+    await expect(
+      apiSend("DELETE", "/api/v1/x/1", { headers: { "If-Match": '"2"' } }),
+    ).resolves.toBeUndefined();
+
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      method: "POST",
+      redirect: "manual",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: '{"a":1}',
+    });
+    expect(fetchMock.mock.calls[1]?.[1]?.headers).toEqual({
+      Accept: "application/json",
+      "If-Match": '"2"',
+    });
+  });
+
+  it("bilinen hata kodunu kendi metniyle verir, sunucu metnini göstermez", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(
+            { detail: { code: "version_conflict", message: "gizli" } },
+            { status: 412 },
+          ),
+        ),
+    );
+    await expect(apiSend("PATCH", "/api/v1/x/1")).rejects.toMatchObject({
+      code: "version_conflict",
+      status: 412,
+      message: "Kayıt bu arada değişti.",
+    });
+  });
 });
 
 describe("apiFetch", () => {

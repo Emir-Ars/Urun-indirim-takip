@@ -21,7 +21,8 @@ export function shouldRetryApiError(
       error.code === "aborted" ||
       error.code === "invalid_request" ||
       error.code === "redirect_rejected" ||
-      error.code === "prediction_unavailable"
+      error.code === "prediction_unavailable" ||
+      error.code === "seller_store_disabled"
     ) {
       return false;
     }

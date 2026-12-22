@@ -36,6 +36,10 @@ export type SellerOverviewResponse = JsonGet200<"/api/v1/seller/overview">;
 export type SellerPricingAdviceResponse =
   JsonGet200<"/api/v1/seller/products/{product_key}/pricing-advice">;
 
+export type SellerListingsResponse = JsonGet200<"/api/v1/seller/listings">;
+export type SellerAlertsResponse = JsonGet200<"/api/v1/seller/alerts">;
+export type JobsResponse = JsonGet200<"/api/v1/jobs">;
+
 export type ProductsSummaryQuery = NonNullable<
   paths["/api/v1/products/summary"]["get"]["parameters"]["query"]
 >;
@@ -100,5 +104,16 @@ export type SellerTariffResponse =
   components["schemas"]["SellerTariffResponse"];
 export type SellerWarningResponse =
   components["schemas"]["SellerWarningResponse"];
+export type SellerListingCreate = components["schemas"]["SellerListingCreate"];
+/** Kaydın telefonu dışındaki alanları; ekleme ve değiştirmede aynıdır. */
+export type SellerListingTerms = Omit<SellerListingCreate, "product_key">;
+export type SellerListingUpdate = components["schemas"]["SellerListingUpdate"];
+export type SellerListingResponse =
+  components["schemas"]["SellerListingResponse"];
+export type SellerAlertResponse = components["schemas"]["SellerAlertResponse"];
+export type OnboardingTarget = components["schemas"]["OnboardingTarget"];
+export type OnboardingAcceptedResponse =
+  components["schemas"]["OnboardingAcceptedResponse"];
+export type JobResponse = components["schemas"]["JobResponse"];
 export type OfferWithOutlierResponse =
   components["schemas"]["OfferWithOutlierResponse"];

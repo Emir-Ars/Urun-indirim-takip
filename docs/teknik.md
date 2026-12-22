@@ -153,8 +153,8 @@ iletilir, API'de CORS yoktur), `npm run typecheck`, `npm run lint`
 ### Kurulum ve zamanlayıcı: `scripts/`
 
 `*_kur.ps1` görevleri kurar (`-Kaldir` siler), `api_okuma_rolu.sql`
-SELECT rolünü, `satici_rolu.sql` satıcı/iş kuyruğu rolünü hazırlar. `yerel_web.ps1` canlı veritabanıyla yerel API (`8000`) ve
-web ağ geçidini (`8504`) tek komutla açar (`-KisayolOlustur` masaüstü kısayolu ekler).
+SELECT rolünü, `satici_rolu.sql` satıcı/iş kuyruğu rolünü hazırlar. `yerel_web.ps1` canlı veritabanıyla yerel API'yi (`8000`),
+web ağ geçidini (`8504`) ve worker'ı tek komutla açar (`-KisayolOlustur` masaüstü kısayolu ekler).
 `teslim.ps1` [Docker paket ve servis girişidir](docker_teknik.md#docker-tek-komutla-kullanım).
 
 ### Testler ve CI
@@ -1760,8 +1760,12 @@ Başlatma (sitelere istek atar, kullanıcı çalıştırır):
 gerekir; ikisi aynı veritabanını göstermezse worker başlamaz. `--once` çıkış
 kodları: 0 iş başarılı ya da kuyruk boş; 2 iş başarısız, ertelendi veya iptal
 edildi; 1 başlatılamadı ya da veritabanı hatası; 3 başka worker çalışıyor veya
-zamanlanmış iş bekleniyor; 130 Ctrl+C. Yerel web betiği worker'ı henüz açmaz
-(Adım 3.4).
+zamanlanmış iş bekleniyor; 130 Ctrl+C.
+
+Günlük kullanımda worker'ı [yerel web betiği](#başlatma) `--supervised` ile açar:
+çıktı `LOG_DIR/worker.log` dosyasına eklenir, standart girdi kapanınca worker
+Ctrl+C almış gibi durur (süren iş kuyruğa döner, çıkış 130). Betik penceresi
+`Enter` ile de `X` ile de kapansa bu girdi kapanır.
 
 ### Telefon ekleme adımları
 
@@ -1961,6 +1965,13 @@ açmadan başlatmak için `-NoOpen` eklenebilir):
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\yerel_web.ps1
 ```
 
+Betik, site hazır olunca [worker'ı](#kuyruk-işleri-worker-süreci) da başlatır.
+Worker yalnız kuyrukta iş varken pazaryerlerine istek atar. Açılamazsa (ör.
+`SELLER_DATABASE_URL` yok) betik bunu yazar ve site onsuz çalışır; başka bir
+worker açıksa ona dokunulmaz. Site zaten açıksa betik yalnız eksik worker'ı
+başlatır. `Enter` ile kapatınca API ve ağ geçidi hemen, worker işini kuyruğa
+döndürünce durur; 45 saniyede durmazsa zorla kapatılır.
+
 Adres `http://127.0.0.1:8504`'tür (8501 Streamlit, 8502 önizleme, 8503
 Docker teslimi). Derlenmiş klasör `WEB_DIST_DIR` ile seçilir; varsayılanı
 proje kökündeki `web/dist`'tir. Docker teslim kopyasında aynı ağ geçidi
@@ -2030,6 +2041,32 @@ genel "Yerel API isteği tamamlanamadı." mesajını gösterir.
 - `/_web/health` `index.html` varsa `200 ok`, yoksa 503 döner; `index.html`
   yoksa arayüz sayfaları da 503'tür, API iletimi sürer. `/_web/` altındaki
   diğer yollar 404'tür.
+
+### Satıcı sayfasında portföy ve telefon ekleme
+
+`/satici` sayfası [satıcı portföyü ve iş uçlarını](#satıcı-portföyü-ve-iş-uçları)
+kullanır. Kod: `web/src/features/seller/`.
+
+- **Portföyüm** maliyeti, hedef fiyatı, en ucuz temiz rakibi ve kayıtlı
+  stratejinin güncel önerisini gösterir. Tablodaki öneri varsayılan tarifeyle
+  hesaplanır; satıcının kendi maliyetiyle hesap "Düzenle" ile simülatörde görülür.
+- **Portföye Kaydet** yalnız ekrandaki değerlerle hesaplanmış sonuç geldikten
+  sonra açılır. Boş kargo, hizmet bedeli ve KDV seçimi uygulanan tarifeden, boş
+  hedef fiyat seçilen stratejinin önerisinden kaydedilir; tutar düğmenin altında
+  yazar.
+- Form, açıldığı kaydın sürümünü `If-Match` ile gönderir. Kayıt başka sekmede
+  değiştiyse üzerine yazılmaz, "Güncel Kaydı Yükle" sunulur; arka plandaki
+  yenileme yazılmakta olan değerleri silmez.
+- **Telefon Ekle** sunucunun ad kurallarını göndermeden önce uygular. Aynı
+  bilgilerle yinelenen gönderim aynı `Idempotency-Key` değerini taşır; bilgi
+  değişince yeni anahtar üretilir.
+- **İşler** süren iş varken 3 sn'de, yoksa 30 sn'de bir okunur. Süren işlerin
+  tamamı ve son 24 saatte bitenlerin en yeni üçü görünür. Kayıt ve fiyat okuma
+  aşamasında iptal sunulmaz. Bir dakikadır alınmayan iş varsa worker'ın kapalı
+  olabileceği yazılır. İş başarıyla bitince telefon listeleri yenilenir.
+- Uyarı üreten kod henüz olmadığından açık uyarı listesi boş kalır ve gizlidir.
+- Satıcı kayıtları kapalı kurulumda (503 `seller_store_disabled`, ör. Docker
+  teslim kopyası) bu bölümler yerine tek satır bilgi görünür; simülatör çalışır.
 
 **Sınır:** FastAPI'nin `/docs` ve `/redoc` sayfaları Swagger UI ve ReDoc
 dosyalarını internetteki CDN'den yükler; internetsiz ortamda boş görünür.
@@ -2365,10 +2402,11 @@ Tarihli saha ve kabul incelemeleri
   kapsamı kaynak bilgisayardır.
   İkinci fiziksel Windows bilgisayarında kurulum ve host interneti
   kapalı kullanım teslim sınırıdır. [Proje planı](../proje_plani.md#6-bilinen-sınırlar-özet)
-- **Worker zorla kapanırsa.** Pencere `X` ile kapatılır veya süreç öldürülürse
-  okunan tur `running` kalabilir; sonraki tur onu kapatana kadar gölge
-  görüntüsü alınmaz. Süren arama da worker'sız devam edip kilidi tutabilir.
-  Worker `Ctrl+C` ile durdurulur.
+- **Worker zorla kapanırsa.** Elle açılan worker'ın penceresi `X` ile kapatılır
+  veya süreç öldürülürse okunan tur `running` kalabilir; sonraki tur onu
+  kapatana kadar gölge görüntüsü alınmaz. Süren arama da worker'sız devam edip
+  kilidi tutabilir. Elle açılan worker `Ctrl+C` ile durdurulur; yerel web
+  betiğinin açtığı worker pencere `X` ile kapansa da temiz durur.
 - **İş sürerken uyku.** Bilgisayar tur saatini uykuda geçirip iş ortasında
   uyanırsa worker komutu hemen durdurur; yine de kilit birkaç saniye (yanıt
   vermeyen sayfada ~20 sn) dolu kalır. Kaçan tur tam o anda başlarsa yapılmaz.

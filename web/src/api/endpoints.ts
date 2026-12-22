@@ -1,15 +1,19 @@
 /**
- * OpenAPI sözleşmesindeki salt okunur GET uçları için tip güvenli fonksiyonlar.
+ * OpenAPI sözleşmesindeki uçlar için tip güvenli fonksiyonlar.
  */
 
-import { ApiError, apiFetch, type ApiFetchOptions } from "./client";
+import { ApiError, apiFetch, apiSend, type ApiFetchOptions } from "./client";
 import type {
   CompareQuery,
   CompareResponse,
   DeliveryResponse,
   HealthResponse,
+  JobResponse,
+  JobsResponse,
   LivenessResponse,
   MetricsResponse,
+  OnboardingAcceptedResponse,
+  OnboardingTarget,
   OverviewResponse,
   PredictionResponse,
   ProductDetailQuery,
@@ -18,6 +22,12 @@ import type {
   ProductsSummaryQuery,
   ProductSummaryResponse,
   RunsResponse,
+  SellerAlertResponse,
+  SellerAlertsResponse,
+  SellerListingCreate,
+  SellerListingResponse,
+  SellerListingsResponse,
+  SellerListingUpdate,
   SellerOverviewResponse,
   SellerPricingAdviceQuery,
   SellerPricingAdviceResponse,
@@ -242,4 +252,75 @@ export async function getSellerPricingAdvice(
     ],
   );
   return apiFetch<SellerPricingAdviceResponse>(url, options);
+}
+
+export function getSellerListings(
+  options?: ApiFetchOptions,
+): Promise<SellerListingsResponse> {
+  return apiFetch<SellerListingsResponse>("/api/v1/seller/listings", options);
+}
+
+export function createSellerListing(
+  body: SellerListingCreate,
+): Promise<SellerListingResponse> {
+  return apiSend<SellerListingResponse>("POST", "/api/v1/seller/listings", {
+    body,
+  });
+}
+
+/** `version` bilinen son sürümdür; kayıt bu arada değiştiyse 412 döner. */
+export function updateSellerListing(
+  id: number,
+  version: number,
+  body: SellerListingUpdate,
+): Promise<SellerListingResponse> {
+  return apiSend<SellerListingResponse>(
+    "PATCH",
+    `/api/v1/seller/listings/${id}`,
+    { body, headers: { "If-Match": `"${version}"` } },
+  );
+}
+
+export function deleteSellerListing(
+  id: number,
+  version: number,
+): Promise<void> {
+  return apiSend<void>("DELETE", `/api/v1/seller/listings/${id}`, {
+    headers: { "If-Match": `"${version}"` },
+  });
+}
+
+export function getSellerAlerts(
+  options?: ApiFetchOptions,
+): Promise<SellerAlertsResponse> {
+  return apiFetch<SellerAlertsResponse>("/api/v1/seller/alerts", options);
+}
+
+export function dismissSellerAlert(id: number): Promise<SellerAlertResponse> {
+  return apiSend<SellerAlertResponse>("PATCH", `/api/v1/seller/alerts/${id}`, {
+    body: { status: "dismissed" },
+  });
+}
+
+export function getJobs(options?: ApiFetchOptions): Promise<JobsResponse> {
+  return apiFetch<JobsResponse>("/api/v1/jobs", options);
+}
+
+/** Aynı `idempotencyKey` ile yinelenen istek ikinci iş açmaz. */
+export function createOnboardingJob(
+  body: OnboardingTarget,
+  idempotencyKey: string,
+): Promise<OnboardingAcceptedResponse> {
+  return apiSend<OnboardingAcceptedResponse>(
+    "POST",
+    "/api/v1/seller/onboarding-jobs",
+    { body, headers: { "Idempotency-Key": idempotencyKey } },
+  );
+}
+
+export function cancelJob(id: string): Promise<JobResponse> {
+  return apiSend<JobResponse>(
+    "POST",
+    `/api/v1/jobs/${encodeURIComponent(id)}/cancel`,
+  );
 }

@@ -115,9 +115,7 @@ export function AppShell() {
 
       <footer className="border-t border-border-subtle bg-surface-elevated/60">
         <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <span>
-            Telefon Fiyat Takibi · Salt okunur fiyat analitiği arayüzü
-          </span>
+          <span>Telefon Fiyat Takibi · Fiyat analitiği arayüzü</span>
           <span className="tabular-nums">
             Fiyatlar TRY kuruş hassasiyetindedir · Zaman dilimi: Europe/Istanbul
           </span>

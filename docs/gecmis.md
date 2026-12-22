@@ -249,6 +249,7 @@ Bu dosyanın kendi güncellemesi bir sonraki adımın commit'ine girer.
 | 22.12 | `84880f1` | Adım 3.1 düzeltmesi: Docker kabul betiği `app` paketi olmadan çalışıyor, paketsiz açılış ve tablo listesi eşliği testle korunuyor; yerelde `3.353 passed, 1 skipped`, dört `main` CI işi geçti. | [50986227615](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/50986227615) |
 | 22.12 | `fafd87e` | Adım 3.1 kapanış belgeleri ve Adım 3.2'nin yerelde yapılma kararı; dört `main` CI işi geçti. | [51000060674](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/51000060674) |
 | 22.12 | `3a05489` | Faz 3 Adım 3.2: satıcı portföyü, uyarı ve iş kuyruğu API'si; web geçidinde `Host`/`Origin` denetimli izinli yazma. Yerelde `3.461 passed, 1 skipped`, `web/` 6/6, dört `main` CI işi geçti. | [51003282843](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/51003282843) |
+| 22.12 | `88f07c4` | Faz 3 Adım 3.3: `app/worker/` iş kuyruğu süreci; siteden istenen telefonu önizlemeyle arar, kesin bulununca hedefe ve kataloğa yazar, fiyatını okur; zamanlanmış tur saatlerinde çekilir. Yerelde `3.546 passed, 1 skipped`, `web/` 6/6, dört `main` CI işi geçti. | [51021114073](https://github.com/Emir-Ars/Urun-indirim-takip/actions/runs/51021114073) |
 
 ## Eylül 2026 ayrıntıları
 

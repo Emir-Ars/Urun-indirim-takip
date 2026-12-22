@@ -1,7 +1,10 @@
-"""Komut satırı: python -m app.worker [--once]
+"""Komut satırı: python -m app.worker [--once | --supervised]
 
 Kuyruktaki telefon ekleme işlerini sırayla çalıştırır; bu sırada Trendyol ve
 Hepsiburada'ya gidilir. Ctrl+C ile durdurulur; yarım iş kuyruğa döner.
+
+--supervised'ı `scripts/yerel_web.ps1` kullanır: çıktı `data/logs/worker.log`
+dosyasına yazılır, standart girdi kapanınca worker Ctrl+C almış gibi durur.
 
 --once en çok bir iş çalıştırıp çıkar. Çıkış kodları: 0 iş başarılı ya da kuyruk
 boş; 2 iş başarısız, ertelendi veya iptal edildi; 1 worker başlatılamadı ya da
@@ -9,9 +12,15 @@ veritabanı hatası; 3 başka bir worker çalışıyor veya zamanlanmış tur/ke
 bekleniyor; 130 Ctrl+C.
 """
 
+import _thread
 import argparse
+from collections.abc import Iterator
+from contextlib import contextmanager, nullcontext, redirect_stderr, redirect_stdout
+from datetime import datetime
+import os
 import signal
 import sys
+import threading
 import time
 
 import psycopg
@@ -29,18 +38,50 @@ RECONNECT_SECONDS = 30
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Telefon ekleme işlerini çalıştır")
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--once", action="store_true", help="En çok bir iş çalıştırıp çık"
+    )
+    mode.add_argument(
+        "--supervised",
+        action="store_true",
+        help="Günlüğe yaz ve standart girdi kapanınca dur (yerel web betiği)",
     )
     args = parser.parse_args(argv)
     utf8_output()
+    with _supervised() if args.supervised else nullcontext():
+        return _run(args.once)
+
+
+@contextmanager
+def _supervised() -> Iterator[None]:
+    def stop_with_parent():
+        # Betiğin penceresi Enter ile de X ile de kapansa boru kapanır. Arabellekli
+        # okuma kullanılmaz: worker kendisi çıkarken süreci hatayla düşürür.
+        while os.read(sys.stdin.fileno(), 1024):
+            pass
+        _thread.interrupt_main()
+
+    path = Settings().log_dir / "worker.log"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with (
+        path.open("a", encoding="utf-8", buffering=1) as log,
+        redirect_stdout(log),
+        redirect_stderr(log),
+    ):
+        print(f"--- {datetime.now():%Y-%m-%d %H:%M:%S} worker açılıyor")
+        threading.Thread(target=stop_with_parent, daemon=True).start()
+        yield
+
+
+def _run(once: bool) -> int:
     try:
         url = _seller_url()
         # Kapatma sinyali de Ctrl+C gibi işi kuyruğa döndürsün.
         signal.signal(
             getattr(signal, "SIGBREAK", signal.SIGTERM), signal.default_int_handler
         )
-        return _serve(url, args.once)
+        return _serve(url, once)
     except KeyboardInterrupt:
         print("Worker durduruldu.", file=sys.stderr)
         return 130
@@ -89,7 +130,8 @@ def _serve(url: str, once: bool) -> int:
             if once or not started:
                 raise
             print(f"Veritabanı bağlantısı koptu: {exc}", file=sys.stderr)
-        time.sleep(RECONNECT_SECONDS)
+        for _ in range(RECONNECT_SECONDS):
+            time.sleep(1)  # Kısa dilimler: durdurma isteği beklemeyi keser.
 
 
 def _once(worker: Worker) -> int:

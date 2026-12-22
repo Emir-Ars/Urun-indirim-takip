@@ -30,6 +30,10 @@ def test_local_web_script_has_utf8_bom_and_contract():
         "$NoOpen",
         "$KisayolOlustur",
         "Stop-Process",
+        # Worker'ı öldürmek süren turu açık bırakır; önce borusu kapatılır.
+        "-m app.worker --supervised",
+        "$info.RedirectStandardInput = $true",
+        "$workerProc.StandardInput.Close()",
     ):
         assert expected in text
     lower = text.lower()
