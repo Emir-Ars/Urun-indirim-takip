@@ -16,10 +16,17 @@ import urllib.request
 from pathlib import Path
 from uuid import uuid4
 
-from app.delivery.database import SELLER_TABLES
-
 ROOT = Path(__file__).resolve().parents[1]
 DATABASE = "teslim_kabul_test"
+# CI docker işi pip install olmadan salt stdlib ile çalışır; app/delivery/database.py
+# ile eşli tutulur (tests/test_docker_check.py doğrular).
+SELLER_TABLES = (
+    "idempotency_keys",
+    "price_recommendations",
+    "scrape_jobs",
+    "seller_alerts",
+    "seller_listings",
+)
 
 
 def sha(path):

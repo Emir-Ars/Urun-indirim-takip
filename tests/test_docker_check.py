@@ -286,3 +286,42 @@ def test_project_accepts_custom_bundle_dir(check, tmp_path):
     custom = tmp_path / "custom_bundle"
     project = check.project("v2", "img:v2", bundle_dir=custom)
     assert project["environment"]["DELIVERY_BUNDLE_DIR"] == str(custom)
+
+
+def test_seller_tables_match_delivery_contract():
+    from app.delivery import database
+
+    assert frozenset(docker_check.SELLER_TABLES) == database.SELLER_TABLES
+
+
+def test_docker_check_cli_runs_without_app_package():
+    import subprocess
+    import sys
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-S",
+            str(docker_check.ROOT / "tools/docker_check.py"),
+            "--help",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_compose_dump_excludes_seller_table_data(check, monkeypatch):
+    calls = []
+
+    def fake_docker(*args, **kwargs):
+        calls.append((args, kwargs))
+        return b"PGDMP"
+
+    monkeypatch.setattr(check, "docker", fake_docker)
+    assert check.compose_dump({"name": "p1", "environment": {}}) == b"PGDMP"
+    [args] = [call[0] for call in calls]
+    for table in docker_check.SELLER_TABLES:
+        assert f"--exclude-table-data=public.{table}" in args
