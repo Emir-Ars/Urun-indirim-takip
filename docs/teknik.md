@@ -117,6 +117,7 @@ FastAPI, 1–4 salt okunur bağlantı ve [cevap sözleşmesi](#salt-okunur-fasta
 
 `service.py` döngüsü `queue.py` ile işi alır, `jobs.py` adımlarını
 `process.py` süreçlerinde çalıştırır; `schedule.py` tur saatlerini korur.
+`alerts.py` portföyü denetler; uyarı kuralları `app/seller/alerts.py` içindedir.
 [Worker](#kuyruk-işleri-worker-süreci)
 
 ### Yerel istemci ve ekran: `app/ui/`
@@ -1526,7 +1527,7 @@ doğrulanır. Adres tanımlı değilse (ör. Docker teslim kopyası) 503
 | `POST /api/v1/seller/listings` | 201 + `Location`. Verilmeyen kargo/hizmet bedeli platform tarifesinden dolar. Zaten portföydeyse 409 `listing_exists` |
 | `PATCH /api/v1/seller/listings/{id}` | Yalnız gönderilen alanlar değişir. `null` yalnız `platform`, `cost_inc_vat_kurus` ve `commission_rate_override` için geçerlidir |
 | `DELETE /api/v1/seller/listings/{id}` | 204; kayıt gizlenir (soft delete), açık uyarıları kapanır, telefon yeniden eklenebilir |
-| `GET /api/v1/seller/alerts` | `status` (`open` varsayılan) ve `limit`; uyarı üreten kod henüz yok |
+| `GET /api/v1/seller/alerts` | `status` (`open` varsayılan) ve `limit`; uyarıları [worker üretir](#portföy-uyarıları) |
 | `PATCH /api/v1/seller/alerts/{id}` | `{"status": "dismissed"}`; yinelenen kapatma zararsız |
 | `POST /api/v1/seller/onboarding-jobs` | 202 + `Location` + `Retry-After: 3`; işi yalnız kuyruğa yazar |
 | `GET /api/v1/jobs`, `GET /api/v1/jobs/{id}` | Son işler (`status`, `limit`) ve tek iş |
@@ -1803,6 +1804,39 @@ Yanlış telefonun eklenmesini önleyen ek kurallar (`app/discovery/targets.py`)
   gösteriyorsa `exclude_terms: ["5G"]` eklenir; haftalık keşif sonradan diğer
   sürümü almaz.
 
+### Portföy uyarıları
+
+Worker açıkken, yeni bir tur bittiğinde veya portföy değiştiğinde kayıtları
+simülatörle aynı hesaptan geçirir (`app/worker/alerts.py`) ve `seller_alerts`
+tablosunu eşitler. Siteye istek atmaz, tarama kilidi almaz; tur saatlerine
+yakınken de çalışır. Worker ilk açılışta bir kez denetler; `--once` denetlemez.
+
+| `alert_type` | Önem | Açılma koşulu |
+|---|---|---|
+| `price_war_below_floor` | `critical` | En ucuz temiz rakip nakit tabanın altında (maliyet girilmişse) |
+| `target_below_floor` | `critical` | Hedef fiyat nakit tabanın altında (maliyet girilmişse) |
+| `competitor_below_target` | `warning` | En ucuz temiz rakip hedefin en az %3 altında; fark %2'nin altına inince kapanır |
+| `high_scarcity` | `info` | Kıtlık oranı en az %70 |
+
+- Rakip, kaydın platformundaki (seçilmemişse bütün platformlardaki) aykırı
+  olmayan en ucuz tekliftir.
+- **Tek uyarı:** durum sürerken kayıt ve tür başına tek uyarı olur, yalnız
+  tutarları güncellenir. Durum bitince `resolved` olur.
+- **Elle kapatma:** `dismissed` uyarı, durum bitip yeniden başlamadan açılmaz.
+  Durum bitince o da `resolved` olur.
+- **Eski fiyat:** son tamamlanan tur 18 saat veya daha eskiyse piyasaya bağlı üç
+  uyarıya dokunulmaz; yalnız `target_below_floor` denetlenir.
+- **Okunamayan sayfa:** uyarıyı doğuran sayfa son turda okunamadıysa uyarı
+  kapanmaz. Son 30 günde en ucuz sayfanın sonraki turda okunamama oranı %2,2'dir
+  (22 Aralık); bu kural olmasa uyarılar boşuna kapanıp açılırdı.
+- Takipten çıkan telefonun uyarısı değişmez. Portföyden silinen kaydın açık
+  uyarıları silme anında kapanır.
+- Denetim hatası telefon ekleme işlerini durdurmaz; 5 dk sonra yeniden denenir.
+
+%3 eşiği ölçümle seçildi (51 telefon, 28 Eylül–22 Aralık, dengeli hedef, 7 gün):
+kayıtların %2'de %38'i, %3'te %28'i, %5'te %14'ü en az bir uyarı alıyordu. Düşüş
+riski uyarısı yoktur; 5 Ocak 2027 değerlendirmesinden sonra ele alınır.
+
 ### Zamanlanmış işleri koruma
 
 Tur, tarama kilidi doluyken başlarsa hiç yapılmaz (çıkış 3) ve o akşamın
@@ -2064,7 +2098,10 @@ kullanır. Kod: `web/src/features/seller/`.
   tamamı ve son 24 saatte bitenlerin en yeni üçü görünür. Kayıt ve fiyat okuma
   aşamasında iptal sunulmaz. Bir dakikadır alınmayan iş varsa worker'ın kapalı
   olabileceği yazılır. İş başarıyla bitince telefon listeleri yenilenir.
-- Uyarı üreten kod henüz olmadığından açık uyarı listesi boş kalır ve gizlidir.
+- **Açık Uyarılar**, [worker'ın ürettiği uyarıları](#portföy-uyarıları)
+  tutarlarıyla, önemli olan önce gösterir ve 30 sn'de bir yenilenir; uyarı
+  yoksa bölüm gizlidir.
+  Site ve worker kapalıyken uyarı üretilmez, e-posta veya bildirim gönderilmez.
 - Satıcı kayıtları kapalı kurulumda (503 `seller_store_disabled`, ör. Docker
   teslim kopyası) bu bölümler yerine tek satır bilgi görünür; simülatör çalışır.
 

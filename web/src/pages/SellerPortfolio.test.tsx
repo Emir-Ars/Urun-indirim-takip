@@ -345,9 +345,13 @@ describe("Satıcı portföyü ve telefon ekleme", () => {
         id: 5,
         listing_id: 1,
         product_key: SELLER_PRODUCT.product_key,
-        alert_type: "high_drop_risk",
+        alert_type: "competitor_below_target",
         severity: "warning",
-        payload: {},
+        payload: {
+          competitor_kurus: 5_320_000,
+          target_kurus: 5_553_200,
+          page: "ty-1",
+        },
         status: "open",
         created_at: "2026-12-22T09:00:00Z",
         resolved_at: null,
@@ -356,7 +360,14 @@ describe("Satıcı portföyü ve telefon ekleme", () => {
     renderSeller();
     const list = await screen.findByRole("list", { name: "Açık uyarılar" });
     expect(list).toHaveTextContent("Apple iPhone 16 128 GB");
-    fireEvent.click(within(list).getByRole("button"));
+    expect(list).toHaveTextContent(
+      "En ucuz rakip 53.200,00 TL, hedefinizin %4,2 altında.",
+    );
+    fireEvent.click(
+      within(list).getByRole("button", {
+        name: "Apple iPhone 16 128 GB: Rakip hedefinizin altında uyarısını kapat",
+      }),
+    );
     await waitFor(() =>
       expect(
         screen.queryByRole("list", { name: "Açık uyarılar" }),

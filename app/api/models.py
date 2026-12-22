@@ -695,7 +695,7 @@ def _risk_signal(preview: ShadowPreviewResponse | None) -> dict:
     }
 
 
-def _advice(
+def seller_advice(
     data: ProductStatisticsSnapshot,
     preview: ShadowPreviewResponse | None,
     generated_at: datetime,
@@ -730,7 +730,7 @@ def seller_overview_response(
         preview = (
             previews.get(snapshot.product.product_id) if previews is not None else None
         )
-        advice, signal = _advice(data, preview, generated_at, SellerQuery())
+        advice, signal = seller_advice(data, preview, generated_at, SellerQuery())
         summary = advice.summary
         bands = advice.bands
         checked_at = snapshot.best_offer.checked_at if snapshot.best_offer else None
@@ -843,7 +843,7 @@ def seller_pricing_advice_response(
 
     Geçersiz tarife veya satıcı girdisi `ValueError` fırlatır (422).
     """
-    advice, signal = _advice(data, preview, generated_at, query)
+    advice, signal = seller_advice(data, preview, generated_at, query)
     tariff = advice.tariff
     summary = advice.summary
     snapshot = data.snapshot

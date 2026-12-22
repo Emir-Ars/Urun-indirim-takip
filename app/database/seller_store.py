@@ -5,7 +5,7 @@ Yalnız `006` tablolarına yazar; piyasa tablolarını okur. Bağlantı çağır
 ile süzülür ki ikinci satıcı eklenirse kayıtlar karışmasın.
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, fields
 from datetime import datetime
 from decimal import Decimal
@@ -19,6 +19,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from app.contracts import Product
+from app.seller.alerts import Alert
 
 SELLER_ID = 1
 ACTIVE_JOB_STATUSES = ("queued", "running")
@@ -348,6 +349,98 @@ def dismiss_alert(conn: psycopg.Connection, alert_id: int) -> SellerAlert:
         if alert.status != "dismissed":
             raise AlertClosed(alert_id)
         return alert
+
+
+def portfolio_state(conn: psycopg.Connection) -> tuple[datetime | None, int]:
+    """Son biten tur ve portföyün değişim sayacı; aynıysa uyarılar da aynıdır."""
+    return conn.execute(
+        "SELECT (SELECT max(finished_at) FROM collection_runs),"
+        " (SELECT coalesce(sum(version), 0)::bigint FROM seller_listings"
+        " WHERE seller_id = %s)",
+        (SELLER_ID,),
+    ).fetchone()
+
+
+def ongoing_alerts(conn: psycopg.Connection) -> dict[int, dict[str, dict]]:
+    """Durumu süren uyarılar: kayıt → tür → içerik.
+
+    Satıcının kapattığı uyarı `dismissed` kaldığı sürece durumu da sürüyordur;
+    durum bitince `resolved` olur (`sync_alerts`).
+    """
+    found: dict[int, dict[str, dict]] = {}
+    for listing_id, alert_type, payload in conn.execute(
+        "SELECT listing_id, alert_type, payload FROM seller_alerts"
+        " WHERE seller_id = %s AND listing_id IS NOT NULL"
+        " AND status IN ('open', 'dismissed')",
+        (SELLER_ID,),
+    ):
+        found.setdefault(listing_id, {})[alert_type] = payload
+    return found
+
+
+def sync_alerts(
+    conn: psycopg.Connection,
+    listing: SellerListing,
+    alerts: Iterable[Alert],
+    *,
+    held: Collection[str] = (),
+) -> tuple[list[str], list[str]]:
+    """Kaydın uyarılarını verilen kümeye eşitler; (açılan, kapanan) türler.
+
+    Süren uyarının tutarları güncellenir, satıcının kapattığı yeniden açılmaz.
+    `held` türlerine dokunulmaz.
+    """
+    opened: list[str] = []
+    closed: list[str] = []
+    with conn.transaction():
+        # Kayıt hesap sırasında değiştiyse sonuç eskidir; silindiyse uyarısı
+        # listede sahipsiz kalırdı.
+        current = conn.execute(
+            "SELECT 1 FROM seller_listings WHERE id = %s AND seller_id = %s"
+            " AND version = %s AND deleted_at IS NULL FOR UPDATE",
+            (listing.id, SELLER_ID, listing.version),
+        ).fetchone()
+        if current is None:
+            return opened, closed
+        ongoing = {
+            alert_type: alert_id
+            for alert_id, alert_type in conn.execute(
+                "SELECT id, alert_type FROM seller_alerts WHERE listing_id = %s"
+                " AND seller_id = %s AND status IN ('open', 'dismissed')",
+                (listing.id, SELLER_ID),
+            )
+        }
+        for alert in alerts:
+            alert_id = ongoing.pop(alert.alert_type, None)
+            if alert_id is not None:
+                conn.execute(
+                    "UPDATE seller_alerts SET payload = %s WHERE id = %s",
+                    (Jsonb(alert.payload), alert_id),
+                )
+                continue
+            conn.execute(
+                "INSERT INTO seller_alerts"
+                " (seller_id, listing_id, alert_type, severity, payload)"
+                " VALUES (%s, %s, %s, %s, %s)",
+                (
+                    SELLER_ID,
+                    listing.id,
+                    alert.alert_type,
+                    alert.severity,
+                    Jsonb(alert.payload),
+                ),
+            )
+            opened.append(alert.alert_type)
+        for alert_type, alert_id in ongoing.items():
+            if alert_type in held:
+                continue
+            conn.execute(
+                "UPDATE seller_alerts SET status = 'resolved',"
+                " resolved_at = greatest(now(), created_at) WHERE id = %s",
+                (alert_id,),
+            )
+            closed.append(alert_type)
+    return opened, closed
 
 
 # --- İş kuyruğu ----------------------------------------------------------------

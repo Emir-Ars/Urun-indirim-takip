@@ -3,16 +3,18 @@
  */
 
 import type {
+  SellerAlertResponse,
   SellerListingResponse,
   SellerListingTerms,
   SellerPricingAdviceQuery,
   SellerTariffResponse,
 } from "../../api/types";
-import { formatMoney } from "../../lib/format";
+import { formatMoney, formatPercent } from "../../lib/format";
 import {
   EMPTY_SIMULATOR_DRAFT,
   formatRateForInput,
   SIMULATOR_PLATFORMS,
+  WARNING_LABELS,
   type SimulatorDraft,
   type StrategyKey,
 } from "./sellerHelpers";
@@ -79,6 +81,58 @@ export function buildListingTerms(
     strategy_mode: strategy,
     is_refurbished: query.is_refurbished ?? false,
   };
+}
+
+const ALERT_LABELS: Readonly<Record<string, string>> = {
+  ...WARNING_LABELS,
+  competitor_below_target: "Rakip hedefinizin altında",
+};
+
+export function alertLabel(alert: SellerAlertResponse): string {
+  return ALERT_LABELS[alert.alert_type] ?? alert.alert_type;
+}
+
+const SEVERITY_ORDER = { critical: 0, warning: 1, info: 2 } as const;
+
+/** Önemli uyarı önce; aynı önemdekiler sunucunun sırasını (en yeni) korur. */
+export function sortAlerts(
+  alerts: readonly SellerAlertResponse[],
+): SellerAlertResponse[] {
+  return [...alerts].sort(
+    (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
+  );
+}
+
+/** Uyarının tutarlı açıklaması; içeriği eksik veya tanınmayan uyarıda null. */
+export function alertDetail(alert: SellerAlertResponse): string | null {
+  const read = (name: string): number | null => {
+    const value = alert.payload[name];
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+  };
+  const competitor = read("competitor_kurus");
+  const target = read("target_kurus");
+  const floor = read("floor_kurus");
+  const scarcity = read("scarcity_ratio");
+  switch (alert.alert_type) {
+    case "competitor_below_target":
+      return competitor != null && target
+        ? `En ucuz rakip ${formatMoney(competitor)}, hedefinizin ${formatPercent((100 * (target - competitor)) / target)} altında.`
+        : null;
+    case "price_war_below_floor":
+      return competitor != null && floor != null
+        ? `En ucuz rakip ${formatMoney(competitor)}, nakit tabanınız ${formatMoney(floor)}.`
+        : null;
+    case "target_below_floor":
+      return target != null && floor != null
+        ? `Hedefiniz ${formatMoney(target)}, nakit tabanınız ${formatMoney(floor)}.`
+        : null;
+    case "high_scarcity":
+      return scarcity != null
+        ? `Kıtlık oranı ${formatPercent(100 * scarcity, { decimals: 0 })}: rakip sayfaların çoğu tükendi veya kritik stokta.`
+        : null;
+    default:
+      return null;
+  }
 }
 
 export function sameTerms(

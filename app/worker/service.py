@@ -11,12 +11,13 @@ import traceback
 import psycopg
 
 from app.settings import Settings
-from app.worker import queue, schedule
+from app.worker import alerts, queue, schedule
 from app.worker.jobs import CancelRequested, JobFailed, JobRun, Postponed
 
 POLL_SECONDS = 3
 RECOVER_SECONDS = 30
 RETRY_DELAY = timedelta(minutes=2)
+ALERT_RETRY_SECONDS = 300
 # Döngüde bu kadar boşluk, bilgisayarın uykudan uyandığını gösterir.
 SLEEP_GAP = timedelta(seconds=90)
 
@@ -36,6 +37,8 @@ class Worker:
         self.out = out
         self.worker_id = f"{socket.gethostname()}:{os.getpid()}"
         self.awake_since = self.last_seen = clock()
+        self.portfolio_seen: tuple | None = None
+        self.alerts_retry_at = 0.0
 
     def watch(self) -> None:
         now = self.clock()
@@ -66,6 +69,7 @@ class Worker:
             if time.monotonic() >= next_recovery:
                 next_recovery = time.monotonic() + RECOVER_SECONDS
                 self.recover()
+            self.check_portfolio()
             blocked = self.blocked_until()
             if blocked is not None:
                 waiting = queue.mark_waiting(self.conn)
@@ -82,6 +86,21 @@ class Worker:
     def recover(self) -> None:
         for job_id, status in queue.recover_stale(self.conn):
             self.say(f"Yarım kalmış iş {job_id}: {status}")
+
+    def check_portfolio(self) -> None:
+        """Portföy uyarılarını eşitler; hatası telefon ekleme işlerini durdurmaz."""
+        if time.monotonic() < self.alerts_retry_at:
+            return
+        try:
+            self.portfolio_seen = alerts.refresh(
+                self.conn, self.portfolio_seen, self.clock().astimezone(), self.say
+            )
+        except Exception:
+            if self.conn.closed:
+                raise  # Bağlantı koptu; ana döngü yeniden bağlanır.
+            traceback.print_exc()
+            self.alerts_retry_at = time.monotonic() + ALERT_RETRY_SECONDS
+            self.say("Uyarı denetimi tamamlanamadı; 5 dk sonra yeniden denenecek.")
 
     def run_next(self) -> str | None:
         """Sıradaki işi çalıştırır ve yeni durumunu döndürür; iş yoksa None."""

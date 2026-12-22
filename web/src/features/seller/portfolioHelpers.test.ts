@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 
+import type { SellerAlertResponse } from "../../api/types";
 import { makeAdvice, makeListing } from "../../test/sellerFixtures";
 import {
+  alertDetail,
+  alertLabel,
   buildListingTerms,
   draftFromListing,
   sameTerms,
+  sortAlerts,
 } from "./portfolioHelpers";
 import { buildSimulatorQuery } from "./sellerHelpers";
 
@@ -61,5 +65,73 @@ describe("portföy kaydı ↔ simülatör", () => {
     expect(
       draftFromListing(makeListing({ commission_rate_override: 0 })).commission,
     ).toBe("0");
+  });
+});
+
+function makeAlert(
+  alertType: string,
+  payload: SellerAlertResponse["payload"],
+): SellerAlertResponse {
+  return {
+    id: 1,
+    listing_id: 1,
+    product_key: "apple_iphone_16_128gb",
+    alert_type: alertType,
+    severity: "warning",
+    payload,
+    status: "open",
+    created_at: "2026-12-22T09:00:00Z",
+    resolved_at: null,
+  };
+}
+
+describe("uyarı metni", () => {
+  it.each([
+    [
+      "competitor_below_target",
+      { competitor_kurus: 4_850_000, target_kurus: 5_000_000, page: "a" },
+      "En ucuz rakip 48.500,00 TL, hedefinizin %3,0 altında.",
+    ],
+    [
+      "price_war_below_floor",
+      { competitor_kurus: 4_850_000, floor_kurus: 4_900_000, page: "a" },
+      "En ucuz rakip 48.500,00 TL, nakit tabanınız 49.000,00 TL.",
+    ],
+    [
+      "target_below_floor",
+      { target_kurus: 4_850_000, floor_kurus: 4_900_000 },
+      "Hedefiniz 48.500,00 TL, nakit tabanınız 49.000,00 TL.",
+    ],
+    ["high_scarcity", { scarcity_ratio: 0.75 }, "Kıtlık oranı %75:"],
+  ])("%s tutarlarıyla açıklanır", (type, payload, expected) => {
+    const alert = makeAlert(type, payload);
+    expect(alertDetail(alert)).toContain(expected);
+    expect(alertLabel(alert)).not.toBe(type);
+  });
+
+  it("önemli uyarıyı öne alır, aynı önemde en yeniyi önde tutar", () => {
+    const alerts = (["info", "warning", "critical", "warning"] as const).map(
+      (severity, index) => ({
+        ...makeAlert("high_scarcity", {}),
+        id: 9 - index,
+        severity,
+      }),
+    );
+    expect(sortAlerts(alerts).map((alert) => alert.id)).toEqual([7, 8, 6, 9]);
+  });
+
+  it("eksik, bozuk veya tanınmayan içerikte uydurma tutar göstermez", () => {
+    for (const payload of [
+      {},
+      { competitor_kurus: "4850000", target_kurus: 5_000_000 },
+      { competitor_kurus: 4_850_000, target_kurus: 0 },
+    ]) {
+      expect(
+        alertDetail(makeAlert("competitor_below_target", payload)),
+      ).toBeNull();
+    }
+    const unknown = makeAlert("yeni_tur", { target_kurus: 1 });
+    expect(alertDetail(unknown)).toBeNull();
+    expect(alertLabel(unknown)).toBe("yeni_tur");
   });
 });

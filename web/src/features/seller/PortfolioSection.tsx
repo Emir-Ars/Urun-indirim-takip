@@ -22,9 +22,9 @@ import {
   SEVERITY_TONES,
   SIMULATOR_PLATFORMS,
   STRATEGY_LABELS,
-  WARNING_LABELS,
   type StrategyKey,
 } from "./sellerHelpers";
+import { alertDetail, alertLabel, sortAlerts } from "./portfolioHelpers";
 
 const BUTTON_CLASS =
   "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50";
@@ -66,12 +66,11 @@ function AlertList({
         <span>Açık Uyarılar</span>
       </h3>
       <ul aria-label="Açık uyarılar" className="space-y-1.5">
-        {alerts.map((alert) => {
+        {sortAlerts(alerts).map((alert) => {
           const listing = listings.find((item) => item.id === alert.listing_id);
-          const label =
-            (WARNING_LABELS as Readonly<Record<string, string>>)[
-              alert.alert_type
-            ] ?? alert.alert_type;
+          const name = listing ? formatProductName(listing.product) : null;
+          const label = alertLabel(alert);
+          const detail = alertDetail(alert);
           return (
             <li
               key={alert.id}
@@ -83,17 +82,20 @@ function AlertList({
                 </Badge>
                 <span className="font-medium text-ink">{label}</span>
                 <span className="text-xs text-ink-muted">
-                  {listing ? `${formatProductName(listing.product)} · ` : ""}
+                  {name ? `${name} · ` : ""}
                   {formatIstanbulTime(alert.created_at, {
                     includeSeconds: false,
                   })}
                 </span>
+                {detail ? (
+                  <span className="basis-full text-ink">{detail}</span>
+                ) : null}
               </span>
               <button
                 type="button"
                 className={BUTTON_CLASS}
                 disabled={dismiss.isPending}
-                aria-label={`${label} uyarısını kapat`}
+                aria-label={`${name ? `${name}: ` : ""}${label} uyarısını kapat`}
                 onClick={() => dismiss.mutate(alert.id)}
               >
                 Kapat
