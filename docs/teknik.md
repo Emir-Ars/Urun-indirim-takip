@@ -2481,8 +2481,11 @@ Tarihli saha ve kabul incelemeleri
 - **Worker canlıda iki işle denendi (25 Aralık 2026).** iPhone 18 128 GB
   `phone_not_found` ile bitti, katalog ve ayar değişmedi. iPhone 18 Pro 256 GB
   2 dk 42 sn'de eklendi (4 kapasite, 31 sayfa; 8 sayfanın 8'inde fiyat). İptal,
-  yeniden deneme ve tur saatine çekilme canlıda görülmedi; kanıtları `_test`
-  veritabanı ve siteye gitmeyen gerçek süreçlerdir.
+  yeniden deneme, tur saatine çekilme ve `storages_gb` sınırı canlıda görülmedi;
+  kanıtları `_test` veritabanı ve siteye gitmeyen gerçek süreçlerdir.
+- **Portföy uyarılarından yalnız `competitor_below_target` canlıda görüldü
+  (25 Aralık 2026).** Kayıttan 3 saniye sonra açıldı, hedef düşürülünce 2 saniyede
+  kendiliğinden kapandı. Diğer üç uyarı türü ve "Kapat" düğmesi canlıda denenmedi.
 - **Teslim yolu.** PowerShell 5.1 ve `LongPathsEnabled = 0` ile sınır
   259 karakterdir. Prepare paket içindeki tam yolları ve proje altındaki
   en uzun hazırlık kaydı yolunu motor ve kilit işlemlerinden önce denetler.
