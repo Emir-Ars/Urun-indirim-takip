@@ -45,7 +45,7 @@ Belgeleri araçlar kendiliğinden günceller; güncellenen belge mesajda bir cü
 
 - Kullanıcı öğrenen bir stajyer; bütün mesajlar Türkçe.
 - Mesajda adımı belirt (ör. "Adım 3.2"); biten, süren, bekleyen işi ayır.
-- Adım adım ilerle, her adımdan sonra dur; başlamadan sorunu, yaklaşımı, dosyaları ve doğrulamayı basitçe açıkla.
+- Adım adım ilerle, her adımdan sonra dur; kullanıcıdan tek mesajda tek iş iste, sonucu gelince sıradakini ver (25 Aralık); başlamadan sorunu, yaklaşımı, dosyaları ve doğrulamayı basitçe açıkla.
 - Önce plan, sonra onay, sonra kod; plan veya açıklama istenince kod yazma.
 - Önerini açıkça söyle. Bulunan eksik veya tutarsızlık aynı adımda bildirilir, ilgiliyse aynı adımda tamamlanması önerilir (4 Aralık); kapsamı büyüten iş onayla yapılır.
 - Mimari seçimleri kullanıcıyla netleştir; çelişen belgeyi güncel karara uydur. Planlanan, uygulanmış ve bekleyen işi karıştırma.

@@ -153,6 +153,12 @@
             "brand": "POCO",
             "model": "X5 Pro",
             "active": false
+        },
+        {
+            "key": "apple_iphone_18_pro",
+            "brand": "Apple",
+            "model": "iPhone 18 Pro",
+            "active": true
         }
     ],
     "max_search_pages": 20,

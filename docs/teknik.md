@@ -2460,10 +2460,11 @@ Tarihli saha ve kabul incelemeleri
 - **Marka yazımı.** Benzer telefon denetimi aynı marka içindedir: "Redmi" +
   "Note 14 Pro 5G", takipteki Xiaomi telefonunu görmez. Sayfanın markası da aynı
   olmak zorunda olduğundan yanlış telefon değil, en çok ikinci bir ürün oluşur.
-- **Worker'ın kayıt ve fiyat adımları canlıda denenmedi (25 Aralık 2026).** İlk
-  canlı işte (iPhone 18 128 GB) yalnız arama çalıştı ve `phone_not_found` ile
-  bitti; katalog ve ayar değişmedi. Diğer adımların kanıtı sahte site yanıtı,
-  `_test` veritabanı ve siteye gitmeyen gerçek süreçlerdir.
+- **Worker canlıda iki işle denendi (25 Aralık 2026).** iPhone 18 128 GB
+  `phone_not_found` ile bitti, katalog ve ayar değişmedi. iPhone 18 Pro 256 GB
+  2 dk 42 sn'de eklendi (4 kapasite, 31 sayfa; 8 sayfanın 8'inde fiyat). İptal,
+  yeniden deneme ve tur saatine çekilme canlıda görülmedi; kanıtları `_test`
+  veritabanı ve siteye gitmeyen gerçek süreçlerdir.
 - **Teslim yolu.** PowerShell 5.1 ve `LongPathsEnabled = 0` ile sınır
   259 karakterdir. Prepare paket içindeki tam yolları ve proje altındaki
   en uzun hazırlık kaydı yolunu motor ve kilit işlemlerinden önce denetler.

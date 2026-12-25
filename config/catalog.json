@@ -505,6 +505,38 @@
       "model": "14T Pro",
       "storage_gb": 1024,
       "active": false
+    },
+    {
+      "product_id": 62,
+      "product_key": "apple_iphone_18_pro_256gb",
+      "brand": "Apple",
+      "model": "iPhone 18 Pro",
+      "storage_gb": 256,
+      "active": true
+    },
+    {
+      "product_id": 63,
+      "product_key": "apple_iphone_18_pro_512gb",
+      "brand": "Apple",
+      "model": "iPhone 18 Pro",
+      "storage_gb": 512,
+      "active": true
+    },
+    {
+      "product_id": 64,
+      "product_key": "apple_iphone_18_pro_1024gb",
+      "brand": "Apple",
+      "model": "iPhone 18 Pro",
+      "storage_gb": 1024,
+      "active": true
+    },
+    {
+      "product_id": 65,
+      "product_key": "apple_iphone_18_pro_2048gb",
+      "brand": "Apple",
+      "model": "iPhone 18 Pro",
+      "storage_gb": 2048,
+      "active": true
     }
   ],
   "listings": [
@@ -2994,7 +3026,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/samsung-galaxy-s25-256-gb-12-gb-ram-samsung-turkiye-garantili-buz-mavisi-p-HBCV00007MIDNN",
       "color": "Ice Blue",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "hepsiburada_hbcv00007miefk",
@@ -3002,7 +3034,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/samsung-galaxy-s25-256-gb-12-gb-ram-samsung-turkiye-garantili-gumus-p-HBCV00007MIEFK",
       "color": "Gümüş",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "hepsiburada_hbcv00007miemh",
@@ -3018,7 +3050,7 @@
       "platform": "hepsiburada",
       "url": "https://www.hepsiburada.com/samsung-galaxy-s25-256-gb-12-gb-ram-samsung-turkiye-garantili-mint-yesili-p-HBCV00007MIEMI",
       "color": "Mint Yeşili",
-      "active": true
+      "active": false
     },
     {
       "listing_id": "hepsiburada_hbcv00005mll3u",
@@ -3818,6 +3850,254 @@
       "platform": "trendyol",
       "url": "https://www.trendyol.com/xiaomi/redmi-note-14-pro-8-256-gb-siyah-akilli-telefon-p-928255480",
       "color": "Siyah",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejr",
+      "product_id": 62,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-256-gb-burgonya-p-HBCV0000IOFEJR",
+      "color": "Burgonya",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejs",
+      "product_id": 62,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-256-gb-buzul-rengi-p-HBCV0000IOFEJS",
+      "color": "Buzul Rengi",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejt",
+      "product_id": 62,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-256-gb-gumus-p-HBCV0000IOFEJT",
+      "color": "Gümüş",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofeju",
+      "product_id": 62,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-256-gb-siyah-p-HBCV0000IOFEJU",
+      "color": "Siyah",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082308",
+      "product_id": 62,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-256gb-burgundy-p-1198082308",
+      "color": "Burgonya",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082314",
+      "product_id": 62,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-256gb-black-p-1198082314",
+      "color": "Siyah",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082317",
+      "product_id": 62,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-256gb-glacier-p-1198082317",
+      "color": "Buzul Rengi",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082337",
+      "product_id": 62,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-256gb-silver-p-1198082337",
+      "color": "Gümüş",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejv",
+      "product_id": 63,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-512-gb-burgonya-p-HBCV0000IOFEJV",
+      "color": "Burgonya",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejw",
+      "product_id": 63,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-512-gb-buzul-rengi-p-HBCV0000IOFEJW",
+      "color": "Buzul Rengi",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejx",
+      "product_id": 63,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-512-gb-gumus-p-HBCV0000IOFEJX",
+      "color": "Gümüş",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejy",
+      "product_id": 63,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-512-gb-siyah-p-HBCV0000IOFEJY",
+      "color": "Siyah",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082316",
+      "product_id": 63,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-512gb-silver-p-1198082316",
+      "color": "Gümüş",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082322",
+      "product_id": 63,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-512gb-burgundy-p-1198082322",
+      "color": "Burgonya",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082350",
+      "product_id": 63,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-512gb-black-p-1198082350",
+      "color": "Siyah",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082354",
+      "product_id": 63,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-512gb-glacier-p-1198082354",
+      "color": "Buzul Rengi",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejj",
+      "product_id": 64,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-1-tb-burgonya-p-HBCV0000IOFEJJ",
+      "color": "Burgonya",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejk",
+      "product_id": 64,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-1-tb-buzul-rengi-p-HBCV0000IOFEJK",
+      "color": "Buzul Rengi",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejl",
+      "product_id": 64,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-1-tb-gumus-p-HBCV0000IOFEJL",
+      "color": "Gümüş",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejm",
+      "product_id": 64,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-1-tb-siyah-p-HBCV0000IOFEJM",
+      "color": "Siyah",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082311",
+      "product_id": 64,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-1tb-burgundy-p-1198082311",
+      "color": "Burgonya",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082312",
+      "product_id": 64,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-1tb-glacier-p-1198082312",
+      "color": "Buzul Rengi",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082336",
+      "product_id": 64,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-1tb-silver-p-1198082336",
+      "color": "Gümüş",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejn",
+      "product_id": 65,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-2-tb-burgonya-p-HBCV0000IOFEJN",
+      "color": "Burgonya",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejo",
+      "product_id": 65,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-2-tb-buzul-rengi-p-HBCV0000IOFEJO",
+      "color": "Buzul Rengi",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejp",
+      "product_id": 65,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-2-tb-gumus-p-HBCV0000IOFEJP",
+      "color": "Gümüş",
+      "active": true
+    },
+    {
+      "listing_id": "hepsiburada_hbcv0000iofejq",
+      "product_id": 65,
+      "platform": "hepsiburada",
+      "url": "https://www.hepsiburada.com/apple-iphone-18-pro-2-tb-siyah-p-HBCV0000IOFEJQ",
+      "color": "Siyah",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082310",
+      "product_id": 65,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-2tb-black-p-1198082310",
+      "color": "Siyah",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082315",
+      "product_id": 65,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-2tb-glacier-p-1198082315",
+      "color": "Buzul Rengi",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082326",
+      "product_id": 65,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-2tb-silver-p-1198082326",
+      "color": "Gümüş",
+      "active": true
+    },
+    {
+      "listing_id": "trendyol_1198082345",
+      "product_id": 65,
+      "platform": "trendyol",
+      "url": "https://www.trendyol.com/apple/iphone-18-pro-2tb-burgundy-p-1198082345",
+      "color": "Burgonya",
       "active": true
     }
   ]
