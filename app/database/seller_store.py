@@ -61,6 +61,10 @@ class ProductTracked(StoreError):
     """İstenen telefon zaten katalogda."""
 
 
+class ProductInactive(StoreError):
+    """İstenen telefon katalogda ama kapatılmış; açma kararı kullanıcınındır."""
+
+
 class JobNotFound(StoreError):
     pass
 
@@ -514,12 +518,14 @@ def enqueue_onboarding(
         ).fetchone()
         if claimed is None:
             return _replay(conn, idempotency_key, request_hash)
-        if conn.execute(
-            "SELECT 1 FROM products WHERE lower(brand) = lower(%(brand)s)"
+        product = conn.execute(
+            "SELECT active FROM products WHERE lower(brand) = lower(%(brand)s)"
             " AND lower(model) = lower(%(model)s) AND storage_gb = %(storage_gb)s",
             payload,
-        ).fetchone():
-            raise ProductTracked(idempotency_key)
+        ).fetchone()
+        if product is not None:
+            error = ProductTracked if product[0] else ProductInactive
+            raise error(idempotency_key)
         result = _insert_or_reuse(conn, payload)
         conn.execute(
             "UPDATE idempotency_keys SET state = 'completed', status_code = 202,"

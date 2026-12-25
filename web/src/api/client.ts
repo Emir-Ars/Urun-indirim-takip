@@ -32,6 +32,7 @@ export type ApiErrorCode =
   | "job_finished"
   | "job_cancelling"
   | "product_already_tracked"
+  | "product_inactive"
   | "idempotency_key_reused"
   | "idempotency_in_progress"
   | "timeout"
@@ -55,6 +56,7 @@ const KNOWN_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "409:job_cancelling":
     "Bu telefonun önceki işi iptal ediliyor; biraz sonra yeniden deneyin.",
   "409:product_already_tracked": "Bu telefon zaten takip ediliyor.",
+  "409:product_inactive": "Bu telefon katalogda kapatılmış.",
   "409:idempotency_key_reused":
     "İstek daha önce farklı bilgilerle gönderilmiş; formu yeniden açın.",
   "409:idempotency_in_progress": "Aynı istek şu anda işleniyor.",

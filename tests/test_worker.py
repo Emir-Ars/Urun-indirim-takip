@@ -33,7 +33,12 @@ from app.database import seller_store as store
 from app.database.connection import connect
 import app.discovery.service as discovery_service
 from app.discovery.__main__ import main as discovery_main
-from app.discovery.targets import TargetConflict, add_target, plan_target
+from app.discovery.targets import (
+    TargetConflict,
+    add_target,
+    plan_target,
+    widen_target,
+)
 from app.scrape_lock import ScrapeBusy, scrape_lock
 from app.scraper.http import FetchError
 from app.settings import Settings
@@ -252,6 +257,72 @@ def test_add_target_changes_only_the_new_entry(tmp_path):
     )
     assert not add_target(path, target)
     assert path.read_bytes().decode() == written
+
+
+def test_new_limit_is_written_on_one_line(tmp_path):
+    path = tmp_path / "discovery.json"
+    path.write_bytes(CONFIG_TEXT.encode())
+    target, _ = plan_target(
+        CONFIG, brand="Samsung", model="Galaxy A56", storages_gb=[256]
+    )
+    assert add_target(path, target)
+    entry = """,
+        {
+            "key": "samsung_galaxy_a56",
+            "brand": "Samsung",
+            "model": "Galaxy A56",
+            "storages_gb": [256],
+            "active": true
+        }"""
+    assert path.read_bytes().decode() == CONFIG_TEXT.replace(
+        '\n    ],\n    "max', f'{entry}\n    ],\n    "max'
+    )
+
+
+def limited_config(limit="[512, 1024]"):
+    """CONFIG_TEXT, iPhone 15 hedefinde depolama sınırıyla."""
+    return CONFIG_TEXT.replace(
+        '"model": "iPhone 15",',
+        f'"model": "iPhone 15",\n            "storages_gb": {limit},',
+    )
+
+
+def test_widening_changes_only_the_limit_of_that_target(tmp_path):
+    path = tmp_path / "discovery.json"
+    path.write_bytes(limited_config().encode())
+    [target, *_] = DiscoveryConfig.model_validate_json(limited_config()).targets
+    # Arama sürerken başka hedefe elle yapılan değişiklik ezilmemeli.
+    edited = limited_config().replace('"model": "X5 Pro"', '"model": "X5 Pro 5G"')
+    path.write_bytes(edited.encode())
+    assert widen_target(path, target, 256)
+    assert path.read_bytes().decode() == edited.replace(
+        "[512, 1024]", "[256, 512, 1024]"
+    )
+    assert not widen_target(path, target, 512)
+
+
+def test_unlimited_target_is_not_narrowed(tmp_path):
+    path = tmp_path / "discovery.json"
+    path.write_bytes(CONFIG_TEXT.encode())
+    assert not widen_target(path, CONFIG.targets[0], 256)
+    assert path.read_bytes().decode() == CONFIG_TEXT
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ('"key": "apple_iphone_15"', '"key": "apple_baska"'),
+        ('"storages_gb": [512, 1024]', '"exclude_terms": ["Plus"]'),
+    ],
+)
+def test_target_changed_during_the_search_is_not_widened(tmp_path, old, new):
+    path = tmp_path / "discovery.json"
+    [target, *_] = DiscoveryConfig.model_validate_json(limited_config()).targets
+    changed = limited_config().replace(old, new).encode()
+    path.write_bytes(changed)
+    with pytest.raises(TargetConflict):
+        widen_target(path, target, 256)
+    assert path.read_bytes() == changed
 
 
 # --- Süreç yönetimi ------------------------------------------------------------
@@ -599,7 +670,8 @@ def test_new_phone_is_found_added_and_priced(worker, site, seller_db, db):
         " WHERE run_id = %s",
         (run_id,),
     ).fetchone() == ("manual", "completed", 2)
-    assert config_keys()[-1] == PHONE_KEY
+    target = Settings().discovery().targets[-1]
+    assert (target.key, target.storages_gb) == (PHONE_KEY, [256])
     assert site.commands == ["discovery", "save", "collection"]
     assert len(list(Settings().discovery_report_dir.glob("is_*.json"))) == 1
     assert worker.run_next() is None
@@ -706,6 +778,178 @@ def test_missing_capacity_names_the_ones_found(worker, site, seller_db):
     # İstenmeyen kapasite de eklenmez.
     assert written_files() == before
     assert site.commands == ["discovery"]
+
+
+def storages():
+    return sorted(p.storage_gb for p in catalog().products if p.model == "Galaxy A56")
+
+
+def both_storages(site):
+    """İki pazaryerinde de 256 ve 512 GB sayfası olan telefon."""
+    for platform, pages in site.found.items():
+        pages.append(candidate(platform, 512, "900000002"))
+
+
+def test_only_the_wanted_storage_is_added(worker, site, seller_db):
+    both_storages(site)
+    first = enqueue(seller_db, storage_gb=512)
+    assert worker.run_next() == "succeeded"
+    assert row(seller_db, first, "result")[0]["product_key"] == f"{PHONE_KEY}_512gb"
+    assert storages() == [512]
+    after_first = Settings().discovery_path.read_bytes().decode()
+    # Diğer depolama sonradan istenince sınır genişler; dosyanın kalanı aynı kalır.
+    enqueue(seller_db, storage_gb=256)
+    assert worker.run_next() == "succeeded"
+    assert storages() == [256, 512]
+    assert Settings().discovery_path.read_bytes().decode() == after_first.replace(
+        "[512]", "[256, 512]"
+    )
+
+
+def test_unlimited_target_still_takes_every_storage(worker, site, seller_db):
+    both_storages(site)
+    path = Settings().discovery_path
+    add_target(
+        path, DiscoveryTarget(key=PHONE_KEY, brand="Samsung", model="Galaxy A56")
+    )
+    before = path.read_bytes()
+    enqueue(seller_db)
+    assert worker.run_next() == "succeeded"
+    assert storages() == [256, 512]
+    assert path.read_bytes() == before
+
+
+@pytest.fixture
+def limited(worker, site, seller_db):
+    """256 GB ile sınırlı ve katalogda olan telefon."""
+    enqueue(seller_db)
+    assert worker.run_next() == "succeeded"
+    site.commands.clear()
+    return site
+
+
+def test_missing_storage_does_not_widen_the_limit(limited, worker, seller_db):
+    before = written_files()
+    job_id = enqueue(seller_db, storage_gb=512)
+    assert worker.run_next() == "failed"
+    problem = row(seller_db, job_id, "problem_detail")[0]
+    assert problem["code"] == "capacity_not_found"
+    assert "bulunan: 256 GB" in problem["message"]
+    assert written_files() == before
+    assert limited.commands == ["discovery"]
+
+
+def test_cancelled_or_failed_search_does_not_widen_the_limit(
+    limited, worker, seller_db
+):
+    both_storages(limited)
+    before = written_files()
+
+    def fail(name, tick):
+        raise OSError("disk")
+
+    limited.before = fail
+    job_id = enqueue(seller_db, storage_gb=512)
+    assert worker.run_next() == "queued"
+    assert written_files() == before
+    store.cancel_job(seller_db, job_id)
+    job_id = enqueue(seller_db, storage_gb=512)
+    cancel_during(limited, seller_db, job_id, "discovery", "before")
+    assert worker.run_next() == "cancelled"
+    assert written_files() == before
+
+
+@pytest.mark.parametrize(
+    ("moment", "repeated"), [("before", ["discovery", "save"]), ("after", [])]
+)
+def test_interrupted_widening_is_completed_by_the_next_attempt(
+    limited, worker, seller_db, db, moment, repeated
+):
+    both_storages(limited)
+
+    def crash(name, tick):
+        if name == "save":
+            raise OSError("disk")
+
+    setattr(limited, moment, crash)
+    job_id = enqueue(seller_db, storage_gb=512)
+    assert worker.run_next() == "queued"
+    setattr(limited, moment, lambda name, tick: None)
+    ready_again(db, job_id)
+    assert worker.run_next() == "succeeded"
+    assert Settings().discovery().targets[-1].storages_gb == [256, 512]
+    assert storages() == [256, 512]
+    assert limited.commands == ["discovery", "save", *repeated, "collection"]
+
+
+def test_target_edited_during_the_search_is_searched_again(
+    limited, worker, seller_db, db
+):
+    both_storages(limited)
+    path = Settings().discovery_path
+
+    def edit(name, tick):
+        text = path.read_text("utf-8")
+        path.write_text(
+            text.replace('"storages_gb"', '"exclude_terms": ["Ultra"],\n"storages_gb"'),
+            "utf-8",
+        )
+
+    limited.after = edit
+    before = Settings().catalog_path.read_bytes()
+    job_id = enqueue(seller_db, storage_gb=512)
+    assert worker.run_next() == "queued"
+    assert row(seller_db, job_id, "problem_detail")[0]["code"] == "discovery_failed"
+    assert limited.commands == ["discovery"]
+    assert Settings().catalog_path.read_bytes() == before
+    limited.after = lambda name, tick: None
+    ready_again(db, job_id)
+    assert worker.run_next() == "succeeded"
+    assert Settings().discovery().targets[-1].storages_gb == [256, 512]
+
+
+def add_phone_without_page(*, active=True):
+    """256 GB telefonu kataloğa sayfasız yazar; hedefi 128 GB ile sınırlıdır."""
+    path = Settings().catalog_path
+    data = json.loads(path.read_text("utf-8"))
+    data["products"].append(
+        {
+            "product_id": 99,
+            "product_key": f"{PHONE_KEY}_256gb",
+            "brand": "Samsung",
+            "model": "Galaxy A56",
+            "storage_gb": 256,
+            "active": active,
+        }
+    )
+    path.write_text(json.dumps(data), encoding="utf-8")
+    target, _ = plan_target(
+        CONFIG, brand="Samsung", model="Galaxy A56", storages_gb=[128]
+    )
+    add_target(Settings().discovery_path, target)
+
+
+def test_page_of_another_storage_alone_writes_nothing(worker, site, seller_db):
+    add_phone_without_page()
+    site.found = {
+        "trendyol": [candidate("trendyol", 128, "900000002")],
+        "hepsiburada": [],
+    }
+    before = written_files()
+    job_id = enqueue(seller_db)
+    assert worker.run_next() == "failed"
+    assert row(seller_db, job_id, "problem_detail")[0]["code"] == "no_active_page"
+    assert written_files() == before
+
+
+def test_closed_phone_is_neither_searched_nor_opened(worker, site, seller_db):
+    add_phone_without_page(active=False)
+    before = written_files()
+    job_id = enqueue(seller_db)
+    assert worker.run_next() == "failed"
+    assert row(seller_db, job_id, "problem_detail")[0]["code"] == "product_inactive"
+    assert site.commands == []
+    assert written_files() == before
 
 
 def test_phone_in_catalog_skips_the_search(worker, site, seller_db):

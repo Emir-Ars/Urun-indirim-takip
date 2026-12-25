@@ -91,12 +91,15 @@ def _conflict(candidate, detail: str) -> DiscoveryIssue:
     )
 
 
-def merge_catalog(catalog: Catalog, candidates, bindings=()):
+def merge_catalog(catalog: Catalog, candidates, bindings=(), targets=()):
     """Salt veri dönüşümü; var olan ürün ve bağlantı kimliklerine dokunmaz.
 
     Katalogla çelişen aday (ör. kayıtlı SKU'nun başka kapasite olarak görülmesi)
     yazılmaz; çakışma olarak döner, diğer adayların birleştirmesi sürer.
+    `targets` içindeki depolama sınırı yalnız yeni ürünü engeller; sınır dışı aday
+    sessizce atlanır, çünkü istenmeyen kapasite hata ya da çakışma değildir.
     """
+    storage_limits = {target.key: target.storages_gb for target in targets}
     products = list(catalog.products)
     listings = list(catalog.listings)
     identities = {
@@ -219,6 +222,9 @@ def merge_catalog(catalog: Catalog, candidates, bindings=()):
             )
             continue
         if product is None:
+            limit = storage_limits.get(candidate.target_key)
+            if limit and candidate.storage_gb not in limit:
+                continue
             product_key = f"{candidate.target_key}_{candidate.storage_gb}gb"
             product = Product(
                 product_id=next_id,
@@ -594,6 +600,7 @@ def apply_report(report: DiscoveryReport, catalog_path: Path):
                 catalog,
                 _report_candidates(report.results),
                 config.retired_listing_bindings,
+                config.targets,
             )
             if merged[1] or merged[2]:
                 raise ReportMismatch(
@@ -619,7 +626,10 @@ def apply_report(report: DiscoveryReport, catalog_path: Path):
             )
         guarded = _guard_results(report.results, config)
         updated, products, listings, existing, conflicts = merge_catalog(
-            catalog, _report_candidates(guarded), config.retired_listing_bindings
+            catalog,
+            _report_candidates(guarded),
+            config.retired_listing_bindings,
+            config.targets,
         )
         reappeared = reappeared_passive_listings(catalog, existing)
         if not set(products).issubset(report.added_products) or not set(
@@ -805,7 +815,7 @@ def _conclude(
     results = _guard_results(results, config)
     candidates = _report_candidates(results)
     updated, products, listings, existing, conflicts = merge_catalog(
-        catalog, candidates, config.retired_listing_bindings
+        catalog, candidates, config.retired_listing_bindings, config.targets
     )
     report = DiscoveryReport(
         complete=bool(results)

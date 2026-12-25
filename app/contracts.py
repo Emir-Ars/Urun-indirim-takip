@@ -204,6 +204,16 @@ class DiscoveryTarget(Contract):
     )
     # 4G/5G kardeşleri ayırır; keşif kabulünde eksik kanıt 4G sayılmaz.
     network: Literal["4G", "5G"] | None = None
+    # Boş liste sınır yok demektir; doluysa keşif yalnız bu depolamalarda yeni ürün
+    # açar.
+    storages_gb: list[Annotated[int, Field(gt=0)]] = Field(default_factory=list)
+
+    @field_validator("storages_gb")
+    @classmethod
+    def unique_storages(cls, storages):
+        if len(set(storages)) != len(storages):
+            raise ValueError("Depolama sınırı tekrarsız olmalı")
+        return storages
 
 
 class RetiredListingBinding(Contract):

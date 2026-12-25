@@ -732,6 +732,42 @@ def test_preview_config_and_payload_changes_are_rejected(environment):
     assert environment.read_bytes() == before
 
 
+def test_storage_limit_gives_the_same_result_in_preview_and_apply(environment, capsys):
+    limited = TARGET.model_copy(update={"storages_gb": [256]})
+    Path("discovery.json").write_text(
+        DiscoveryConfig(targets=[limited]).model_dump_json(), encoding="utf-8"
+    )
+    found = adapters(proof("101", 256), proof("102", 512), proof("103", 128))
+    before = environment.read_bytes()
+    preview = service.run(
+        dry_run=True, adapters=found, report_path=Path("onizleme.json")
+    )
+    # Sınır dışı 512 GB hata sayılmaz ama raporda görünür.
+    assert preview.complete and not preview.rejected and not preview.pending
+    assert set(preview.observed_colors[TARGET.key]) == {"128", "256", "512"}
+    assert len([c for r in preview.results for c in r.candidates]) == 3
+    assert preview.added_products == ["apple_iphone_15_256gb"]
+    assert sorted(preview.added_listings) == ["trendyol_101", "trendyol_103"]
+    assert environment.read_bytes() == before
+    assert main(["--apply-report", "onizleme.json"]) == 0
+    applied = environment.read_bytes()
+    assert service._digest(applied) == preview.application.catalog_after
+    assert "Eklendi: 1 ürün, 2 sayfa" in capsys.readouterr().out
+    environment.write_bytes(before)
+    live = service.run(adapters=found)
+    assert live.complete and environment.read_bytes() == applied
+
+
+def test_old_report_out_of_limit_page_is_not_an_addition(environment):
+    limited = TARGET.model_copy(update={"storages_gb": [128]})
+    Path("discovery.json").write_text(
+        DiscoveryConfig(targets=[limited]).model_dump_json(), encoding="utf-8"
+    )
+    report = service.run(dry_run=True, adapters=adapters(proof("102", 512)))
+    legacy = report.model_copy(update={"application": None})
+    assert service.apply_report(legacy, environment)[:2] == ([], [])
+
+
 def test_forged_decision_is_recomputed_even_with_a_fresh_payload_hash(environment):
     report = service.run(dry_run=True, adapters=adapters(proof()))
     result = next(r for r in report.results if r.decisions)
