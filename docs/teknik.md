@@ -2397,8 +2397,10 @@ robocopy hatasında yarım kalan klasör yedek sayılmaz. Git'te commit edilmemi
 değişiklik varsa manifestteki `source_dirty` alanı `true` olur; bu, yedeği
 geçersiz kılmaz, yalnız o anki kod durumunu kaydeder.
 
-Bütün yedekler proje sonuna kadar silinmeden tutulur (her biri yaklaşık
-106 MB; 5 Ocak 2027'ye kadar toplam yaklaşık 1 GB). Paket biçiminin geri
+Bütün yedekler proje sonuna kadar silinmeden tutulur. Günlük gölge
+görüntüleri biriktiği için boyut artar: 20 Kasım'da 214 MB, 23 Aralık'ta
+613 MB (iki kopya klasörü 3,2 GB ve 2,2 GB). OneDrive'daki boş alan yedekten
+önce kontrol edilir. Paket biçiminin geri
 yüklenebilirliği [Docker kopyasına aktarımla](docker_teknik.md#docker-kabul-senaryoları)
 doğrulanmıştır; yedekten yalnız ayrı Docker kopyası hazırlanabilir. Canlı
 sistemi yedekten yeniden kurmak kullanıcı kararı ve ayrı plan gerektirir.
@@ -2458,7 +2460,9 @@ Tarihli saha ve kabul incelemeleri
 - **Marka yazımı.** Benzer telefon denetimi aynı marka içindedir: "Redmi" +
   "Note 14 Pro 5G", takipteki Xiaomi telefonunu görmez. Sayfanın markası da aynı
   olmak zorunda olduğundan yanlış telefon değil, en çok ikinci bir ürün oluşur.
-- **Worker canlı sitede denenmedi (22 Aralık 2026).** Kanıt sahte site yanıtı,
+- **Worker'ın kayıt ve fiyat adımları canlıda denenmedi (25 Aralık 2026).** İlk
+  canlı işte (iPhone 18 128 GB) yalnız arama çalıştı ve `phone_not_found` ile
+  bitti; katalog ve ayar değişmedi. Diğer adımların kanıtı sahte site yanıtı,
   `_test` veritabanı ve siteye gitmeyen gerçek süreçlerdir.
 - **Teslim yolu.** PowerShell 5.1 ve `LongPathsEnabled = 0` ile sınır
   259 karakterdir. Prepare paket içindeki tam yolları ve proje altındaki

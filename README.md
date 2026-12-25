@@ -124,19 +124,19 @@ Model ve kanıt dosyaları Git dışındadır. Gerekli yollar
 
 ## 📊 Güncel kapsam
 
-Katalog 21 Aralık 2026'da doğrulandı. Ölçüm tarihleri ilgili satırlardadır.
+Katalog 25 Aralık 2026'da doğrulandı. Ölçüm tarihleri ilgili satırlardadır.
 
 | Alan | Durum |
 |---|---|
 | Kaynaklar ve keşif hedefleri | Trendyol ve Hepsiburada. 25 hedefin 24'ü etkin. Apple 9, Samsung 8, Xiaomi 6, POCO 2. |
-| Katalog | 61 ürünün 59'u ve 414 bağlantının 351'i etkin (Hepsiburada 250/191, Trendyol 164/160). 20 Aralık keşfi 6 sayfa ekledi; 21 Aralık'ta 5 turdur HTTP 404 veren `hepsiburada_hbcv00006ya8ay` pasife alındı. Önceki pasifler: 2 ürün (S25 512 GB, 14T Pro 1 TB), `trendyol_1208111572` ve 56 Hepsiburada sayfası (6–18 Aralık). |
+| Katalog | 61 ürünün 59'u ve 414 bağlantının 348'i etkin (Hepsiburada 250/188, Trendyol 164/160). 25 Aralık'ta 4–6 turdur HTTP 404 veren 3 Hepsiburada sayfası (`7vshax`, `62n7c3`, `7plqlt`) pasife alındı. Önceki pasif ürünler: S25 512 GB ve 14T Pro 1 TB. |
 | Bağlantıların markalara dağılımı | Apple 190, Samsung 133, Xiaomi 86, POCO 5. Pasif bağlantılar dahil. |
 | Görev saatleri (İstanbul) | Fiyat turu her gün 10:00 ve 22:00. Gölge tahmin 11:00. Otomatik kabul yapan haftalık keşif Pazar 14:00. |
 | Cimri geçmişi | 4 Kasım denetimi. 58 ürün, 22.595 kayıt, 14 üründe 699 eksik fiyat. 9 Ekim 2025–2 Kasım 2026. S24 FE 128 GB 3 Kasım 2025'te, diğer 57 ürün 9 Ekim'de başlar. Ürünlerin kendi ilk ve son kayıtları arasında kayıtsız gün yok. Galaxy S25 512 GB ile Redmi Note 14 Pro 5G 256 GB eşleştirmesi bulunamadı. Son alım 2 Kasım. |
-| Kendi toplama geçmişi | 23 Aralık 11:00 görüntüsü, 28 Eylül 15:39–23 Aralık 10:30. 171 turun 170'i tamamlandı, biri yarıda kaldı; 61.661 sayfa sonucu var (Tur 168'den itibaren 351 sayfa). |
+| Kendi toplama geçmişi | 24 Aralık 11:00 görüntüsü, 28 Eylül 15:39–24 Aralık 10:30. 173 turun 172'si tamamlandı, biri yarıda kaldı; 62.363 sayfa sonucu var (Tur 168–174'te 351 sayfa). |
 | Fiyat boşlukları | 4 Kasım denetiminde, 3 Kasım'a kadar kapanmış 2.199 ürün-günün 1.796'sında fiyat, 310'unda yalnız stoksuz sonuç, 16'sında fiyat yerine hata, 77'sinde kontrol yok. ML için 22:00 başlangıç fiyatı 776, günlük minimum 463 ürün-günde bulunamadı. Son iki sayı farklı ölçümlerdir. |
-| Haftalık işletim ve yedek | 14–20 Aralık'ta 14/14 ve son 14 günde 28/28 zaman dilimi tamamlandı (Tur 144: 49 dk, Tur 158: 128 dk gecikme); 20 Aralık keşfi 6 yeni sayfa ekledi. 19–21 Aralık gölge görevleri çıkış `0` verdi (`2.418` toplam kayıt). 21 Aralık'ta `hepsiburada_hbcv00006ya8ay` pasife alındı ve 24 Aralık–4 Ocak tatil işletimi teyit edildi. Tur 168–171 tamamlandı (Tur 168: 69 dk gecikme), 22–23 Aralık gölge görevleri çıkış `0` verdi (`2.513` toplam kayıt); 23 Aralık'ta 4 Hepsiburada sayfası HTTP 404 verdi. Haftalık yedek bekliyor. |
-| Otomatik testler | 22 Aralık'ta yerelde `_test` DB ile `3.566` Python testi geçti, `1` test atlandı (Windows sembolik bağ kısıtı), `1` test geçici Windows dosya izniyle düşüp yeniden koşuda geçti; Black, Flake8, OpenAPI ve `web/` 6/6 (`142` Vitest testi + `build`) temiz. Son `main` CI (`eb9dc9e`, `51049281524`) dört işte yeşil geçti. |
+| Haftalık işletim ve yedek | 14–20 Aralık'ta 14/14 ve son 14 günde 28/28 zaman dilimi tamamlandı (Tur 144: 49 dk, Tur 158: 128 dk gecikme); 20 Aralık keşfi 6 yeni sayfa ekledi. 19–21 Aralık gölge görevleri çıkış `0` verdi (`2.418` toplam kayıt). 21 Aralık'ta `hepsiburada_hbcv00006ya8ay` pasife alındı ve 24 Aralık–4 Ocak tatil işletimi teyit edildi. Tur 168–174 tamamlandı (Tur 168: 69 dk gecikme), 22–24 Aralık gölge görevleri çıkış `0` verdi (`2.558` toplam kayıt). Haftalık yedek 23 Aralık'ta alındı (`yedek_20261223_141538`, `E:` + OneDrive, `verify` temiz). |
+| Otomatik testler | 25 Aralık'ta yerelde `_test` DB ile `3.567` Python testi geçti, `1` test atlandı (Windows sembolik bağ kısıtı); Black ve Flake8 temiz. OpenAPI ve `web/` 6/6 (`142` Vitest testi + `build`) son olarak 22 Aralık'ta temiz geçti. Son `main` CI (`d255947`, `51297700857`) dört işte yeşil geçti. |
 | Docker gerçek paket kabulü | 18 Aralık 09:38 paketi (`paket_20261218_093443`, 222 dosya, 61 ürün, 160 tur, 57.821 sayfa sonucu, 22.595 Cimri satırı; ilk kabul 10 Kasım 11:14). Veri, şema ve dosya parmak izleri eşleşti; salt okunur API rolü, Teslim rozeti, `showable: true` / `showable: false` ürünlerde Gölge Mod · Ön İzleme kartı ve kapalı resmî tahmin doğrulandı. |
 
 Hepsiburada araması kısmi kalabilir. Katalog takip için doğrulanmış
