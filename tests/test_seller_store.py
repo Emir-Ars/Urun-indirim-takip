@@ -316,6 +316,20 @@ def test_tracked_phone_is_rejected_and_does_not_consume_the_key(seller, db):
     assert enqueue(seller, "anahtar-2").status_code == 202
 
 
+def test_closed_phone_is_rejected_without_a_job_or_a_used_key(seller, db):
+    phone = {"brand": "apple", "model": "IPHONE 15", "storage_gb": 128}
+    db.execute("UPDATE products SET active = false WHERE product_key = %s", (KEY,))
+    response = enqueue(seller, "anahtar-4", **phone)
+    assert_error(response, 409, "product_inactive")
+    assert response.json()["detail"]["message"] == "Bu telefon katalogda kapatılmış."
+    for table in ("scrape_jobs", "idempotency_keys"):
+        assert db.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)
+    assert db.execute(
+        "SELECT active FROM products WHERE product_key = %s", (KEY,)
+    ).fetchone() == (False,)
+    assert enqueue(seller, "anahtar-4").status_code == 202
+
+
 def test_expired_key_can_be_used_again(seller, db):
     enqueue(seller, "anahtar-3")
     db.execute(

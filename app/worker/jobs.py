@@ -28,8 +28,10 @@ from app.discovery.acceptance import decide
 from app.discovery.targets import (
     TargetConflict,
     add_target,
+    allow_storage,
     plan_target,
     same_phone,
+    widen_target,
     write_trial_config,
 )
 from app.scrape_lock import ScrapeBusy, scrape_lock
@@ -123,12 +125,15 @@ class JobRun:
                 model=wanted.model,
                 network=wanted.network,
                 exclude_terms=wanted.exclude_terms,
+                storages_gb=[wanted.storage_gb],
                 products=catalog.products,
             )
         except TargetConflict as exc:
             raise JobFailed(exc.code, str(exc)) from exc
         product = _find_product(catalog, target, wanted.storage_gb)
-        if product is None or not _has_page(catalog, product):
+        # Kapatılmış telefon aranmaz: arama ona sayfa ekleyemez ama ayarı
+        # değiştirebilirdi. Nedenini collect söyler.
+        if product is None or (product.active and not _has_page(catalog, product)):
             self.discover(target, is_new, product, wanted.storage_gb)
             catalog = self.catalog()
             product = _find_product(catalog, target, wanted.storage_gb)
@@ -147,16 +152,18 @@ class JobRun:
         """Telefonu arar; istenen kapasite kesin bulunduysa kataloğa yazar.
 
         Arama önizlemedir ve hiçbir şey yazmaz. Sonuç denetlendikten sonra aynı
-        rapor uygulanır; hedef de ancak o zaman kalıcı olur. Böylece bulunamayan
-        ya da belirsiz bir ad katalogda ve ayarlarda iz bırakmaz.
+        rapor uygulanır; hedef ya da genişleyen depolama sınırı da ancak o zaman
+        kalıcı olur. Böylece bulunamayan ya da belirsiz bir ad katalogda ve
+        ayarlarda iz bırakmaz.
         """
+        widened = allow_storage(target, storage_gb)
         stamp = f"{self.clock():%Y-%m-%d_%H-%M-%S}_{str(self.job.id)[:8]}"
         report_path = self.settings.discovery_report_dir / f"is_{stamp}.json"
         with tempfile.TemporaryDirectory(prefix="fiyat_takip_is_") as folder:
             env = {}
-            if is_new:
+            if is_new or widened != target:
                 trial = Path(folder) / "discovery.json"
-                write_trial_config(self.settings.discovery_path, trial, target)
+                write_trial_config(self.settings.discovery_path, trial, widened)
                 env["DISCOVERY_PATH"] = str(trial)
             code = self.command(
                 [
@@ -178,8 +185,12 @@ class JobRun:
             if product is None:
                 if f"{target.key}_{storage_gb}gb" not in report.added_products:
                     raise _not_found(report, storage_gb)
-            elif not report.added_listings:
-                return  # Ürün katalogda ama yeni sayfası yok; yazılacak bir şey yok.
+            elif not report.added_listings or (
+                widened.storages_gb and storage_gb not in _found_storages(report)
+            ):
+                # Ürün katalogda ama istenen depolamanın yeni sayfası yok. Sınırlı
+                # hedefte başka depolamanın sayfası için de kayıt yapılmaz.
+                return
             if is_new and target.network is None:
                 target = _with_network_rule(report, target)
             # Katalog ve ayar aynı kilit altında yazılır; araya tur giremez.
@@ -188,6 +199,13 @@ class JobRun:
                 # sürer. Komut deneme ayarını okuduğu için bundan etkilenmez.
                 if is_new:
                     add_target(self.settings.discovery_path, target)
+                elif widened != target:
+                    try:
+                        widen_target(self.settings.discovery_path, target, storage_gb)
+                    except TargetConflict as exc:
+                        raise JobFailed(
+                            "discovery_failed", SAVE_FAILED, retry=True
+                        ) from exc
                 code = self.command(
                     ["app.discovery", f"--apply-report={report_path}"],
                     "saving",
@@ -381,6 +399,12 @@ def _with_network_rule(report: DiscoveryReport, target):
     return target
 
 
+def _found_storages(report: DiscoveryReport) -> list[int]:
+    return sorted(
+        {item.storage_gb for result in report.results for item in result.candidates}
+    )
+
+
 def _not_found(report: DiscoveryReport, storage_gb: int) -> JobFailed:
     """Biten ama telefonu bulamayan aramanın nedenini rapordan çıkarır."""
     if any(issue.reason == "search_fetch" for issue in report.pending):
@@ -394,9 +418,7 @@ def _not_found(report: DiscoveryReport, storage_gb: int) -> JobFailed:
             "catalog_conflict",
             "Bulunan sayfalar katalogda başka bir telefona kayıtlı.",
         )
-    found = sorted(
-        {item.storage_gb for result in report.results for item in result.candidates}
-    )
+    found = _found_storages(report)
     if found:
         sizes = ", ".join(f"{size} GB" for size in found)
         return JobFailed(

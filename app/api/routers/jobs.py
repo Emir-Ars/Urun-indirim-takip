@@ -91,7 +91,8 @@ def _job_not_found() -> APIProblem:
         "Telefonu arayıp ilk fiyatlarını toplayacak işi kuyruğa yazar ve hemen "
         "döner; ilerleme `Location` adresinden izlenir. Aynı `Idempotency-Key` "
         "24 saat boyunca aynı işi döndürür. Telefonun aktif işi varsa yeni iş "
-        "yerine o iş döner; telefon zaten katalogdaysa 409 verilir."
+        "yerine o iş döner; telefon zaten katalogdaysa ya da katalogda "
+        "kapatılmışsa 409 verilir."
     ),
 )
 def create_onboarding_job(
@@ -108,6 +109,10 @@ def create_onboarding_job(
     except store.ProductTracked:
         raise APIProblem(
             409, "product_already_tracked", "Bu telefon zaten katalogda."
+        ) from None
+    except store.ProductInactive:
+        raise APIProblem(
+            409, "product_inactive", "Bu telefon katalogda kapatılmış."
         ) from None
     except store.JobCancelling:
         raise APIProblem(

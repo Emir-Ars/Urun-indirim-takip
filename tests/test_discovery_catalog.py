@@ -1,8 +1,12 @@
 """Katalog birleştirme ve rapor içeriği; siteye ve dosyaya gitmeden."""
 
+from pydantic import ValidationError
+import pytest
+
 from app.contracts import (
     Catalog,
     DiscoveryCandidate,
+    DiscoveryConfig,
     DiscoveryIssue,
     DiscoveryReport,
     DiscoveryResult,
@@ -78,6 +82,86 @@ def test_catalog_merge_assigns_same_ids_whatever_order_sites_return():
     assert forward == backward
     ids = {product.storage_gb: product.product_id for product in forward.products}
     assert ids[256] < ids[512]
+
+
+def limited_target(*storages_gb):
+    return DiscoveryTarget(
+        key="apple_iphone_15",
+        brand="Apple",
+        model="iPhone 15",
+        storages_gb=list(storages_gb),
+    )
+
+
+def small_catalog():
+    """Yalnız iPhone 15 128 GB ve iki sayfası olan katalog."""
+    source = Catalog.model_validate_json(CATALOG.read_text(encoding="utf-8"))
+    return source.model_copy(
+        update={"products": source.products[:1], "listings": source.listings[:2]}
+    )
+
+
+def phone_page(product_id, storage_gb):
+    return DiscoveryCandidate(
+        target_key="apple_iphone_15",
+        platform="trendyol",
+        platform_product_id=product_id,
+        url=f"https://www.trendyol.com/apple/iphone-15-p-{product_id}",
+        brand="Apple",
+        model="iPhone 15",
+        storage_gb=storage_gb,
+    )
+
+
+@pytest.mark.parametrize(
+    ("limit", "added"),
+    [
+        ((), ["apple_iphone_15_256gb", "apple_iphone_15_512gb"]),
+        ((512,), ["apple_iphone_15_512gb"]),
+        ((1024,), []),
+    ],
+)
+def test_storage_limit_applies_only_to_new_products(limit, added):
+    catalog = small_catalog()
+    pages = [
+        phone_page("900000001", 128),
+        phone_page("900000002", 256),
+        phone_page("900000003", 512),
+    ]
+    updated, products, listings, _, conflicts = merge_catalog(
+        catalog, pages, targets=[limited_target(*limit)]
+    )
+    assert products == added
+    # Katalogdaki 128 GB sınırda yok ama yeni sayfası yine eklenir.
+    assert listings[0] == "trendyol_900000001"
+    assert len(listings) == 1 + len(added)
+    assert not conflicts
+    assert len(updated.products) == len(catalog.products) + len(added)
+
+
+def test_storage_limit_does_not_hide_conflicts():
+    # Kayıtlı 128 GB sayfası 512 GB görünüyor: 512 GB sınır dışı olsa da çakışmadır.
+    conflicting, _ = conflict_candidates()
+    contradictory = [phone_page("900000001", 256), phone_page("900000001", 512)]
+    updated, products, listings, _, conflicts = merge_catalog(
+        small_catalog(), [conflicting, *contradictory], targets=[limited_target(128)]
+    )
+    assert updated == small_catalog()
+    assert not products and not listings
+    assert len(conflicts) == 3
+
+
+def test_storage_limit_is_optional_positive_and_unique():
+    text = """{"targets": [{"key": "x", "brand": "Apple", "model": "X"%s}]}"""
+    [target] = DiscoveryConfig.model_validate_json(text % "").targets
+    assert target.storages_gb == []
+    [target] = DiscoveryConfig.model_validate_json(
+        text % ', "storages_gb": [512, 256]'
+    ).targets
+    assert target.storages_gb == [512, 256]
+    for invalid in ("[0]", "[-128]", "[256, 256]", '["256"]', "[256.5]", "256"):
+        with pytest.raises(ValidationError):
+            DiscoveryConfig.model_validate_json(text % f', "storages_gb": {invalid}')
 
 
 def test_catalog_conflict_is_reported_and_other_candidates_still_merge():

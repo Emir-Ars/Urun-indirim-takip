@@ -76,9 +76,14 @@ def plan_target(
     model: str,
     network: str | None = None,
     exclude_terms=(),
+    storages_gb=(),
     products=(),
 ) -> tuple[DiscoveryTarget, bool]:
-    """Telefonun hedefini döndürür; ikinci değer hedefin yeni olup olmadığıdır."""
+    """Telefonun hedefini döndürür; ikinci değer hedefin yeni olup olmadığıdır.
+
+    `storages_gb` yalnız yeni hedefe yazılır; var olanın sınırı `allow_storage` ile
+    genişler.
+    """
     # Ürün adı kataloğa hedefteki yazımla girer: "samsung" ikinci bir marka olmasın.
     brands = {
         item.brand.casefold(): item.brand for item in (*products, *config.targets)
@@ -124,6 +129,7 @@ def plan_target(
             model=model,
             network=network,
             exclude_terms=list(exclude_terms),
+            storages_gb=list(storages_gb),
         )
     except ValidationError as exc:
         raise TargetConflict(
@@ -146,19 +152,39 @@ def plan_target(
     return target, True
 
 
+def allow_storage(target: DiscoveryTarget, storage_gb: int) -> DiscoveryTarget:
+    """Hedefin depolama sınırını istenen depolamayı kapsayacak şekilde genişletir.
+
+    Sınırsız hedef zaten her depolamayı alır; sınır eklemek onu daraltırdı.
+    """
+    if not target.storages_gb or storage_gb in target.storages_gb:
+        return target
+    return target.model_copy(
+        update={"storages_gb": sorted([*target.storages_gb, storage_gb])}
+    )
+
+
 def _with_target(raw: bytes, target: DiscoveryTarget) -> bytes:
+    """Yeni hedefi ekler; hedef dosyadaysa yalnız depolama sınırını değiştirir."""
     data = json.loads(raw.decode("utf-8-sig"))
-    entry = {"key": target.key, "brand": target.brand, "model": target.model}
-    if target.network:
-        entry["network"] = target.network
-    if target.exclude_terms:
-        entry["exclude_terms"] = target.exclude_terms
-    data["targets"].append({**entry, "active": True})
+    saved = next((item for item in data["targets"] if item["key"] == target.key), None)
+    if saved is not None:
+        saved["storages_gb"] = target.storages_gb
+    else:
+        entry = {"key": target.key, "brand": target.brand, "model": target.model}
+        if target.network:
+            entry["network"] = target.network
+        if target.exclude_terms:
+            entry["exclude_terms"] = target.exclude_terms
+        if target.storages_gb:
+            entry["storages_gb"] = target.storages_gb
+        data["targets"].append({**entry, "active": True})
     text = json.dumps(data, ensure_ascii=False, indent=4) + "\n"
-    # Kısa metin listeleri dosyada tek satırdır; ekleme Git'te yalnız yeni hedefi
-    # göstersin.
+    # Kısa metin ve sayı listeleri dosyada tek satırdır; değişiklik Git'te yalnız
+    # ilgili hedefi göstersin.
+    item = r'(?:"(?:[^"\\]|\\.)*"|\d+)'
     text = re.sub(
-        r'\[\n\s+("(?:[^"\\]|\\.)*"(?:,\n\s+"(?:[^"\\]|\\.)*")*)\n\s+\]',
+        rf"\[\n\s+({item}(?:,\n\s+{item})*)\n\s+\]",
         lambda match: "[" + re.sub(r",\n\s+", ", ", match[1]) + "]",
         text,
     )
@@ -183,3 +209,28 @@ def add_target(config_path: Path, target: DiscoveryTarget) -> bool:
         return False
     write_atomic(config_path, _with_target(raw, target))
     return True
+
+
+def widen_target(config_path: Path, target: DiscoveryTarget, storage_gb: int) -> bool:
+    """Asıl ayardaki hedefin sınırına depolamayı ekler; zaten kapsıyorsa dokunmaz.
+
+    `add_target` gibi `scrape_lock` altında çağrılır. Sınır dosyanın güncel hâlinden
+    genişletilir. Hedefin kimlik kuralı aramadan sonra değiştiyse bulunan sayfalar
+    eski kuralla seçilmiştir; hiçbir şey yazılmaz.
+    """
+    raw = config_path.read_bytes()
+    config = DiscoveryConfig.model_validate_json(raw.decode("utf-8-sig"))
+    saved = next((item for item in config.targets if item.key == target.key), None)
+    if saved is None or _without_limit(saved) != _without_limit(target):
+        raise TargetConflict(
+            "target_changed", f"{target.key} hedefi arama sırasında değişti."
+        )
+    widened = allow_storage(saved, storage_gb)
+    if widened == saved:
+        return False
+    write_atomic(config_path, _with_target(raw, widened))
+    return True
+
+
+def _without_limit(target: DiscoveryTarget) -> DiscoveryTarget:
+    return target.model_copy(update={"storages_gb": []})

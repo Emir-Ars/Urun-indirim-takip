@@ -91,6 +91,23 @@ describe("apiSend", () => {
       message: "Kayıt bu arada değişti.",
     });
   });
+
+  it.each([
+    ["product_already_tracked", "Bu telefon zaten takip ediliyor."],
+    ["product_inactive", "Bu telefon katalogda kapatılmış."],
+  ])("telefon ekleme hatasını ayırır: %s", async (code, message) => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse({ detail: { code, message: "gizli" } }, { status: 409 }),
+        ),
+    );
+    await expect(
+      apiSend("POST", "/api/v1/seller/onboarding-jobs"),
+    ).rejects.toMatchObject({ code, status: 409, message });
+  });
 });
 
 describe("apiFetch", () => {

@@ -394,6 +394,11 @@ tur kendi ortamında çalıştığı için etkilenmez.
   kullanılır: başlıkta veya özellikte 5G yazan sayfa dışlanır, gerisi 4G
   sayılır. Karar 27 Eylül 2026'da kullanıcıyla verildi; bilinen sınırı
   aşağıdadır.
+- **`storages_gb`** (isteğe bağlı, ör. `[256, 512]`): Hedefin yeni ürün
+  açabileceği depolamalar; pozitif ve tekrarsız tam sayı. Alan yoksa ya da boşsa
+  sınır yoktur, bulunan her depolama eklenir. Sınır yalnız yeni ürünü engeller:
+  katalogdaki ürüne listede olmasa da yeni sayfa eklenir. "Telefon Ekle" ile
+  açılan hedef yalnız istenen depolamayla sınırlıdır.
 - Hedeflerin güncel listesi `config/discovery.json` içindedir; tarihli kapsam
   sayıları [README Güncel kapsam](../README.md#-güncel-kapsam) tablosundadır.
   POCO X5 Pro iki sitede de satılmadığı için `active: false` bırakılmıştır.
@@ -482,7 +487,8 @@ Rapor kararı kanıttan yeniden hesaplar.
   görselden kanıt alınmaz. “Çok Renkli” özgül renk değildir.
   Bilinen normalleştirme `blue` → `mavi`dir.
 
-Yeni ürün yalnız etkin hedefin doğrulanmış kapasitesinden gelir.
+Yeni ürün yalnız etkin hedefin doğrulanmış kapasitesinden gelir; hedefte
+`storages_gb` varsa kapasite o listede olmalıdır.
 Aynı platform kodunun çelişkili grubu elenir. Kısmi aramada kanıtlı
 aday yazılabilir. `retired_listing_bindings` kaldırılan kod,
 listing_id/product_id/product_key bağını saklar. Kalıcı kaldırmada
@@ -515,6 +521,9 @@ Son rapor hatasında çıkış 1 olsa bile katalog değişmiş olabilir.
 bağlantı `platform_urunkimligi` biçimindedir. Kimlikler, görülmeyen ve
 pasif kayıtlar korunur. Aynı tarama ikinci kayıt üretmez. Başka ürüne
 bağlı aday `catalog_conflict` olur, diğer adaylara devam edilir.
+Hedefin `storages_gb` sınırı bütün çakışma denetimlerinden sonra, yalnız yeni
+ürün açılacakken uygulanır. Sınır dışı aday çakışma veya hata sayılmaz,
+`complete` değerini değiştirmez; `results` ve `observed_colors` içinde görünür.
 Katalog kilit altında yeniden okunur. `_atomic_json` geçici dosya,
 diske yazma ve yer değiştirmeyle aynı JSON baytlarını kullanır.
 `--dry-run` katalog yazmaz.
@@ -1543,8 +1552,10 @@ doğrulanır. Adres tanımlı değilse (ör. Docker teslim kopyası) 503
   24 saat geçerlidir: aynı anahtar aynı işi döndürür, farklı içerikle 409
   `idempotency_key_reused` verir. Hata dönen istek anahtarı tüketmez.
 - Aynı marka + model + kapasitenin aktif işi varsa yeni iş açılmaz, o iş
-  `created: false` ile döner. Telefon katalogdaysa 409
-  `product_already_tracked`; önceki iş iptal ediliyorsa 409 `job_cancelling`.
+  `created: false` ile döner. Telefon katalogda etkinse 409
+  `product_already_tracked`, kapatılmışsa (`active: false`) 409
+  `product_inactive`; kapatılmış telefon otomatik açılmaz. Önceki iş iptal
+  ediliyorsa 409 `job_cancelling`.
 - `Host`/`Origin` kuralını [ağ geçidi](#api-iletimi) gibi API de uygular (403).
 - İşleri [worker](#kuyruk-işleri-worker-süreci) çalıştırır; worker kapalıyken işler
   `queued` kalır. `GET /api/v1/jobs` cevabındaki `result` ve `error` onun
@@ -1771,24 +1782,31 @@ Ctrl+C almış gibi durur (süren iş kuyruğa döner, çıkış 130). Betik pen
 ### Telefon ekleme adımları
 
 1. **Hedef:** `config/discovery.json` içinde aynı marka + model varsa o hedef
-   kullanılır; hedefte ağ yazmıyorsa seçilen ağ dikkate alınmaz. Yoksa yeni
-   hedef hazırlanır. Telefon katalogdaysa 2. ve 3. adım atlanır; yarıda kalan
-   iş de böylece kaldığı yerden sürer.
+   kullanılır; hedefte ağ yazmıyorsa seçilen ağ dikkate alınmaz. Yoksa istenen
+   depolamayla sınırlı (`storages_gb`) yeni hedef hazırlanır. Var olan hedefin
+   sınırı istenen depolamayı kapsamıyorsa genişletilir; sınırsız hedef değişmez.
+   Telefon katalogdaysa 2. ve 3. adım atlanır; yarıda kalan iş de böylece
+   kaldığı yerden sürer. Kapatılmış telefon aranmaz, iş `product_inactive` ile
+   biter.
 2. **Arama (önizleme):** `app.discovery --dry-run --target=… --report=…`. Yeni
-   hedef ayarın geçici kopyasında denenir, hiçbir şey yazılmaz. Kimlik kuralları
-   haftalık keşifle aynıdır.
-3. **Kayıt:** İstenen kapasite bulunduysa yeni hedef asıl ayara, ardından aynı
-   rapor `--apply-report` ile kataloğa tek tarama kilidi altında yazılır. İkisinin
+   ya da genişletilen hedef ayarın geçici kopyasında denenir, hiçbir şey
+   yazılmaz. Kimlik kuralları haftalık keşifle aynıdır.
+3. **Kayıt:** İstenen kapasite bulunduysa yeni hedef ya da genişleyen sınır asıl
+   ayara, ardından aynı rapor `--apply-report` ile kataloğa tek tarama kilidi
+   altında yazılır. Sınır dosyanın güncel hâlinden genişletilir; hedefin kendisi
+   arama sırasında değiştiyse yazılmaz ve iş yeniden denenir. İki yazmanın
    arasında kesilen işi sonraki deneme aynı hedefle tamamlar. Bulunamayan ya da
    belirsiz ad katalogda ve ayarda iz bırakmaz.
 4. **Fiyat:** `app.collection --prefix=<product_key>` yalnız o telefonun
    sayfalarını okur ve veritabanını katalogla eşitler. Tur `manual` kaydedilir;
    ML serisine girmez.
 
-İstenen kapasite bulunduğunda aynı telefonun diğer kapasiteleri de eklenir;
-onların fiyatı sonraki turda okunur. `config/` değişikliği otomatik commit
-edilmez. `refresh_product` işi yalnız 4. adımı yapar; onu kuyruğa yazan uç henüz
-yoktur.
+Sınırlı hedefte yalnız istenen kapasite yeni ürün olur; aramada görülen diğer
+kapasiteler raporda kalır, haftalık keşif de onları eklemez. Sınırsız hedefte
+bulunan bütün kapasiteler eklenir ve diğerlerinin fiyatı sonraki turda okunur.
+İki durumda da katalogdaki ürünlerin yeni sayfaları eklenir. `config/`
+değişikliği otomatik commit edilmez. `refresh_product` işi yalnız 4. adımı
+yapar; onu kuyruğa yazan uç henüz yoktur.
 
 Yanlış telefonun eklenmesini önleyen ek kurallar (`app/discovery/targets.py`):
 

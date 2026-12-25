@@ -513,7 +513,7 @@ export interface paths {
         put?: never;
         /**
          * Yeni telefon ekleme işi başlat
-         * @description Telefonu arayıp ilk fiyatlarını toplayacak işi kuyruğa yazar ve hemen döner; ilerleme `Location` adresinden izlenir. Aynı `Idempotency-Key` 24 saat boyunca aynı işi döndürür. Telefonun aktif işi varsa yeni iş yerine o iş döner; telefon zaten katalogdaysa 409 verilir.
+         * @description Telefonu arayıp ilk fiyatlarını toplayacak işi kuyruğa yazar ve hemen döner; ilerleme `Location` adresinden izlenir. Aynı `Idempotency-Key` 24 saat boyunca aynı işi döndürür. Telefonun aktif işi varsa yeni iş yerine o iş döner; telefon zaten katalogdaysa ya da katalogda kapatılmışsa 409 verilir.
          */
         post: operations["create_onboarding_job_api_v1_seller_onboarding_jobs_post"];
         delete?: never;
